@@ -79,6 +79,15 @@ class IssueSkillBehaviorTests(unittest.TestCase):
         for forbidden in ("herdr worktree", "herdr agent", "herdr workspace", "hc run", "hc send", "hc kill"):
             self.assertNotIn(forbidden, text)
 
+    def test_kp_issue_new_post_creation_exit_gate_requires_structured_question(self) -> None:
+        text = (SKILLS / "kp-issue-new" / "SKILL.md").read_text()
+        self.assertIn("Post-Creation Exit Gate", text)
+        self.assertIn("ask_user_question", text)
+        self.assertIn("NON-COMPLIANT", text)
+        self.assertIn("Start implementation", text)
+        self.assertIn("Not now", text)
+        self.assertIn("does NOT start a worktree", text)
+
     # ------------------------------------------------------------------
     # kp-issue-start across runtimes
     # ------------------------------------------------------------------
