@@ -163,11 +163,16 @@ hr_herdr_workspace_id_for_path() {
 }
 
 hr_worktree_lookup_tui() {
-  local issue="$1" repo="${2:-}" wt_path workspace_id=null workspaces wid
+  local issue="$1" repo="${2:-}" wt_path workspace_id=null workspaces wid parser_output parser_status
   wt_path=$(hr_git_worktree_path_tui "$issue" "$repo") || { hr_fail herdr-tui worktree-lookup WORKTREE_NOT_FOUND "no worktree on branch $issue"; return; }
   workspaces=$(herdr workspace list 2>&1) || { hr_fail herdr-tui worktree-lookup WORKSPACE_LIST_FAILED "herdr workspace list failed: $workspaces"; return; }
-  wid=$(printf '%s' "$workspaces" | hr_herdr_workspace_id_for_path "$wt_path") || { hr_fail herdr-tui worktree-lookup WORKSPACE_LIST_PARSE_FAILED "could not parse herdr workspace list output"; return; }
-  [[ -n "$wid" ]] && workspace_id="\"$wid\""
+  parser_output=$(printf '%s' "$workspaces" | hr_herdr_workspace_id_for_path "$wt_path" 2>&1)
+  parser_status=$?
+  case "$parser_status" in
+    0) wid="$parser_output"; workspace_id="\"$wid\"" ;;
+    1) ;;
+    *) hr_fail herdr-tui worktree-lookup WORKSPACE_LIST_PARSE_FAILED "could not parse herdr workspace list output: $parser_output"; return ;;
+  esac
   hr_ok herdr-tui worktree-lookup "{\"worktree_path\":\"$wt_path\",\"workspace_id\":$workspace_id}"
 }
 
@@ -194,13 +199,19 @@ hr_worktree_lookup_desktop() { hr_git_worktree_lookup "$@"; }
 hr_worktree_lookup_outside() { hr_git_worktree_lookup "$@"; }
 
 hr_workspace_close_tui() {
-  local issue="$1" worktree_path="${2:-}" wid="" workspaces
+  local issue="$1" worktree_path="${2:-}" wid="" workspaces parser_output parser_status
   if [[ -z "$worktree_path" ]]; then
     worktree_path=$(hr_git_worktree_path "$issue" 2>/dev/null || true)
   fi
   if [[ -n "$worktree_path" ]]; then
     workspaces=$(herdr workspace list 2>&1) || { hr_fail herdr-tui workspace-close WORKSPACE_LIST_FAILED "herdr workspace list failed: $workspaces"; return; }
-    wid=$(printf '%s' "$workspaces" | hr_herdr_workspace_id_for_path "$worktree_path") || { hr_fail herdr-tui workspace-close WORKSPACE_LIST_PARSE_FAILED "could not parse herdr workspace list output"; return; }
+    parser_output=$(printf '%s' "$workspaces" | hr_herdr_workspace_id_for_path "$worktree_path" 2>&1)
+    parser_status=$?
+    case "$parser_status" in
+      0) wid="$parser_output" ;;
+      1) ;;
+      *) hr_fail herdr-tui workspace-close WORKSPACE_LIST_PARSE_FAILED "could not parse herdr workspace list output: $parser_output"; return ;;
+    esac
   fi
   if [[ -z "$wid" ]]; then
     hr_ok herdr-tui workspace-close '{"closed":0,"note":"no Herdr workspace found for this issue"}'

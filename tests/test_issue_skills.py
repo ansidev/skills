@@ -68,6 +68,18 @@ class IssueSkillBehaviorTests(unittest.TestCase):
         completed = self.run_script(skill, *args, env=env, cwd=cwd)
         return completed, json.loads(completed.stdout)
 
+    def runtime_result(self, skill: str, *args: str, env: dict[str, str] | None = None, cwd: str | None = None) -> tuple[subprocess.CompletedProcess[str], dict]:
+        runtime = SKILLS / skill / "lib" / "host-runtime"
+        completed = subprocess.run(
+            ["bash", str(runtime), *args],
+            text=True,
+            capture_output=True,
+            env=env or self.base_env,
+            cwd=cwd,
+            check=False,
+        )
+        return completed, json.loads(completed.stdout)
+
     # ------------------------------------------------------------------
     # kp-issue-new: routing only — it must never touch host binaries
     # ------------------------------------------------------------------
@@ -219,6 +231,68 @@ exit 1''')
         self.assertEqual(closed["data"]["workspace_id"], "w2")
         self.assertIn("workspace close w2", log.read_text())
         self.assertNotIn("workspace close w1", log.read_text())
+
+    def test_kp_issue_finish_returns_absent_for_empty_workspace_envelope(self) -> None:
+        repo = self.fixture_repo()
+        self.script_result(
+            "kp-issue-start", "worktree-create", "--issue", "ASK-12",
+            "--base", "main", "--repo", str(repo), cwd=str(repo),
+        )
+        log = Path(self.temp.name) / "herdr.log"
+        self.stub(
+            "herdr",
+            f'''printf '%s\\n' "$*" >> "{log}"
+if test "$1 $2" = "workspace list"; then
+  printf '{{"result":{{"workspaces":[]}}}}\\n'
+  exit 0
+fi
+exit 1''',
+        )
+        env = self.base_env | {"HERDR_ENV": "1"}
+        completed, closed = self.runtime_result(
+            "kp-issue-finish", "workspace-close", "--issue", "ASK-12",
+            env=env, cwd=str(repo),
+        )
+        self.assertEqual(completed.returncode, 0)
+        self.assertEqual(closed["data"]["closed"], 0)
+        self.assertNotIn("workspace close", log.read_text())
+        _, lookup = self.runtime_result(
+            "kp-issue-finish", "worktree-lookup", "--issue", "ASK-12",
+            "--repo", str(repo), env=env, cwd=str(repo),
+        )
+        self.assertIsNone(lookup["data"]["workspace_id"])
+
+    def test_kp_issue_finish_reports_malformed_workspace_list_output(self) -> None:
+        repo = self.fixture_repo()
+        self.script_result(
+            "kp-issue-start", "worktree-create", "--issue", "ASK-12",
+            "--base", "main", "--repo", str(repo), cwd=str(repo),
+        )
+        log = Path(self.temp.name) / "herdr.log"
+        self.stub(
+            "herdr",
+            f'''printf '%s\\n' "$*" >> "{log}"
+if test "$1 $2" = "workspace list"; then
+  printf 'Herdr output changed\\n'
+  exit 0
+fi
+exit 1''',
+        )
+        env = self.base_env | {"HERDR_ENV": "1"}
+        completed, closed = self.runtime_result(
+            "kp-issue-finish", "workspace-close", "--issue", "ASK-12",
+            env=env, cwd=str(repo),
+        )
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(closed["error"]["code"], "WORKSPACE_LIST_PARSE_FAILED")
+        self.assertIn("invalid JSON", closed["error"]["message"])
+        self.assertNotIn("workspace close", log.read_text())
+        completed, lookup = self.runtime_result(
+            "kp-issue-finish", "worktree-lookup", "--issue", "ASK-12",
+            "--repo", str(repo), env=env, cwd=str(repo),
+        )
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(lookup["error"]["code"], "WORKSPACE_LIST_PARSE_FAILED")
 
     def test_kp_issue_finish_worktree_remove_refused_on_tui(self) -> None:
         self.stub("herdr", "exit 0")
