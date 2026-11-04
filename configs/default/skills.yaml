@@ -1,7 +1,7 @@
 - repo: obra/superpowers
+  installed: false
   skills:
-    - name: '*'
-      installed: false
+    - '*'
 - repo: vercel-labs/skills
   skills:
     - skills/find-skills

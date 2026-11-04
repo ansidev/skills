@@ -1,0 +1,4 @@
+- repo: inkeep/open-knowledge-skills
+  installed: false
+  skills:
+    - open-knowledge

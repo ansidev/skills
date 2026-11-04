@@ -15,100 +15,22 @@ vars:
     - devin
   AGENTS: '{{.AGENTS | default (.DEFAULT_AGENTS | join ",") }}'
   # See https://github.com/vercel-labs/skills#supported-agents
+  SKILL_ENV: '{{default "default" .SKILL_ENV}}'
+  SKILL_DIRS_FILE: 'configs/{{.SKILL_ENV}}/skill-dirs.yaml'
+  SKILL_DIRS_RAW:
+    sh: cat '{{.SKILL_DIRS_FILE}}'
   SKILL_DIRS:
-    map:
-      claude-code: "$HOME/.claude/skills"
-      codex: "$HOME/.codex/skills"
-      github-copilot: "$HOME/.copilot/skills"
-      kiro-cli: "$HOME/.kiro/skills"
-      opencode: "$HOME/.config/opencode/skills"
-      pi: "$HOME/.pi/agent/skills"
-      antigravity-cli: "$HOME/.gemini/antigravity-cli/skills"
-      devin: "$HOME/.config/devin/skills"
+    ref: 'fromYaml .SKILL_DIRS_RAW'
+  SKILLS_METADATA_FILE: 'configs/{{.SKILL_ENV}}/skills.yaml'
+  SKILLS_METADATA_RAW:
+    sh: cat '{{.SKILLS_METADATA_FILE}}'
   SKILLS_METADATA:
-    - repo: vercel-labs/skills
-      skills:
-        - skills/find-skills
-    - repo: ansidev/kiro
-      skills:
-        - '*'
-    - repo: ansidev/mirrored-skills
-      skills:
-        - prompt-master
-        - humanizer
-    - repo: anthropics/skills
-      skills:
-        - skill-creator
-        - mcp-builder
-    - repo: DietrichGebert/ponytail
-      skills:
-        - ponytail
-    - repo: herdrdev/herdr
-      skills:
-        - herdr
-    - repo: inkeep/open-knowledge-skills
-      skills:
-        - skills/core/open-knowledge-discovery
-        - skills/core/open-knowledge
-        - skills/core/open-knowledge-write-skill
-        - skills/starter-packs/worldbuilding/worldbuilding
-        - skills/starter-packs/personal-crm/personal-crm
-        - skills/starter-packs/okf-knowledge-base/okf-knowledge-base
-        - skills/starter-packs/codebase-wiki/codebase-wiki
-        - skills/starter-packs/note-taking/note-taking
-        - skills/starter-packs/writing-workflow/writing-workflow
-        - skills/starter-packs/knowledge-base/research-with-sources
-        - skills/starter-packs/knowledge-base/knowledge-base
-        - skills/starter-packs/knowledge-base/consolidate-notes
-        - skills/starter-packs/software-lifecycle/record-a-decision
-        - skills/starter-packs/software-lifecycle/review-a-design
-        - skills/starter-packs/software-lifecycle/frame-a-proposal
-        - skills/starter-packs/software-lifecycle/write-a-spec
-        - skills/starter-packs/software-lifecycle/write-a-postmortem
-        - skills/starter-packs/software-lifecycle/software-lifecycle
-    - repo: krzysztofdudek/ResearcherSkill
-      skills:
-        - researcher
-    - repo: kunchenguid/gh-axi
-      skills:
-        - gh-axi
-    - repo: manaflow-ai/cmux
-      skills:
-        - '*'
-    - repo: obra/superpowers
-      skills:
-        - '*'
-    - repo: smyrick/skills
-      skills:
-        - codebase-summary
-    - repo: microsoft/playwright-cli
-      skills:
-        - playwright-cli
-    - repo: browser-use/browser-use
-      skills:
-        - browser-use
-    - repo: typesafe-ai/skills
-      skills:
-        - typesafe-ai
-    - repo: gabelul/stitch-kit
-      skills:
-        - '*'
-    - repo: guwidoe/pi-playwright
-      skills:
-        - playwright-browser
-    - repo: evondev/evondevKit
-      skills:
-        - ui-ux
-    - repo: mvschwarz/openrig
-      skills:
-        - rigs
-    - repo: stablyai/orca
-      skills:
-        - orca-cli
-        - orchestration
-    - repo: kaankiziltug/logo-design-skill
-      skills:
-        - logo-design
+    ref: 'fromYaml .SKILLS_METADATA_RAW'
+
+includes:
+  tests:
+    taskfile: ./Taskfile.test.yaml
+    flatten: true
 
 tasks:
   prepare:
@@ -147,6 +69,7 @@ tasks:
         vars:
           REPO: '{{.ITEM.repo}}'
           SKILLS: '{{join "," .ITEM.skills}}'
+          INSTALLED: '{{dig "installed" true .ITEM}}'
       - echo "All skills installed successfully."
 
   install-parallel:
@@ -162,10 +85,91 @@ tasks:
         vars:
           REPO: '{{.ITEM.repo}}'
           SKILLS: '{{join "," .ITEM.skills}}'
+          INSTALLED: '{{dig "installed" true .ITEM}}'
     cmds:
       - echo "All skills installed successfully."
 
-          SKILL_DIRS_FILE: '{{.SKILL_DIRS_FILE}}'
+  uninstall:
+    desc: |
+      Remove agent-specific links for skill metadata records with installed: false.
+      Defaults to configs/default/skills.yaml; set SKILL_ENV=testing to use
+      configs/testing/skills.yaml.
+      Optional inputs:
+      SKILL_ENV (metadata environment name),
+      AGENTS (optional, comma-separated list of agent names)
+    cmds:
+      - for:
+          var: SKILLS_METADATA
+        task: uninstall-skills-from-repo
+        vars:
+          REPO: '{{.ITEM.repo}}'
+          SKILLS: '{{join "," .ITEM.skills}}'
+          INSTALLED: '{{dig "installed" true .ITEM}}'
+      - cmd: echo "No skills are configured for uninstall."
+        if: '{{eq (len .SKILLS_METADATA) 0}}'
+      - echo "Skill uninstall completed."
+
+  uninstall-skills-from-repo:
+    desc: |
+      Remove declared agent-specific skill links from a repository.
+      A '*' skill entry resolves installed universal skill names by exact sourceURL.
+      Optional inputs:
+      REPO (GitHub owner/repository),
+      SKILLS (comma-separated list of skill names or '*'),
+      INSTALLED (expected installed state),
+      AGENTS (optional, comma-separated list of agent names)
+    env:
+      REPO: '{{.REPO}}'
+      SKILLS: '{{.SKILLS}}'
+      AGENTS: '{{.AGENTS}}'
+      SKILL_ENV: '{{.SKILL_ENV}}'
+    cmds:
+      - if: '{{eq .INSTALLED "false"}}'
+        cmd: |
+          if ! command -v gh >/dev/null 2>&1 || ! command -v jq >/dev/null 2>&1; then
+            echo "Error: uninstall wildcard resolution requires gh and jq."
+            exit 1
+          fi
+
+          printf '%s\n' "$SKILLS" | tr ',' '\n' | while IFS= read -r skill; do
+          [ -n "$skill" ] || continue
+          if [ "$skill" = '*' ]; then
+            source_url="https://github.com/$REPO"
+            skill_list="$(gh skill list --agent universal --scope user --json skillName,sourceURL)" || exit $?
+            resolved_skills="$(printf '%s\n' "$skill_list" | jq -r --arg source_url "$source_url" '.[] | select(.sourceURL == $source_url) | .skillName')" || exit $?
+            if [ -z "$resolved_skills" ]; then
+              echo "No installed universal skills found for $source_url."
+              continue
+            fi
+            printf '%s\n' "$resolved_skills" | while IFS= read -r resolved_skill; do
+              task unlink-one-skill-from-many-agents SKILL="$resolved_skill" AGENTS="$AGENTS" SKILL_ENV="$SKILL_ENV"
+            done
+          else
+            case "$skill" in
+              *'?'*|*'['*)
+                echo "Error: unsupported wildcard skill entry: $skill"
+                exit 1
+                ;;
+            esac
+            task unlink-one-skill-from-many-agents SKILL="$skill" AGENTS="$AGENTS" SKILL_ENV="$SKILL_ENV"
+          fi
+          done
+
+  install-skills-from-repo:
+    desc: |
+      Install the agent skills from GitHub repository.
+      Optional inputs:
+      REPO (GitHub repository in the format "owner/repo"),
+      SKILLS (comma-separated list of skill names or "*" for all skills),
+      INSTALLED (expected installed state; defaults to true in metadata),
+      AGENTS (optional, comma-separated list of agent names)
+    cmds:
+      - if: '{{and (eq .INSTALLED "true") (eq .SKILLS "*")}}'
+        task: install-all-skills-from-repo
+        vars:
+          REPO: '{{.REPO}}'
+          SKILLS: '*'
+          AGENTS: '{{.AGENTS}}'
       - if: '{{and (eq .INSTALLED "true") (ne .SKILLS "*")}}'
         task: install-selected-skills-from-repo
         vars:
@@ -183,8 +187,6 @@ tasks:
       - task: link-repo-skills-to-many-agents
         vars:
           REPO: '{{.REPO}}'
-          AGENTS: '{{.AGENTS}}'
-          SKILL_DIRS_FILE: '{{.SKILL_DIRS_FILE}}'
 
   install-selected-skills-from-repo:
     desc: |
@@ -201,8 +203,6 @@ tasks:
         vars:
           REPO: '{{.REPO}}'
           SKILL: '{{.ITEM}}'
-          AGENTS: '{{.AGENTS}}'
-          SKILL_DIRS_FILE: '{{.SKILL_DIRS_FILE}}'
 
   install-all-local-skills:
     desc: |
@@ -215,8 +215,6 @@ tasks:
         vars:
           REPO:
             sh: echo $PWD
-          AGENTS: '{{.AGENTS}}'
-          SKILL_DIRS_FILE: '{{.SKILL_DIRS_FILE}}'
 
   install-one-skill-from-repo:
     desc: |
@@ -230,8 +228,6 @@ tasks:
       - task: link-one-skill-to-many-agents
         vars:
           SKILL: '{{.SKILL}}'
-          AGENTS: '{{.AGENTS}}'
-          SKILL_DIRS_FILE: '{{.SKILL_DIRS_FILE}}'
 
   link-repo-skills-to-many-agents:
     desc: |
@@ -254,8 +250,26 @@ tasks:
         task: link-one-skill-to-many-agents
         vars:
           SKILL: '{{.ITEM}}'
-          AGENTS: '{{.AGENTS}}'
-          SKILL_DIRS_FILE: '{{.SKILL_DIRS_FILE}}'
+
+  unlink-one-skill-from-many-agents:
+    desc: |
+      Remove one declared skill from the list of agent-specific skill directories.
+      Optional inputs:
+      SKILL (skill name),
+      AGENTS (optional, comma-separated list of agent names)
+    vars:
+      SKILL_NAME: '{{last (splitList "/" .SKILL)}}'
+    cmds:
+      - cmd: |
+          {{- range $agent := splitList "," .AGENTS }}
+          skill_dir="{{dig $agent "" $.SKILL_DIRS}}"
+          if [ -z "$skill_dir" ]; then
+            echo "Skipping unknown agent {{$agent}}."
+          else
+            echo "Removing skill {{$.SKILL_NAME}} from {{$agent}} skill directory $skill_dir..."
+            rm -rf "$skill_dir/{{$.SKILL_NAME}}"
+          fi
+          {{- end}}
 
   link-one-skill-to-many-agents:
     desc: |
