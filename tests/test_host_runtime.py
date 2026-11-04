@@ -240,6 +240,72 @@ exit 1''',
         self.assertTrue(lookup["ok"])
         self.assertEqual(lookup["data"]["workspace_id"], "w2")
 
+    def test_workspace_lookup_outside_reports_unsupported(self) -> None:
+        repo = self.fixture_repo()
+        completed, lookup = self.result(
+            "workspace-lookup", "--issue", "ASK-16", cwd=str(repo),
+        )
+        self.assertEqual(completed.returncode, 0)
+        self.assertEqual(lookup["data"]["state"], "unsupported")
+
+    def test_tui_workspace_lookup_reports_found_identity(self) -> None:
+        repo = self.fixture_repo()
+        stale_path = self.worktree_root / repo.name / "ASK-16"
+        self.stub(
+            "herdr",
+            f'''if test "$1 $2" = "workspace list"; then
+  printf '{{"workspace_id":"ask16","worktree":{{"checkout_path":"{stale_path}"}}}}\\n'
+  exit 0
+fi
+exit 1''',
+        )
+        completed, lookup = self.result(
+            "workspace-lookup", "--issue", "ASK-16", "--worktree-path", str(stale_path),
+            env=self.base_env | {"HERDR_ENV": "1"}, cwd=str(repo),
+        )
+        self.assertEqual(completed.returncode, 0)
+        self.assertEqual(lookup["data"]["state"], "found")
+        self.assertEqual(lookup["data"]["workspace_id"], "ask16")
+
+    def test_tui_workspace_lookup_reports_not_found_without_closing(self) -> None:
+        repo = self.fixture_repo()
+        stale_path = self.worktree_root / repo.name / "ASK-16"
+        log = Path(self.temp.name) / "herdr.log"
+        self.stub(
+            "herdr",
+            f'''printf '%s\\n' "$*" >> "{log}"
+if test "$1 $2" = "workspace list"; then
+  printf '[]\\n'
+  exit 0
+fi
+exit 1''',
+        )
+        completed, lookup = self.result(
+            "workspace-lookup", "--issue", "ASK-16", "--worktree-path", str(stale_path),
+            env=self.base_env | {"HERDR_ENV": "1"}, cwd=str(repo),
+        )
+        self.assertEqual(completed.returncode, 0)
+        self.assertEqual(lookup["data"]["state"], "not_found")
+        self.assertNotIn("workspace close", log.read_text())
+
+    def test_tui_workspace_close_uses_explicit_lookup_identity(self) -> None:
+        repo = self.fixture_repo()
+        log = Path(self.temp.name) / "herdr.log"
+        self.stub(
+            "herdr",
+            f'''printf '%s\\n' "$*" >> "{log}"
+if test "$1 $2 $3" = "workspace close ask16"; then exit 0; fi
+exit 1''',
+        )
+        completed, closed = self.result(
+            "workspace-close", "--issue", "ASK-16", "--workspace-id", "ask16",
+            env=self.base_env | {"HERDR_ENV": "1"}, cwd=str(repo),
+        )
+        self.assertEqual(completed.returncode, 0)
+        self.assertEqual(closed["data"]["closed"], 1)
+        self.assertEqual(closed["data"]["workspace_id"], "ask16")
+        self.assertEqual(log.read_text().strip(), "workspace close ask16")
+
     def test_tui_workspace_close_removes_stale_issue_workspace_by_worktree_path(self) -> None:
         repo = self.fixture_repo()
         stale_path = self.worktree_root / repo.name / "ASK-8"
@@ -256,7 +322,7 @@ if test "$1 $2 $3" = "workspace close ask8"; then exit 0; fi
 exit 1''',
         )
         completed, closed = self.result(
-            "workspace-close", "--issue", "ASK-8", "--worktree-path", str(stale_path),
+            "workspace-close", "--issue", "ASK-8", "--workspace-id", "ask8",
             env=self.base_env | {"HERDR_ENV": "1"}, cwd=str(repo),
         )
         self.assertEqual(completed.returncode, 0)
@@ -300,11 +366,11 @@ fi
 exit 1''',
         )
         completed, closed = self.result(
-            "workspace-close", "--issue", "ASK-10", "--worktree-path", str(stale_path),
+            "workspace-lookup", "--issue", "ASK-10", "--worktree-path", str(stale_path),
             env=self.base_env | {"HERDR_ENV": "1"}, cwd=str(repo),
         )
         self.assertEqual(completed.returncode, 0)
-        self.assertEqual(closed["data"]["closed"], 0)
+        self.assertEqual(closed["data"]["state"], "not_found")
         self.assertNotIn("workspace close", log.read_text())
 
     def test_tui_workspace_close_returns_absent_for_valid_nonmatching_list(self) -> None:
@@ -321,11 +387,11 @@ fi
 exit 1''',
         )
         completed, closed = self.result(
-            "workspace-close", "--issue", "ASK-10", "--worktree-path", str(stale_path),
+            "workspace-lookup", "--issue", "ASK-10", "--worktree-path", str(stale_path),
             env=self.base_env | {"HERDR_ENV": "1"}, cwd=str(repo),
         )
         self.assertEqual(completed.returncode, 0)
-        self.assertEqual(closed["data"]["closed"], 0)
+        self.assertEqual(closed["data"]["state"], "not_found")
         self.assertNotIn("workspace close", log.read_text())
 
     def test_tui_worktree_lookup_list_failure_is_not_reported_as_absent(self) -> None:
@@ -364,7 +430,7 @@ fi
 exit 1''',
         )
         completed, result = self.result(
-            "workspace-close", "--issue", "ASK-10", "--worktree-path", str(stale_path),
+            "workspace-lookup", "--issue", "ASK-10", "--worktree-path", str(stale_path),
             env=self.base_env | {"HERDR_ENV": "1"}, cwd=str(repo),
         )
         self.assertNotEqual(completed.returncode, 0)
@@ -401,7 +467,9 @@ exit 1''')
         self.assertEqual(started["data"]["terminal"], "t7")
         _, prompted = self.result("agent-prompt", "--issue", "ASK-3", "--text", "/kp-issue-start ASK-3")
         self.assertTrue(prompted["ok"])
-        _, closed = self.result("workspace-close", "--issue", "ASK-3")
+        _, lookup = self.result("workspace-lookup", "--issue", "ASK-3")
+        self.assertEqual(lookup["data"]["state"], "found")
+        _, closed = self.result("workspace-close", "--issue", "ASK-3", "--terminal", "t7")
         self.assertTrue(closed["ok"])
         calls = log.read_text()
         self.assertIn("run --bg --keep --label herdr.issue=ASK-3", calls)

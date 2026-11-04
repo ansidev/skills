@@ -188,8 +188,10 @@ exit 1''')
     def test_kp_issue_finish_requires_host_cleanup_absence_verification(self) -> None:
         text = (SKILLS / "kp-issue-finish" / "SKILL.md").read_text()
         self.assertIn("final checklist item", text)
+        self.assertIn("workspace-lookup", text)
         self.assertIn("workspace-close", text)
-        self.assertIn("verify their absence", text)
+        self.assertIn("verifies absence", text)
+        self.assertIn("not found", text)
         self.assertIn("outside", text)
 
     def test_kp_issue_finish_distinguishes_untracked_conflicts(self) -> None:
@@ -223,101 +225,25 @@ fi
 if test "$1 $2 $3" = "workspace close w2"; then exit 0; fi
 exit 1''')
         env = self.base_env | {"HERDR_ENV": "1"}
+        _, lookup = self.script_result(
+            "kp-issue-finish", "workspace-lookup", "--issue", "KP-7", "--worktree-path", wt_path, env=env, cwd=str(repo),
+        )
+        self.assertEqual(lookup["data"]["state"], "found")
         _, closed = self.script_result(
-            "kp-issue-finish", "workspace-close", "--issue", "KP-7", env=env, cwd=str(repo),
+            "kp-issue-finish", "workspace-close", "--issue", "KP-7", "--workspace-id", "w2", env=env, cwd=str(repo),
         )
         self.assertTrue(closed["ok"])
         self.assertEqual(closed["data"]["closed"], 1)
         self.assertEqual(closed["data"]["workspace_id"], "w2")
         self.assertIn("workspace close w2", log.read_text())
         self.assertNotIn("workspace close w1", log.read_text())
-
-    def test_kp_issue_finish_returns_absent_for_empty_workspace_envelope(self) -> None:
-        repo = self.fixture_repo()
-        self.script_result(
-            "kp-issue-start", "worktree-create", "--issue", "ASK-12",
-            "--base", "main", "--repo", str(repo), cwd=str(repo),
-        )
-        log = Path(self.temp.name) / "herdr.log"
-        self.stub(
-            "herdr",
-            f'''printf '%s\\n' "$*" >> "{log}"
-if test "$1 $2" = "workspace list"; then
-  printf '{{"result":{{"workspaces":[]}}}}\\n'
-  exit 0
-fi
-exit 1''',
-        )
-        env = self.base_env | {"HERDR_ENV": "1"}
-        completed, closed = self.runtime_result(
-            "kp-issue-finish", "workspace-close", "--issue", "ASK-12",
-            env=env, cwd=str(repo),
-        )
-        self.assertEqual(completed.returncode, 0)
-        self.assertEqual(closed["data"]["closed"], 0)
-        self.assertNotIn("workspace close", log.read_text())
-        _, lookup = self.runtime_result(
-            "kp-issue-finish", "worktree-lookup", "--issue", "ASK-12",
-            "--repo", str(repo), env=env, cwd=str(repo),
-        )
-        self.assertIsNone(lookup["data"]["workspace_id"])
-
-    def test_kp_issue_finish_reports_malformed_workspace_list_output(self) -> None:
-        repo = self.fixture_repo()
-        self.script_result(
-            "kp-issue-start", "worktree-create", "--issue", "ASK-12",
-            "--base", "main", "--repo", str(repo), cwd=str(repo),
-        )
-        log = Path(self.temp.name) / "herdr.log"
-        self.stub(
-            "herdr",
-            f'''printf '%s\\n' "$*" >> "{log}"
-if test "$1 $2" = "workspace list"; then
-  printf 'Herdr output changed\\n'
-  exit 0
-fi
-exit 1''',
-        )
-        env = self.base_env | {"HERDR_ENV": "1"}
-        completed, closed = self.runtime_result(
-            "kp-issue-finish", "workspace-close", "--issue", "ASK-12",
-            env=env, cwd=str(repo),
-        )
-        self.assertNotEqual(completed.returncode, 0)
-        self.assertEqual(closed["error"]["code"], "WORKSPACE_LIST_PARSE_FAILED")
-        self.assertIn("invalid JSON", closed["error"]["message"])
-        self.assertNotIn("workspace close", log.read_text())
-        completed, lookup = self.runtime_result(
-            "kp-issue-finish", "worktree-lookup", "--issue", "ASK-12",
-            "--repo", str(repo), env=env, cwd=str(repo),
-        )
-        self.assertNotEqual(completed.returncode, 0)
-        self.assertEqual(lookup["error"]["code"], "WORKSPACE_LIST_PARSE_FAILED")
-
-    def test_kp_issue_finish_worktree_remove_refused_on_tui(self) -> None:
-        self.stub("herdr", "exit 0")
-        completed, result = self.script_result(
-            "kp-issue-finish", "worktree-remove", "--issue", "KP-7",
-            env=self.base_env | {"HERDR_ENV": "1"},
-        )
-        self.assertNotEqual(completed.returncode, 0)
-        self.assertEqual(result["error"]["code"], "RUNTIME_UNSUPPORTED")
-
-    def test_kp_issue_finish_worktree_remove_on_outside(self) -> None:
-        repo = self.fixture_repo()
-        self.script_result(
-            "kp-issue-start", "worktree-create", "--issue", "ASK-5",
-            "--base", "main", "--repo", str(repo), cwd=str(repo),
-        )
-        wt = self.worktree_root / repo.name / "ASK-5"
-        self.assertTrue(wt.is_dir())
         _, removed = self.script_result(
-            "kp-issue-finish", "worktree-remove", "--issue", "ASK-5",
+            "kp-issue-finish", "worktree-remove", "--issue", "KP-7",
             "--repo", str(repo), cwd=str(repo),
         )
         self.assertTrue(removed["ok"])
         self.assertEqual(removed["data"]["removed"], 1)
-        self.assertFalse(wt.exists())
+        self.assertFalse((self.worktree_root / "KP-7").exists())
 
     def test_kp_issue_finish_host_failure_does_not_block_git_cleanup_paths(self) -> None:
         # Host binaries failing must produce typed failure envelopes the skill
@@ -325,11 +251,11 @@ exit 1''',
         repo = self.fixture_repo()
         self.stub("herdr-app", "exit 0")
         self.stub("hc", 'test "$1" = server && test "$2" = status; exit 0')
-        _, closed = self.script_result(
-            "kp-issue-finish", "workspace-close", "--issue", "ASK-5", cwd=str(repo),
+        completed, lookup = self.script_result(
+            "kp-issue-finish", "workspace-lookup", "--issue", "ASK-5", cwd=str(repo),
         )
-        self.assertTrue(closed["ok"])  # desktop close is best-effort; kill of absent terminal counts as closed:0
-        self.assertEqual(closed["data"]["closed"], 0)
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertFalse(lookup["ok"])
 
 
 if __name__ == "__main__":

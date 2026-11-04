@@ -159,7 +159,39 @@ for i in d.get("items", []):
 
 hr_herdr_workspace_id_for_path() {
   local worktree_path="$1"
-  "$(dirname "${BASH_SOURCE[0]}")/workspace-id-for-path.sh" "$worktree_path"
+  python3 -c '
+import json, sys
+
+path = sys.argv[1]
+raw = sys.stdin.read().strip()
+if not raw:
+    sys.exit(1)
+try:
+    payloads = [json.loads(raw)]
+except json.JSONDecodeError:
+    try:
+        payloads = [json.loads(line) for line in raw.splitlines() if line.strip()]
+    except json.JSONDecodeError:
+        sys.exit(1)
+
+def workspace_records(payload):
+    if isinstance(payload, list):
+        return payload
+    if isinstance(payload, dict):
+        return [payload]
+    return []
+
+for payload in payloads:
+    for workspace in workspace_records(payload):
+        if not isinstance(workspace, dict):
+            continue
+        workspace_id = workspace.get("workspace_id")
+        worktree = workspace.get("worktree")
+        if isinstance(workspace_id, str) and isinstance(worktree, dict) and worktree.get("checkout_path") == path:
+            print(workspace_id)
+            sys.exit(0)
+sys.exit(0)
+' "$worktree_path"
 }
 
 hr_worktree_lookup_tui() {
@@ -174,6 +206,24 @@ hr_worktree_lookup_tui() {
     *) hr_fail herdr-tui worktree-lookup WORKSPACE_LIST_PARSE_FAILED "could not parse herdr workspace list output: $parser_output"; return ;;
   esac
   hr_ok herdr-tui worktree-lookup "{\"worktree_path\":\"$wt_path\",\"workspace_id\":$workspace_id}"
+}
+
+# Host workspace lookup is deliberately separate from Git worktree lookup.
+# `not_found` is a successful lifecycle state; host query/parsing failures use
+# the normal typed error envelope so callers cannot mistake them for absence.
+hr_workspace_lookup_tui() {
+  local issue="$1" worktree_path="${2:-}" workspaces wid
+  if [[ -z "$worktree_path" ]]; then
+    worktree_path=$(hr_git_worktree_path "$issue" 2>/dev/null || true)
+  fi
+  [[ -n "$worktree_path" ]] || { hr_ok herdr-tui workspace-lookup '{"state":"not_found","worktree_path":null}'; return; }
+  workspaces=$(herdr workspace list 2>&1) || { hr_fail herdr-tui workspace-lookup WORKSPACE_LIST_FAILED "herdr workspace list failed: $workspaces"; return; }
+  wid=$(printf '%s' "$workspaces" | hr_herdr_workspace_id_for_path "$worktree_path") || { hr_fail herdr-tui workspace-lookup WORKSPACE_LIST_PARSE_FAILED "could not parse herdr workspace list output"; return; }
+  if [[ -n "$wid" ]]; then
+    hr_ok herdr-tui workspace-lookup "{\"state\":\"found\",\"worktree_path\":\"$worktree_path\",\"workspace_id\":\"$wid\"}"
+  else
+    hr_ok herdr-tui workspace-lookup "{\"state\":\"not_found\",\"worktree_path\":\"$worktree_path\"}"
+  fi
 }
 
 hr_git_worktree_path() {
@@ -199,29 +249,13 @@ hr_worktree_lookup_desktop() { hr_git_worktree_lookup "$@"; }
 hr_worktree_lookup_outside() { hr_git_worktree_lookup "$@"; }
 
 hr_workspace_close_tui() {
-  local issue="$1" worktree_path="${2:-}" wid="" workspaces parser_output parser_status
-  if [[ -z "$worktree_path" ]]; then
-    worktree_path=$(hr_git_worktree_path "$issue" 2>/dev/null || true)
-  fi
-  if [[ -n "$worktree_path" ]]; then
-    workspaces=$(herdr workspace list 2>&1) || { hr_fail herdr-tui workspace-close WORKSPACE_LIST_FAILED "herdr workspace list failed: $workspaces"; return; }
-    parser_output=$(printf '%s' "$workspaces" | hr_herdr_workspace_id_for_path "$worktree_path" 2>&1)
-    parser_status=$?
-    case "$parser_status" in
-      0) wid="$parser_output" ;;
-      1) ;;
-      *) hr_fail herdr-tui workspace-close WORKSPACE_LIST_PARSE_FAILED "could not parse herdr workspace list output: $parser_output"; return ;;
-    esac
-  fi
-  if [[ -z "$wid" ]]; then
-    hr_ok herdr-tui workspace-close '{"closed":0,"note":"no Herdr workspace found for this issue"}'
+  local workspace_id="$1"
+  [[ -n "$workspace_id" ]] || { hr_fail herdr-tui workspace-close INVALID_ARGS "--workspace-id is required after a found workspace-lookup"; return; }
+  if ! herdr workspace close "$workspace_id" >/dev/null 2>&1; then
+    hr_fail herdr-tui workspace-close CLOSE_FAILED "herdr workspace close $workspace_id failed"
     return
   fi
-  if ! herdr workspace close "$wid" >/dev/null 2>&1; then
-    hr_fail herdr-tui workspace-close CLOSE_FAILED "herdr workspace close $wid failed"
-    return
-  fi
-  hr_ok herdr-tui workspace-close "{\"closed\":1,\"workspace_id\":\"$wid\"}"
+  hr_ok herdr-tui workspace-close "{\"closed\":1,\"workspace_id\":\"$workspace_id\"}"
 }
 
 hr_agent_start_tui() {
@@ -295,18 +329,59 @@ for t in d.get("terminals", []):
 ' "$issue" "$wt_path" 2>/dev/null
 }
 
+hr_hc_addresses() {
+  python3 -c '
+import json, sys
+try:
+    payload = json.load(sys.stdin)
+except Exception:
+    sys.exit(1)
+for terminal in payload.get("terminals", []):
+    address = terminal.get("address")
+    if isinstance(address, str) and address:
+        print(address)
+'
+}
+
+hr_workspace_lookup_desktop() {
+  local issue="$1" worktree_path="${2:-}" labeled all addresses cwd_addresses
+  if [[ -z "$worktree_path" ]]; then
+    worktree_path=$(hr_git_worktree_path "$issue" 2>/dev/null || true)
+  fi
+  labeled=$(hc ls --label "herdr.issue=$issue" 2>&1) || { hr_fail herdr-desktop workspace-lookup TERMINAL_LIST_FAILED "hc ls --label failed: $labeled"; return; }
+  addresses=$(printf '%s' "$labeled" | hr_hc_addresses) || { hr_fail herdr-desktop workspace-lookup TERMINAL_LIST_PARSE_FAILED "could not parse labeled hc ls output"; return; }
+  if [[ -n "$worktree_path" ]]; then
+    all=$(hc ls 2>&1) || { hr_fail herdr-desktop workspace-lookup TERMINAL_LIST_FAILED "hc ls failed: $all"; return; }
+    cwd_addresses=$(printf '%s' "$all" | python3 -c '
+import json, os, sys
+path = sys.argv[1]
+try:
+    payload = json.load(sys.stdin)
+except Exception:
+    sys.exit(1)
+for terminal in payload.get("terminals", []):
+    address, cwd = terminal.get("address"), terminal.get("cwd", "")
+    if isinstance(address, str) and (cwd == path or cwd.startswith(path + os.sep)):
+        print(address)
+' "$worktree_path") || { hr_fail herdr-desktop workspace-lookup TERMINAL_LIST_PARSE_FAILED "could not parse hc ls output"; return; }
+    addresses=$(printf '%s\n%s\n' "$addresses" "$cwd_addresses" | awk 'NF && !seen[$0]++')
+  fi
+  if [[ -n "$addresses" ]]; then
+    local terminals_json
+    terminals_json=$(printf '%s\n' "$addresses" | python3 -c 'import json, sys; print(json.dumps([line.strip() for line in sys.stdin if line.strip()]))')
+    hr_ok herdr-desktop workspace-lookup "{\"state\":\"found\",\"worktree_path\":$( [[ -n "$worktree_path" ]] && printf '\"%s\"' "$worktree_path" || printf null ),\"terminals\":$terminals_json}"
+  else
+    hr_ok herdr-desktop workspace-lookup "{\"state\":\"not_found\",\"worktree_path\":$( [[ -n "$worktree_path" ]] && printf '\"%s\"' "$worktree_path" || printf null )}"
+  fi
+}
+
 hr_workspace_close_desktop() {
-  local issue="$1" out address closed=0 addresses
-  # 1) Terminals the skills started themselves carry the herdr.issue label.
-  out=$(hc ls --label "herdr.issue=$issue" 2>&1)
-  address=$(printf '%s\n' "$out" | hr_address)
-  if [[ -n "$address" ]] && hc kill "$address" >/dev/null 2>&1; then closed=1; fi
-  # 2) Terminals opened inside the desktop app on the issue worktree: no label,
-  #    match by cwd. Kill every remaining live one.
-  for address in $(hr_hc_addresses_by_cwd "$issue"); do
-    if hc kill "$address" >/dev/null 2>&1; then closed=$((closed + 1)); fi
+  local address closed=0
+  (($# > 0)) || { hr_fail herdr-desktop workspace-close INVALID_ARGS "--terminal is required after a found workspace-lookup"; return; }
+  for address in "$@"; do
+    if hc kill "$address" >/dev/null 2>&1; then closed=$((closed + 1)); else hr_fail herdr-desktop workspace-close CLOSE_FAILED "hc kill $address failed"; return; fi
   done
-  hr_ok herdr-desktop workspace-close "{\"closed\":$closed,\"label\":\"herdr.issue=$issue\"}"
+  hr_ok herdr-desktop workspace-close "{\"closed\":$closed}"
 }
 
 # Worktree/branch cleanup: worktrunk when available (it reaps background
@@ -346,7 +421,8 @@ hr_git_worktree_remove() {
 
 hr_run() {
   local op="$1"; shift
-  local issue="" text="" args="" workspace="" base="" repo="" focus="" force="" worktree_path=""
+  local issue="" text="" args="" workspace="" base="" repo="" focus="" force="" worktree_path="" workspace_id=""
+  local -a terminals=()
   while (($#)); do
     case "$1" in
       --issue) issue="$2"; shift 2 ;;
@@ -357,6 +433,8 @@ hr_run() {
       --repo) repo="$2"; shift 2 ;;
       --focus) focus="$2"; shift 2 ;;
       --worktree-path) worktree_path="$2"; shift 2 ;;
+      --workspace-id) workspace_id="$2"; shift 2 ;;
+      --terminal) terminals+=("$2"); shift 2 ;;
       --force) force=true; shift ;;
       *) hr_fail unknown "$op" INVALID_ARGS "unknown option $1"; return ;;
     esac
@@ -389,24 +467,19 @@ hr_run() {
           export HR_LAST_WORKTREE_PATH
           hr_git_worktree_remove "$issue" "${force:-false}" "$repo" ;;
       esac ;;
+    workspace-lookup)
+      [[ -n "$issue" ]] || { hr_fail "$runtime" "$op" INVALID_ARGS "--issue is required"; return; }
+      case "$runtime" in
+        herdr-tui) hr_workspace_lookup_tui "$issue" "$worktree_path" ;;
+        herdr-desktop) hr_workspace_lookup_desktop "$issue" "$worktree_path" ;;
+        outside) hr_ok outside workspace-lookup '{"state":"unsupported","reason":"outside host"}' ;;
+      esac ;;
     workspace-close)
       [[ -n "$issue" ]] || { hr_fail "$runtime" "$op" INVALID_ARGS "--issue is required"; return; }
       case "$runtime" in
-        herdr-desktop)
-          HR_LAST_WORKTREE_PATH="${worktree_path:-$(hr_git_worktree_path "$issue" 2>/dev/null || true)}"
-          export HR_LAST_WORKTREE_PATH
-          hr_workspace_close_desktop "$issue" ;;
+        herdr-desktop) hr_workspace_close_desktop "${terminals[@]}" ;;
         outside) hr_ok outside workspace-close '{"closed":0,"note":"outside host: nothing to close"}' ;;
-        herdr-tui) hr_workspace_close_tui "$issue" "$worktree_path" ;;
-      esac ;;
-    workspace-id)
-      [[ -n "$worktree_path" ]] || { hr_fail "$runtime" "$op" INVALID_ARGS "--worktree-path is required"; return; }
-      case "$runtime" in
-        herdr-tui)
-          workspaces=$(herdr workspace list 2>&1) || { hr_fail herdr-tui "$op" WORKSPACE_LIST_FAILED "herdr workspace list failed: $workspaces"; return; }
-          wid=$(printf '%s' "$workspaces" | "$(dirname "${BASH_SOURCE[0]}")/workspace-id-for-path.sh" "$worktree_path") || { hr_ok herdr-tui "$op" '{"workspace_id":null,"note":"no matching workspace"}'; return; }
-          hr_ok herdr-tui "$op" "{\"workspace_id\":\"$wid\"}" ;;
-        *) hr_ok "$runtime" "$op" '{"workspace_id":null,"note":"not applicable"}' ;;
+        herdr-tui) hr_workspace_close_tui "$workspace_id" ;;
       esac ;;
     *) hr_fail "$runtime" "$op" INVALID_ARGS "unknown operation '$op'" ;;
   esac

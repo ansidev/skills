@@ -7,6 +7,7 @@ tasks:
     desc: Run all repository validation, including the isolated uninstall fixture.
     cmds:
       - cmd: bats tests/
+      - python3 -m unittest discover -s tests -p 'test_*.py'
       - task -s --dry install
       - task -s --dry uninstall
       - git diff --check
