@@ -219,7 +219,11 @@ hr_agent_start_tui() {
   pane_id=$(printf '%s\n' "$panes" | sed -n 's/.*"pane_id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1)
   [[ -n "$pane_id" ]] || { hr_fail herdr-tui agent-start AGENT_START_FAILED "no pane found in workspace $workspace"; return; }
   name="issue-$(printf '%s' "$issue" | tr '[:upper:]' '[:lower:]')"
-  if ! herdr agent start "$name" --kind pi --pane "$pane_id" -- $args >/dev/null 2>&1; then
+  local -a agent_args=()
+  if [[ -n "$args" ]]; then
+    eval "agent_args=($args)"
+  fi
+  if ! herdr agent start "$name" --kind pi --pane "$pane_id" -- "${agent_args[@]}" >/dev/null 2>&1; then
     hr_fail herdr-tui agent-start AGENT_START_FAILED "herdr agent start failed"; return
   fi
   hr_ok herdr-tui agent-start "{\"agent_name\":\"$name\",\"pane_id\":\"$pane_id\",\"workspace_id\":\"$workspace\"}"
@@ -236,7 +240,11 @@ hr_agent_prompt_tui() {
 
 hr_agent_start_desktop() {
   local issue="$1" args="$2" out address
-  if ! out=$(hc run --bg --keep --label "herdr.issue=$issue" -- $args 2>&1); then
+  local -a agent_args=()
+  if [[ -n "$args" ]]; then
+    eval "agent_args=($args)"
+  fi
+  if ! out=$(hc run --bg --keep --label "herdr.issue=$issue" -- "${agent_args[@]}" 2>&1); then
     hr_fail herdr-desktop agent-start AGENT_START_FAILED "hc run failed: $out"; return
   fi
   address=$(printf '%s\n' "$out" | hr_address)

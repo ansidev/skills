@@ -115,7 +115,7 @@ Use this workflow to bootstrap the implementation environment automatically, rep
 2. Start the pi coding agent in the worktree workspace's shell pane, launching it with approval mode (act) and the skill prompt in a single command — exactly as the user would run manually (e.g., issue `ASK-1`):
 
    ```bash
-   bash <skill-directory>/lib/host-runtime agent-start --issue <issue-key> --args "pi -a '/approval-mode act' '/skill:kp-issue-start <issue-key>'"
+   bash <skill-directory>/lib/host-runtime agent-start --issue <issue-key> --args "-a '/approval-mode act' '/skill:kp-issue-start <issue-key>'"
    ```
 
    The pane ID comes from step 1. Choose a unique agent name matching `[a-z][a-z0-9_-]{0,31}`. On failure, report the error and leave the workspace for manual inspection.
