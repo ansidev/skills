@@ -14,7 +14,7 @@
     existing success envelopes and map parse failures to the typed error.
   - _Requirements: 1, 2, 3, 4, 5_
 
-- [ ] 3. Verify the issue slice and repository checks
+- [x] 3. Verify the issue slice and repository checks
   - Run focused host-runtime tests, the complete Python suite, and
     `task --dry install`.
   - Review and commit only the issue-relevant implementation, test, and spec
