@@ -92,27 +92,51 @@ tasks:
   uninstall:
     desc: |
       Remove agent-specific links for skill metadata records with installed: false.
-      Defaults to configs/default/skills.yaml; set SKILL_ENV=testing to use
-      configs/testing/skills.yaml.
+      Defaults to configs/default/skills.yaml. Test fixtures can override
+      SKILL_DIRS_FILE and SKILLS_METADATA_FILE with files under tests/configs/.
       Optional inputs:
       SKILL_ENV (metadata environment name),
       AGENTS (optional, comma-separated list of agent names)
     cmds:
       - for:
           var: SKILLS_METADATA
-        task: uninstall-skills-from-repo
+        task: uninstall-declared-skills-from-repo
         vars:
           REPO: '{{.ITEM.repo}}'
-          SKILLS: '{{join "," .ITEM.skills}}'
-          INSTALLED: '{{dig "installed" true .ITEM}}'
+          SKILLS_JSON: '{{toJson .ITEM.skills}}'
       - cmd: echo "No skills are configured for uninstall."
         if: '{{eq (len .SKILLS_METADATA) 0}}'
       - echo "Skill uninstall completed."
 
+  uninstall-declared-skills-from-repo:
+    desc: |
+      Apply each repository skill's desired state to its agent-specific links.
+      Entries may be a scalar skill name or a mapping with `name` and optional
+      `installed`; a missing state defaults to true.
+      Optional inputs:
+      REPO (GitHub owner/repository),
+      SKILLS_JSON (JSON array of skill entries),
+      AGENTS (optional, comma-separated list of agent names)
+    vars:
+      DECLARED_SKILLS:
+        ref: 'fromJson .SKILLS_JSON'
+    cmds:
+      - for:
+          var: DECLARED_SKILLS
+        task: uninstall-skills-from-repo
+        vars:
+          REPO: '{{$.REPO}}'
+          SKILLS: '{{if kindIs "map" .ITEM}}{{.ITEM.name}}{{else}}{{.ITEM}}{{end}}'
+          INSTALLED: '{{if kindIs "map" .ITEM}}{{dig "installed" true .ITEM}}{{else}}true{{end}}'
+          AGENTS: '{{$.AGENTS}}'
+          SKILL_ENV: '{{$.SKILL_ENV}}'
+          SKILL_DIRS_FILE: '{{$.SKILL_DIRS_FILE}}'
+
   uninstall-skills-from-repo:
     desc: |
-      Remove declared agent-specific skill links from a repository.
-      A '*' skill entry resolves installed universal skill names by exact sourceURL.
+      Remove declared agent-specific skill links from a repository when its
+      expected installed state is false. A '*' skill entry resolves installed
+      universal skill names by exact sourceURL.
       Optional inputs:
       REPO (GitHub owner/repository),
       SKILLS (comma-separated list of skill names or '*'),
@@ -123,17 +147,18 @@ tasks:
       SKILLS: '{{.SKILLS}}'
       AGENTS: '{{.AGENTS}}'
       SKILL_ENV: '{{.SKILL_ENV}}'
+      SKILL_DIRS_FILE: '{{.SKILL_DIRS_FILE}}'
     cmds:
       - if: '{{eq .INSTALLED "false"}}'
         cmd: |
-          if ! command -v gh >/dev/null 2>&1 || ! command -v jq >/dev/null 2>&1; then
-            echo "Error: uninstall wildcard resolution requires gh and jq."
-            exit 1
-          fi
-
           printf '%s\n' "$SKILLS" | tr ',' '\n' | while IFS= read -r skill; do
           [ -n "$skill" ] || continue
           if [ "$skill" = '*' ]; then
+            if ! command -v gh >/dev/null 2>&1 || ! command -v jq >/dev/null 2>&1; then
+              echo "Error: uninstall wildcard resolution requires gh and jq."
+              exit 1
+            fi
+
             source_url="https://github.com/$REPO"
             skill_list="$(gh skill list --agent universal --scope user --json skillName,sourceURL)" || exit $?
             resolved_skills="$(printf '%s\n' "$skill_list" | jq -r --arg source_url "$source_url" '.[] | select(.sourceURL == $source_url) | .skillName')" || exit $?
@@ -142,7 +167,7 @@ tasks:
               continue
             fi
             printf '%s\n' "$resolved_skills" | while IFS= read -r resolved_skill; do
-              task unlink-one-skill-from-many-agents SKILL="$resolved_skill" AGENTS="$AGENTS" SKILL_ENV="$SKILL_ENV"
+              task -s unlink-one-skill-from-many-agents SKILL="$resolved_skill" AGENTS="$AGENTS" SKILL_ENV="$SKILL_ENV" SKILL_DIRS_FILE="$SKILL_DIRS_FILE"
             done
           else
             case "$skill" in
@@ -151,7 +176,7 @@ tasks:
                 exit 1
                 ;;
             esac
-            task unlink-one-skill-from-many-agents SKILL="$skill" AGENTS="$AGENTS" SKILL_ENV="$SKILL_ENV"
+            task -s unlink-one-skill-from-many-agents SKILL="$skill" AGENTS="$AGENTS" SKILL_ENV="$SKILL_ENV" SKILL_DIRS_FILE="$SKILL_DIRS_FILE"
           fi
           done
 
@@ -170,6 +195,7 @@ tasks:
           REPO: '{{.REPO}}'
           SKILLS: '*'
           AGENTS: '{{.AGENTS}}'
+          SKILL_DIRS_FILE: '{{.SKILL_DIRS_FILE}}'
       - if: '{{and (eq .INSTALLED "true") (ne .SKILLS "*")}}'
         task: install-selected-skills-from-repo
         vars:
@@ -187,6 +213,8 @@ tasks:
       - task: link-repo-skills-to-many-agents
         vars:
           REPO: '{{.REPO}}'
+          AGENTS: '{{.AGENTS}}'
+          SKILL_DIRS_FILE: '{{.SKILL_DIRS_FILE}}'
 
   install-selected-skills-from-repo:
     desc: |
@@ -203,6 +231,8 @@ tasks:
         vars:
           REPO: '{{.REPO}}'
           SKILL: '{{.ITEM}}'
+          AGENTS: '{{.AGENTS}}'
+          SKILL_DIRS_FILE: '{{.SKILL_DIRS_FILE}}'
 
   install-all-local-skills:
     desc: |
@@ -215,6 +245,8 @@ tasks:
         vars:
           REPO:
             sh: echo $PWD
+          AGENTS: '{{.AGENTS}}'
+          SKILL_DIRS_FILE: '{{.SKILL_DIRS_FILE}}'
 
   install-one-skill-from-repo:
     desc: |
@@ -228,6 +260,8 @@ tasks:
       - task: link-one-skill-to-many-agents
         vars:
           SKILL: '{{.SKILL}}'
+          AGENTS: '{{.AGENTS}}'
+          SKILL_DIRS_FILE: '{{.SKILL_DIRS_FILE}}'
 
   link-repo-skills-to-many-agents:
     desc: |
@@ -250,6 +284,8 @@ tasks:
         task: link-one-skill-to-many-agents
         vars:
           SKILL: '{{.ITEM}}'
+          AGENTS: '{{.AGENTS}}'
+          SKILL_DIRS_FILE: '{{.SKILL_DIRS_FILE}}'
 
   unlink-one-skill-from-many-agents:
     desc: |
