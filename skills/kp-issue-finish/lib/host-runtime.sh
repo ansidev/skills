@@ -178,6 +178,19 @@ def workspace_records(payload):
     if isinstance(payload, list):
         return payload
     if isinstance(payload, dict):
+        for key in ("workspaces", "data", "items", "results"):
+            value = payload.get(key)
+            if isinstance(value, list):
+                return value
+            if isinstance(value, dict):
+                nested = workspace_records(value)
+                if nested:
+                    return nested
+        result = payload.get("result")
+        if isinstance(result, dict):
+            nested = workspace_records(result)
+            if nested:
+                return nested
         return [payload]
     return []
 
