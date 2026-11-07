@@ -12,6 +12,7 @@ The task is finished and its changes need to be committed and landed. Two contex
 
 - **Worktree context:** you are in a git worktree on a detached HEAD. Commit the working changes and land the commit onto `<base_ref>`, which is the branch the task worktree was created from.
 - **Branch context:** you are on a named branch (in either the main worktree or a linked worktree). Commit the pending task changes in place on the current branch; no cherry-pick or stash is needed.
+  The commit message MUST follow Conventional Commits with the issue key (if available) as the scope component, e.g. `fix(ASK-18): ...`.
 
 `<base_ref>` is the branch the task worktree was created from, or simply the current branch in the main-branch context. If the user did not state it explicitly, infer it from the worktree setup (for example the taskboard issue's base branch, or the fork point recorded when the worktree was created); if it cannot be determined, ask.
 
@@ -28,7 +29,7 @@ The task is finished and its changes need to be committed and landed. Two contex
    - On a branch in the main worktree (`.git-dir` does not contain `worktrees/`) → main-branch context: stage and commit the pending task changes directly on this branch, then report the commit hash, commit message, whether conflicts were resolved, and any remaining manual follow-up. Skip the stash/cherry-pick steps.
    - On a branch inside a linked worktree (`.git-dir` contains `worktrees/`) → commit in place: stage and commit the pending task changes directly on the current branch, then report the commit hash, commit message, and any remaining manual follow-up. No cherry-pick, no stash. Skip the stash/cherry-pick steps (steps 1–9).
 
-1. In the current task worktree, stage and create a commit for the pending task changes.
+1. In the current task worktree, stage and create a commit for the pending task changes. The commit message MUST follow Conventional Commits with the issue key (if available) as the scope component, e.g. `fix(ASK-18): ...`, `feat(ASK-18): ...`. Never omit the scope when an issue key is known.
 2. Find where `<base_ref>` is checked out:
    - Run `git worktree list --porcelain`.
    - If branch `<base_ref>` is checked out in path P, use that P.
