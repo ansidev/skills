@@ -1,0 +1,84 @@
+- repo: obra/superpowers
+  skills:
+    - name: '*'
+      installed: false
+- repo: vercel-labs/skills
+  skills:
+    - skills/find-skills
+- repo: ansidev/kiro
+  skills:
+    - '*'
+- repo: ansidev/mirrored-skills
+  skills:
+    - prompt-master
+    - humanizer
+- repo: anthropics/skills
+  skills:
+    - skill-creator
+    - mcp-builder
+- repo: DietrichGebert/ponytail
+  skills:
+    - ponytail
+- repo: herdrdev/herdr
+  skills:
+    - herdr
+- repo: inkeep/open-knowledge-skills
+  skills:
+    - skills/core/open-knowledge-discovery
+    - skills/core/open-knowledge
+    - skills/core/open-knowledge-write-skill
+    - skills/starter-packs/worldbuilding/worldbuilding
+    - skills/starter-packs/personal-crm/personal-crm
+    - skills/starter-packs/okf-knowledge-base/okf-knowledge-base
+    - skills/starter-packs/codebase-wiki/codebase-wiki
+    - skills/starter-packs/note-taking/note-taking
+    - skills/starter-packs/writing-workflow/writing-workflow
+    - skills/starter-packs/knowledge-base/research-with-sources
+    - skills/starter-packs/knowledge-base/knowledge-base
+    - skills/starter-packs/knowledge-base/consolidate-notes
+    - skills/starter-packs/software-lifecycle/record-a-decision
+    - skills/starter-packs/software-lifecycle/review-a-design
+    - skills/starter-packs/software-lifecycle/frame-a-proposal
+    - skills/starter-packs/software-lifecycle/write-a-spec
+    - skills/starter-packs/software-lifecycle/write-a-postmortem
+    - skills/starter-packs/software-lifecycle/software-lifecycle
+- repo: krzysztofdudek/ResearcherSkill
+  skills:
+    - researcher
+- repo: kunchenguid/gh-axi
+  skills:
+    - gh-axi
+- repo: manaflow-ai/cmux
+  skills:
+    - '*'
+- repo: smyrick/skills
+  skills:
+    - codebase-summary
+- repo: microsoft/playwright-cli
+  skills:
+    - playwright-cli
+- repo: browser-use/browser-use
+  skills:
+    - browser-use
+- repo: typesafe-ai/skills
+  skills:
+    - typesafe-ai
+- repo: gabelul/stitch-kit
+  skills:
+    - '*'
+- repo: guwidoe/pi-playwright
+  skills:
+    - playwright-browser
+- repo: evondev/evondevKit
+  skills:
+    - ui-ux
+- repo: mvschwarz/openrig
+  skills:
+    - rigs
+- repo: stablyai/orca
+  skills:
+    - orca-cli
+    - orchestration
+- repo: kaankiziltug/logo-design-skill
+  skills:
+    - logo-design

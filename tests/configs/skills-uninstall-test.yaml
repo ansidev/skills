@@ -1,0 +1,9 @@
+- repo: inkeep/open-knowledge-skills
+  skills:
+    - name: open-knowledge-discovery
+    - name: open-knowledge
+      installed: false
+- repo: ansidev/kiro
+  skills:
+    - name: '*'
+      installed: false

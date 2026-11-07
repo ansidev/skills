@@ -24,11 +24,10 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # setup / teardown
 # ---------------------------------------------------------------------------
 
-# Called automatically by Bats before each test.
-# Creates a per-test temp directory, a stubs sub-dir inside it, and
-# injects the stubs directory at the front of PATH so that stub scripts
-# for 'gh' and 'brew' shadow any real binaries for the duration of the test.
-setup() {
+# Call from a Bats test file's setup function. Creates a per-test temp
+# directory, a stubs sub-dir inside it, and injects the stubs directory at the
+# front of PATH so that stub scripts for 'gh' and 'brew' shadow real binaries.
+common_setup() {
   # Bats provides BATS_TEST_TMPDIR in newer versions; fall back to mktemp.
   if [[ -z "${BATS_TEST_TMPDIR:-}" ]]; then
     BATS_TEST_TMPDIR="$(mktemp -d "${TMPDIR:-/tmp}/bats-test.XXXXXX")"
@@ -48,9 +47,9 @@ setup() {
   export TEST_STUBS_DIR
 }
 
-# Called automatically by Bats after each test.
-# Removes the per-test temp directory.
-teardown() {
+# Call from a Bats test file's teardown function to remove the per-test temp
+# directory.
+common_teardown() {
   if [[ -n "${TEST_TMPDIR:-}" && -d "${TEST_TMPDIR}" ]]; then
     rm -rf "${TEST_TMPDIR}"
   fi

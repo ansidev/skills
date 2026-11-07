@@ -165,21 +165,8 @@ tasks:
     cmds:
       - echo "All skills installed successfully."
 
-  install-skills-from-repo:
-    desc: |
-      Install the agent skills from GitHub repository.
-      Optional inputs:
-      REPO (GitHub repository in the format "owner/repo"),
-      SKILLS (comma-separated list of skill names or "*" for all skills),
-      AGENTS (optional, comma-separated list of agent names)
-    cmds:
-      - if: '{{eq .SKILLS "*"}}'
-        task: install-all-skills-from-repo
-        vars:
-          REPO: '{{.REPO}}'
-          SKILLS: '*'
-          AGENTS: '{{.AGENTS}}'
-      - if: '{{ne .SKILLS "*"}}'
+          SKILL_DIRS_FILE: '{{.SKILL_DIRS_FILE}}'
+      - if: '{{and (eq .INSTALLED "true") (ne .SKILLS "*")}}'
         task: install-selected-skills-from-repo
         vars:
           REPO: '{{.REPO}}'
@@ -196,6 +183,8 @@ tasks:
       - task: link-repo-skills-to-many-agents
         vars:
           REPO: '{{.REPO}}'
+          AGENTS: '{{.AGENTS}}'
+          SKILL_DIRS_FILE: '{{.SKILL_DIRS_FILE}}'
 
   install-selected-skills-from-repo:
     desc: |
@@ -212,6 +201,8 @@ tasks:
         vars:
           REPO: '{{.REPO}}'
           SKILL: '{{.ITEM}}'
+          AGENTS: '{{.AGENTS}}'
+          SKILL_DIRS_FILE: '{{.SKILL_DIRS_FILE}}'
 
   install-all-local-skills:
     desc: |
@@ -224,6 +215,8 @@ tasks:
         vars:
           REPO:
             sh: echo $PWD
+          AGENTS: '{{.AGENTS}}'
+          SKILL_DIRS_FILE: '{{.SKILL_DIRS_FILE}}'
 
   install-one-skill-from-repo:
     desc: |
@@ -237,6 +230,8 @@ tasks:
       - task: link-one-skill-to-many-agents
         vars:
           SKILL: '{{.SKILL}}'
+          AGENTS: '{{.AGENTS}}'
+          SKILL_DIRS_FILE: '{{.SKILL_DIRS_FILE}}'
 
   link-repo-skills-to-many-agents:
     desc: |
@@ -259,6 +254,8 @@ tasks:
         task: link-one-skill-to-many-agents
         vars:
           SKILL: '{{.ITEM}}'
+          AGENTS: '{{.AGENTS}}'
+          SKILL_DIRS_FILE: '{{.SKILL_DIRS_FILE}}'
 
   link-one-skill-to-many-agents:
     desc: |
