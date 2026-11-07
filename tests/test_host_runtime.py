@@ -267,6 +267,25 @@ exit 1''',
         self.assertEqual(lookup["data"]["state"], "found")
         self.assertEqual(lookup["data"]["workspace_id"], "ask16")
 
+    def test_tui_workspace_lookup_reports_found_identity_in_nested_result(self) -> None:
+        repo = self.fixture_repo()
+        stale_path = self.worktree_root / repo.name / "ASK-16"
+        self.stub(
+            "herdr",
+            f'''if test "$1 $2" = "workspace list"; then
+  printf '{{"result":{{"workspaces":[{{"workspace_id":"ask16","worktree":{{"checkout_path":"{stale_path}"}}}}]}}}}\\n'
+  exit 0
+fi
+exit 1''',
+        )
+        completed, lookup = self.result(
+            "workspace-lookup", "--issue", "ASK-16", "--worktree-path", str(stale_path),
+            env=self.base_env | {"HERDR_ENV": "1"}, cwd=str(repo),
+        )
+        self.assertEqual(completed.returncode, 0)
+        self.assertEqual(lookup["data"]["state"], "found")
+        self.assertEqual(lookup["data"]["workspace_id"], "ask16")
+
     def test_tui_workspace_lookup_reports_not_found_without_closing(self) -> None:
         repo = self.fixture_repo()
         stale_path = self.worktree_root / repo.name / "ASK-16"
