@@ -11,7 +11,7 @@ license: MIT
 The task is finished and its changes need to be committed and landed. Two contexts are supported:
 
 - **Worktree context:** you are in a git worktree on a detached HEAD. Commit the working changes and land the commit onto `<base_ref>`, which is the branch the task worktree was created from.
-- **Main-branch context:** you are already on the base branch (for example `main`) in the main worktree. Commit the pending task changes in place; no cherry-pick or stash is needed.
+- **Branch context:** you are on a named branch (in either the main worktree or a linked worktree). Commit the pending task changes in place on the current branch; no cherry-pick or stash is needed.
 
 `<base_ref>` is the branch the task worktree was created from, or simply the current branch in the main-branch context. If the user did not state it explicitly, infer it from the worktree setup (for example the taskboard issue's base branch, or the fork point recorded when the worktree was created); if it cannot be determined, ask.
 
@@ -26,7 +26,7 @@ The task is finished and its changes need to be committed and landed. Two contex
 0. Determine the context by running `git rev-parse --abbrev-ref HEAD` and `git rev-parse --git-dir`:
    - Detached HEAD → worktree context; follow steps 1–9.
    - On a branch in the main worktree (`.git-dir` does not contain `worktrees/`) → main-branch context: stage and commit the pending task changes directly on this branch, then report the commit hash, commit message, whether conflicts were resolved, and any remaining manual follow-up. Skip the stash/cherry-pick steps.
-   - On a branch inside a linked worktree (`.git-dir` contains `worktrees/`) → treat it like the worktree context, using the current branch as `<base_ref>` if it is already the task's base branch, otherwise follow steps 1–9.
+   - On a branch inside a linked worktree (`.git-dir` contains `worktrees/`) → commit in place: stage and commit the pending task changes directly on the current branch, then report the commit hash, commit message, and any remaining manual follow-up. No cherry-pick, no stash. Skip the stash/cherry-pick steps (steps 1–9).
 
 1. In the current task worktree, stage and create a commit for the pending task changes.
 2. Find where `<base_ref>` is checked out:
