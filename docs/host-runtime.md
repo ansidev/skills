@@ -15,8 +15,8 @@ procedure for adding one.
 
 | Order | Signals | Result |
 |---|---|---|
-| 1 | `HERDR_ENV=1` **and** `herdr` on PATH | `herdr-tui` |
-| 2 | `HERDR_ENV=1` but no `herdr` on PATH | `unknown` (error) |
+| 1 | `HERDR_ENV=1` or `HERDR_ENV=true`, **and** `herdr` on PATH | `herdr-tui` |
+| 2 | a TUI environment marker but no `herdr` on PATH | `unknown` (error) |
 | 3 | `herdr-app` on PATH **and** `hc` on PATH **and** `hc server status` succeeds | `herdr-desktop` |
 | 4 | `herdr-app` present but `hc` missing or `hc server status` fails | `unknown` (error) |
 | 5 | no host signals | `outside` |

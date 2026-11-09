@@ -39,9 +39,9 @@ print(text, end="")
 hr_detect_runtime() {
   HR_DETECT_ERROR=""
   HR_RUNTIME=""
-  if [[ "${HERDR_ENV:-}" == 1 ]]; then
+  if [[ "${HERDR_ENV:-}" == 1 || "${HERDR_ENV:-}" == true ]]; then
     command -v herdr >/dev/null 2>&1 && { HR_RUNTIME=herdr-tui; printf '%s\n' "$HR_RUNTIME"; return 0; }
-    HR_DETECT_ERROR="HERDR_ENV=1 but the 'herdr' binary is not on PATH"
+    HR_DETECT_ERROR="HERDR_ENV=1 or true but the 'herdr' binary is not on PATH"
     HR_RUNTIME=unknown
     printf '%s\n' "$HR_RUNTIME"; return 1
   fi

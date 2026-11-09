@@ -77,6 +77,30 @@ class HostRuntimeContractTests(unittest.TestCase):
         self.assertEqual(result["runtime"], "herdr-tui")
         self.assertTrue(result["ok"])
 
+    def test_tui_truthy_environment_marker_wins_over_desktop_signals(self) -> None:
+        self.stub("herdr", 'printf "{}\\n"')
+        self.stub("herdr-app", "exit 0")
+        self.stub("hc", 'test "$1" = server && test "$2" = status')
+
+        adapters = (
+            CLI,
+            ROOT / "skills" / "kp-issue-start" / "lib" / "host-runtime",
+            ROOT / "skills" / "kp-issue-finish" / "lib" / "host-runtime",
+        )
+        for adapter in adapters:
+            with self.subTest(adapter=adapter):
+                completed = subprocess.run(
+                    [str(adapter), "detect"],
+                    text=True,
+                    capture_output=True,
+                    env=self.base_env | {"HERDR_ENV": "true"},
+                    check=False,
+                )
+                result = json.loads(completed.stdout)
+                self.assertEqual(completed.returncode, 0)
+                self.assertEqual(result["runtime"], "herdr-tui")
+                self.assertTrue(result["ok"])
+
     def test_tui_signal_without_herdr_is_an_actionable_error(self) -> None:
         completed, result = self.result("detect", env=self.base_env | {"HERDR_ENV": "1"})
         self.assertNotEqual(completed.returncode, 0)
