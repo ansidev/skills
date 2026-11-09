@@ -472,6 +472,92 @@ exit 1''',
         self.assertEqual(result["runtime"], "outside")
         self.assertEqual(result["error"]["code"], "NO_HOST_AGENT")
 
+    def test_tui_agent_start_rejects_missing_workspace_before_host_command(self) -> None:
+        log = Path(self.temp.name) / "herdr.log"
+        self.stub("herdr", f'printf "%s\\n" "$*" >> "{log}"')
+
+        completed, result = self.result(
+            "agent-start", "--issue", "ASK-3",
+            env=self.base_env | {"HERDR_ENV": "1"},
+        )
+
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["error"]["code"], "INVALID_ARGS")
+        self.assertIn("--workspace", result["error"]["message"])
+        self.assertIn("--args", result["error"]["message"])
+        self.assertFalse(log.exists(), "validation must not invoke herdr")
+
+    def test_desktop_agent_start_rejects_missing_args_before_host_command(self) -> None:
+        log = Path(self.temp.name) / "hc.log"
+        self.stub("herdr-app", "exit 0")
+        self.stub("hc", f'''printf '%s\\n' "$*" >> "{log}"
+if test "$1 $2" = "server status"; then exit 0; fi
+exit 1''')
+
+        completed, result = self.result("agent-start", "--issue", "ASK-3")
+
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["error"]["code"], "INVALID_ARGS")
+        self.assertIn("--args", result["error"]["message"])
+        self.assertEqual(log.read_text().splitlines(), ["server status"])
+
+    def test_tui_agent_start_reports_redacted_host_failure_diagnostic(self) -> None:
+        self.stub("herdr", '''if test "$1 $2" = "pane list"; then
+  printf '{"result":{"panes":[{"pane_id":"w1:p2"}]}}\\n'
+  exit 0
+fi
+if test "$1 $2" = "agent start"; then
+  printf 'API_TOKEN=private-value\\nAuthorization: Bearer private-bearer\\n{"api_key":"private-json"}\\nAPI key: exposed-value\\nlaunch denied\\n' >&2
+  exit 7
+fi
+exit 1''')
+
+        completed, result = self.result(
+            "agent-start", "--issue", "ASK-3", "--workspace", "w1", "--args", "pi",
+            env=self.base_env | {"HERDR_ENV": "1"},
+        )
+
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["error"]["code"], "AGENT_START_FAILED")
+        self.assertIn("launch denied", result["error"]["message"])
+        self.assertIn("[REDACTED SENSITIVE DIAGNOSTIC]", result["error"]["message"])
+        self.assertNotIn("private-value", result["error"]["message"])
+        self.assertNotIn("private-bearer", result["error"]["message"])
+        self.assertNotIn("private-json", result["error"]["message"])
+        self.assertNotIn("exposed-value", result["error"]["message"])
+
+    def test_desktop_agent_start_reports_redacted_host_failure_diagnostic(self) -> None:
+        self.stub("herdr-app", "exit 0")
+        self.stub("hc", '''if test "$1 $2" = "server status"; then exit 0; fi
+if test "$1" = "run"; then
+  printf 'API key: leaked-desktop-key\\nlaunch denied\\n' >&2
+  exit 7
+fi
+exit 1''')
+
+        completed, result = self.result("agent-start", "--issue", "ASK-3", "--args", "pi")
+
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["error"]["code"], "AGENT_START_FAILED")
+        self.assertIn("launch denied", result["error"]["message"])
+        self.assertNotIn("leaked-desktop-key", result["error"]["message"])
+
+    def test_desktop_agent_start_bounds_failure_diagnostic(self) -> None:
+        self.stub("herdr-app", "exit 0")
+        self.stub("hc", '''if test "$1 $2" = "server status"; then exit 0; fi
+if test "$1" = "run"; then
+  printf '%*s' 1000 '' | tr ' ' x >&2
+  exit 7
+fi
+exit 1''')
+
+        completed, result = self.result("agent-start", "--issue", "ASK-3", "--args", "pi")
+
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["error"]["code"], "AGENT_START_FAILED")
+        self.assertLessEqual(len(result["error"]["message"]), 600)
+        self.assertIn("[truncated]", result["error"]["message"])
+
     def test_desktop_agent_lifecycle_uses_labeled_hc_terminal(self) -> None:
         log = Path(self.temp.name) / "hc.log"
         self.stub("herdr-app", 'exit 0')

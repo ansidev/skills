@@ -11,6 +11,30 @@ hr_error() {
 }
 hr_fail() { hr_error "$1" "$2" "$3" "$4"; return 1; }
 
+# Bound host-command output and redact common credential assignment forms before
+# including it in a JSON error message.
+hr_diagnostic() {
+  printf '%s' "$1" | python3 -c '
+import re
+import sys
+
+text = sys.stdin.read()
+sensitive = re.compile(
+    r"(?i)(token|secret|password|credential|api[ _-]?key|authorization|auth)"
+)
+text = "".join(
+    "[REDACTED SENSITIVE DIAGNOSTIC]" + ("\n" if line.endswith("\n") else "")
+    if sensitive.search(line) else line
+    for line in text.splitlines(keepends=True)
+)
+limit = 512
+suffix = " …[truncated]"
+if len(text) > limit:
+    text = text[: limit - len(suffix)] + suffix
+print(text, end="")
+'
+}
+
 # Writes the runtime to stdout. Detection is deliberate: no UI ordering/state probes.
 hr_detect_runtime() {
   HR_DETECT_ERROR=""
@@ -267,8 +291,8 @@ hr_workspace_close_tui() {
 }
 
 hr_agent_start_tui() {
-  local issue="$1" workspace="$2" args="$3" panes pane_id name
-  panes=$(herdr pane list --workspace "$workspace" 2>&1) || { hr_fail herdr-tui agent-start AGENT_START_FAILED "herdr pane list failed: $panes"; return; }
+  local issue="$1" workspace="$2" args="$3" panes pane_id name out
+  panes=$(herdr pane list --workspace "$workspace" 2>&1) || { hr_fail herdr-tui agent-start AGENT_START_FAILED "herdr pane list failed: $(hr_diagnostic "$panes")"; return; }
   pane_id=$(printf '%s\n' "$panes" | sed -n 's/.*"pane_id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1)
   [[ -n "$pane_id" ]] || { hr_fail herdr-tui agent-start AGENT_START_FAILED "no pane found in workspace $workspace"; return; }
   name="issue-$(printf '%s' "$issue" | tr '[:upper:]' '[:lower:]')"
@@ -276,8 +300,8 @@ hr_agent_start_tui() {
   if [[ -n "$args" ]]; then
     eval "agent_args=($args)"
   fi
-  if ! herdr agent start "$name" --kind pi --pane "$pane_id" -- "${agent_args[@]}" >/dev/null 2>&1; then
-    hr_fail herdr-tui agent-start AGENT_START_FAILED "herdr agent start failed"; return
+  if ! out=$(herdr agent start "$name" --kind pi --pane "$pane_id" -- "${agent_args[@]}" 2>&1); then
+    hr_fail herdr-tui agent-start AGENT_START_FAILED "herdr agent start failed: $(hr_diagnostic "$out")"; return
   fi
   hr_ok herdr-tui agent-start "{\"agent_name\":\"$name\",\"pane_id\":\"$pane_id\",\"workspace_id\":\"$workspace\"}"
 }
@@ -298,7 +322,7 @@ hr_agent_start_desktop() {
     eval "agent_args=($args)"
   fi
   if ! out=$(hc run --bg --keep --label "herdr.issue=$issue" -- "${agent_args[@]}" 2>&1); then
-    hr_fail herdr-desktop agent-start AGENT_START_FAILED "hc run failed: $out"; return
+    hr_fail herdr-desktop agent-start AGENT_START_FAILED "hc run failed: $(hr_diagnostic "$out")"; return
   fi
   address=$(printf '%s\n' "$out" | hr_address)
   [[ -n "$address" ]] || { hr_fail herdr-desktop agent-start AGENT_START_FAILED "hc run returned no terminal address"; return; }
@@ -455,8 +479,12 @@ hr_run() {
   case "$op" in
     detect) hr_ok "$runtime" detect "{\"runtime\":\"$runtime\"}" ;;
     agent-start)
-      [[ -n "$issue" ]] || { hr_fail "$runtime" "$op" INVALID_ARGS "--issue is required"; return; }
-      case "$runtime" in herdr-desktop) hr_agent_start_desktop "$issue" "$args" ;; herdr-tui) [[ -n "$workspace" ]] || { hr_fail herdr-tui agent-start INVALID_ARGS "--workspace is required for Herdr TUI"; return; }; hr_agent_start_tui "$issue" "$workspace" "$args" ;; outside) hr_fail outside agent-start NO_HOST_AGENT "no managed host detected; agents cannot be launched outside Herdr" ;; esac ;;
+      local -a missing=()
+      [[ -n "$issue" ]] || missing+=(--issue)
+      [[ -n "$args" ]] || missing+=(--args)
+      [[ "$runtime" != herdr-tui || -n "$workspace" ]] || missing+=(--workspace)
+      ((${#missing[@]} == 0)) || { hr_fail "$runtime" "$op" INVALID_ARGS "missing required arguments: ${missing[*]}"; return; }
+      case "$runtime" in herdr-desktop) hr_agent_start_desktop "$issue" "$args" ;; herdr-tui) hr_agent_start_tui "$issue" "$workspace" "$args" ;; outside) hr_fail outside agent-start NO_HOST_AGENT "no managed host detected; agents cannot be launched outside Herdr" ;; esac ;;
     agent-prompt)
       [[ -n "$issue" && -n "$text" ]] || { hr_fail "$runtime" "$op" INVALID_ARGS "--issue and --text are required"; return; }
       case "$runtime" in herdr-desktop) hr_agent_prompt_desktop "$issue" "$text" ;; herdr-tui) hr_agent_prompt_tui "$issue" "$text" ;; outside) hr_fail outside agent-prompt NO_HOST_AGENT "no managed host detected; there is no agent to prompt" ;; esac ;;
