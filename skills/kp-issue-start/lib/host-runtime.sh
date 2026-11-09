@@ -276,20 +276,129 @@ hr_workspace_close_tui() {
   hr_ok herdr-tui workspace-close "{\"closed\":1,\"workspace_id\":\"$wid\"}"
 }
 
+hr_pane_busy_diagnostic() {
+  printf '%s' "$1" | grep -Eqi 'agent_pane_busy|not an available shell|pane[_ -]?busy|not available shell'
+}
+
+# Prints "<pane-id>\t<agent-session>" for the first idle Pi agent that can be
+# reused in a workspace (and worktree context when one is known).
+hr_tui_reusable_agent() {
+  local workspace="$1" worktree_path="${2:-}"
+  python3 -c '
+import json, os, sys
+
+workspace, worktree = sys.argv[1], sys.argv[2]
+try:
+    payload = json.load(sys.stdin)
+except Exception:
+    sys.exit(0)
+
+def records(value):
+    if isinstance(value, list):
+        return value
+    if isinstance(value, dict):
+        for key in ("agents", "data", "items", "results"):
+            nested = records(value.get(key))
+            if nested:
+                return nested
+        if isinstance(value.get("result"), dict):
+            return records(value["result"])
+    return []
+
+def in_worktree(agent):
+    if not worktree:
+        return True
+    for key in ("cwd", "foreground_cwd"):
+        value = agent.get(key)
+        if isinstance(value, str) and (value == worktree or value.startswith(worktree + os.sep)):
+            return True
+    return False
+
+caller = os.environ.get("HERDR_PANE_ID", "")
+for agent in records(payload):
+    if not isinstance(agent, dict):
+        continue
+    if agent.get("agent") != "pi":
+        continue
+    if agent.get("agent_status") not in ("idle", "done"):
+        continue
+    if workspace and agent.get("workspace_id") != workspace:
+        continue
+    if not in_worktree(agent):
+        continue
+    pane_id = agent.get("pane_id")
+    if not isinstance(pane_id, str) or not pane_id or pane_id == caller:
+        continue
+    session = ""
+    session_record = agent.get("agent_session")
+    if isinstance(session_record, dict):
+        value = session_record.get("value")
+        if isinstance(value, str):
+            session = value
+    print(pane_id + "\t" + session)
+    sys.exit(0)
+' "$workspace" "$worktree_path"
+}
+
 hr_agent_start_tui() {
-  local issue="$1" workspace="$2" args="$3" panes pane_id name
-  panes=$(herdr pane list --workspace "$workspace" 2>&1) || { hr_fail herdr-tui agent-start AGENT_START_FAILED "herdr pane list failed: $panes"; return; }
-  pane_id=$(printf '%s\n' "$panes" | sed -n 's/.*"pane_id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1)
-  [[ -n "$pane_id" ]] || { hr_fail herdr-tui agent-start AGENT_START_FAILED "no pane found in workspace $workspace"; return; }
-  name="issue-$(printf '%s' "$issue" | tr '[:upper:]' '[:lower:]')"
+  local issue="$1" workspace="$2" args="$3" panes pane_id name out reusable reuse_pane reuse_session
+  local worktree split_cwd new_pane diagnostic
   local -a agent_args=()
   if [[ -n "$args" ]]; then
     eval "agent_args=($args)"
   fi
-  if ! herdr agent start "$name" --kind pi --pane "$pane_id" -- "${agent_args[@]}" >/dev/null 2>&1; then
-    hr_fail herdr-tui agent-start AGENT_START_FAILED "herdr agent start failed"; return
+  name="issue-$(printf '%s' "$issue" | tr '[:upper:]' '[:lower:]')"
+  worktree=$(hr_git_worktree_path "$issue" 2>/dev/null || true)
+
+  # Reuse an idle Pi agent already parked in the target workspace/context.
+  if out=$(herdr agent list 2>&1); then
+    reusable=$(printf '%s\n' "$out" | hr_tui_reusable_agent "$workspace" "$worktree")
+    if [[ -n "$reusable" ]]; then
+      if [[ "$reusable" == *$'\t'* ]]; then
+        reuse_pane="${reusable%%$'\t'*}"
+        reuse_session="${reusable#*$'\t'}"
+      else
+        reuse_pane="$reusable"
+        reuse_session=""
+      fi
+      local session_json=null
+      [[ -n "$reuse_session" ]] && session_json="\"$(printf '%s' "$reuse_session" | sed 's/\\/\\\\/g; s/"/\\"/g')\""
+      hr_ok herdr-tui agent-start "{\"agent_name\":\"$name\",\"pane_id\":\"$reuse_pane\",\"workspace_id\":\"$workspace\",\"strategy\":\"reuse\",\"launch_strategy\":\"reuse\",\"reused\":true,\"instance_id\":\"$reuse_pane\",\"agent_session\":$session_json}"
+      return
+    fi
   fi
-  hr_ok herdr-tui agent-start "{\"agent_name\":\"$name\",\"pane_id\":\"$pane_id\",\"workspace_id\":\"$workspace\"}"
+
+  panes=$(herdr pane list --workspace "$workspace" 2>&1) || { hr_fail herdr-tui agent-start AGENT_START_FAILED "herdr pane list failed: $(hr_diagnostic "$panes")"; return; }
+  pane_id=$(printf '%s\n' "$panes" | sed -n 's/.*"pane_id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1)
+  [[ -n "$pane_id" ]] || { hr_fail herdr-tui agent-start AGENT_START_FAILED "no pane found in workspace $workspace"; return; }
+
+  if out=$(herdr agent start "$name" --kind pi --pane "$pane_id" -- "${agent_args[@]}" 2>&1); then
+    hr_ok herdr-tui agent-start "{\"agent_name\":\"$name\",\"pane_id\":\"$pane_id\",\"workspace_id\":\"$workspace\",\"strategy\":\"launch\",\"launch_strategy\":\"launch\",\"reused\":false,\"instance_id\":\"$pane_id\"}"
+    return
+  fi
+  diagnostic=$(hr_diagnostic "$out")
+
+  # Only an occupied/non-shell pane justifies creating a sibling shell pane.
+  if ! hr_pane_busy_diagnostic "$out"; then
+    hr_fail herdr-tui agent-start AGENT_START_FAILED "herdr agent start failed: $diagnostic"; return
+  fi
+
+  split_cwd="$worktree"
+  if [[ -z "$split_cwd" ]]; then
+    split_cwd=$(printf '%s\n' "$panes" | sed -n 's/.*"cwd"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1)
+  fi
+  local -a split_args=(pane split --pane "$pane_id" --direction right --no-focus)
+  [[ -n "$split_cwd" ]] && split_args+=(--cwd "$split_cwd")
+  if ! out=$(herdr "${split_args[@]}" 2>&1); then
+    hr_fail herdr-tui agent-start AGENT_START_FAILED "idle Pi reuse unavailable; pane $pane_id is busy and fallback pane split failed: $(hr_diagnostic "$out")"; return
+  fi
+  new_pane=$(printf '%s\n' "$out" | sed -n 's/.*"pane_id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1)
+  [[ -n "$new_pane" ]] || { hr_fail herdr-tui agent-start AGENT_START_FAILED "idle Pi reuse unavailable; pane $pane_id is busy and pane split returned no pane id: $(hr_diagnostic "$out")"; return; }
+
+  if ! out=$(herdr agent start "$name" --kind pi --pane "$new_pane" -- "${agent_args[@]}" 2>&1); then
+    hr_fail herdr-tui agent-start AGENT_START_FAILED "pane $pane_id is busy and launch in fallback pane $new_pane failed: $(hr_diagnostic "$out")"; return
+  fi
+  hr_ok herdr-tui agent-start "{\"agent_name\":\"$name\",\"pane_id\":\"$new_pane\",\"workspace_id\":\"$workspace\",\"strategy\":\"fallback\",\"launch_strategy\":\"fallback\",\"reused\":false,\"instance_id\":\"$new_pane\",\"original_pane_id\":\"$pane_id\",\"new_pane\":true}"
 }
 
 hr_agent_prompt_tui() {

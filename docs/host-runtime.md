@@ -63,13 +63,28 @@ template wins), falling back to plain git when wt fails.
 | `worktree-create --issue K --base B [--repo R] [--focus true\|false]` | `herdr worktree create --branch K --label K --path <root>/<repo>/K [--no-focus]`; workspace id parsed from JSON | git-native: `git worktree add <root>/<repo>/K -b K B` | git-native (same as desktop) |
 | `worktree-lookup --issue K [--repo R]` | `herdr workspace list` matched against `git worktree list --porcelain` by checkout path | `git worktree list --porcelain` | `git worktree list --porcelain` |
 | `worktree-remove --issue K [--force]` | **refused** (`RUNTIME_UNSUPPORTED`) — close the Herdr workspace instead | `wt remove K` or `git worktree remove [+ --force]` + `git branch -D K` | same as desktop |
-| `agent-start --issue K --workspace W --args "..."` (TUI) / `--args "..."` (desktop) | `herdr agent start issue-<lowercased K> --kind pi --pane <pane-id> -- <args>`; pane resolved via `herdr pane list --workspace W` | `hc run --bg --keep --label herdr.issue=K -- <args>` | refused (`NO_HOST_AGENT`) |
+| `agent-start --issue K --workspace W --args "..."` (TUI) / `--args "..."` (desktop) | reuse: `herdr agent list` finds an idle/done Pi agent in workspace W (and the issue worktree when resolvable) → return its pane as `instance_id`; launch: `herdr pane list --workspace W` then `herdr agent start issue-<lowercased K> --kind pi --pane <pane-id> -- <args>`; fallback on `agent_pane_busy` / "not an available shell": `herdr pane split --pane <busy-pane> --direction right [--cwd <worktree>] --no-focus` then launch in the returned pane | `hc run --bg --keep --label herdr.issue=K -- <args>` | refused (`NO_HOST_AGENT`) |
 | `agent-prompt --issue K --text "..."` | `herdr agent prompt issue-<lowercased K> "<text>"` | `hc send <terminal> <text>`; terminal resolved via `hc ls --label herdr.issue=K` | refused (`NO_HOST_AGENT`) |
 | `workspace-close --issue K [--worktree-path P]` | resolve workspace id (same lookup as `worktree-lookup`), then `herdr workspace close <id>` | `hc kill` every live terminal labeled `herdr.issue=K`, plus every live terminal whose cwd is `P` (or inside it) — desktop-app terminals carry no `herdr.issue` label, so `--worktree-path` (resolved at pre-flight, before the worktree is removed) is the reliable match | no-op success (`closed: 0`) |
 
 `<root>` is `$HR_WORKTREE_ROOT` (default `~/projects/worktrees`). `<repo>` is
 the leaf name of `--repo` when given, otherwise the parent of the git common
 dir. `detect` works on every runtime.
+
+### Agent launch strategies
+
+TUI `agent-start` resolves one of three strategies and records it in the
+success payload together with the concrete `instance_id` (the pane hosting the
+active agent):
+
+| Strategy | When | Payload evidence |
+|---|---|---|
+| `reuse` | an idle or done `pi` agent already exists in workspace W (and the issue worktree path when resolvable) | `strategy: "reuse"`, `reused: true`, `agent_session` when reported by `herdr agent list`; `herdr agent start` is not called |
+| `launch` | no reusable agent exists and the first workspace pane accepts the launch | `strategy: "launch"`, `pane_id` = `instance_id` |
+| `fallback` | the first launch fails with `agent_pane_busy` / "not an available shell" and a no-focus sibling pane can be split | `strategy: "fallback"`, `original_pane_id`, new `pane_id` = `instance_id` |
+
+A failed `herdr agent list` only disables reuse. Non-pane launch failures keep
+the single-attempt path; they never create a second pane.
 
 ## Capabilities matrix
 
@@ -98,7 +113,7 @@ or a wrong-host command.
 | `WORKTREE_CREATE_FAILED` | `git worktree add` / `wt switch` / `herdr worktree create` failed | report the embedded message; the worktree HARD RULE means you stop, not fall back to the main checkout |
 | `WORKTREE_NOT_FOUND` | no worktree exists on the issue branch | treat per skill context (create one, or report as already removed) |
 | `WORKTREE_REMOVE_FAILED` | removal failed | report; do not retry blindly |
-| `AGENT_START_FAILED` | pane lookup or agent launch failed | report; do not retry blindly |
+| `AGENT_START_FAILED` | pane lookup, reuse/fallback resolution, or agent launch failed | report the embedded stage and diagnostic; do not retry blindly |
 | `AGENT_PROMPT_FAILED` | prompt delivery failed | report; do not retry blindly |
 | `CLOSE_FAILED` | workspace close failed | report; git cleanup continues |
 

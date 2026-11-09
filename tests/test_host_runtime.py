@@ -582,6 +582,101 @@ exit 1''')
         self.assertLessEqual(len(result["error"]["message"]), 600)
         self.assertIn("[truncated]", result["error"]["message"])
 
+    def test_tui_agent_start_reuses_idle_pi_agent_in_target_workspace(self) -> None:
+        log = Path(self.temp.name) / "herdr.log"
+        self.stub("herdr", f'''printf '%s\\n' "$*" >> "{log}"
+if test "$1 $2" = "agent list"; then
+  printf '{{"result":{{"agents":[{{"agent":"pi","agent_status":"idle","pane_id":"w1:p2","workspace_id":"w1","cwd":"/work/ASK-3","agent_session":{{"value":"session-1"}}}}]}}}}\\n'
+  exit 0
+fi
+if test "$1 $2" = "pane list"; then printf '{{"result":{{"panes":[{{"pane_id":"w1:p2"}}]}}}}\\n'; exit 0; fi
+if test "$1 $2" = "agent start"; then exit 0; fi
+exit 1''')
+
+        completed, result = self.result(
+            "agent-start", "--issue", "ASK-3", "--workspace", "w1", "--args", "pi",
+            env=self.base_env | {"HERDR_ENV": "1"},
+        )
+
+        self.assertEqual(completed.returncode, 0)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["data"]["strategy"], "reuse")
+        self.assertEqual(result["data"]["instance_id"], "w1:p2")
+        self.assertEqual(result["data"]["pane_id"], "w1:p2")
+        self.assertEqual(result["data"]["agent_session"], "session-1")
+        self.assertTrue(result["data"]["reused"])
+        self.assertNotIn("agent start", log.read_text())
+
+    def test_tui_agent_start_creates_fallback_pane_when_target_is_busy(self) -> None:
+        log = Path(self.temp.name) / "herdr.log"
+        self.stub("herdr", f'''printf '%s\\n' "$*" >> "{log}"
+if test "$1 $2" = "agent list"; then printf '{{"result":{{"agents":[]}}}}\\n'; exit 0; fi
+if test "$1 $2" = "pane list"; then printf '{{"result":{{"panes":[{{"pane_id":"w1:p2","cwd":"/work/ASK-3"}}]}}}}\\n'; exit 0; fi
+if test "$1 $2" = "pane split"; then printf '{{"result":{{"pane":{{"pane_id":"w1:p3"}}}}}}\\n'; exit 0; fi
+if test "$1 $2" = "agent start"; then
+  case "$*" in
+    *"--pane w1:p2"*) printf 'agent_pane_busy: w1:p2 is not an available shell\\n' >&2; exit 7 ;;
+    *"--pane w1:p3"*) exit 0 ;;
+  esac
+  exit 1
+fi
+exit 1''')
+
+        completed, result = self.result(
+            "agent-start", "--issue", "ASK-3", "--workspace", "w1", "--args", "pi",
+            env=self.base_env | {"HERDR_ENV": "1"},
+        )
+
+        self.assertEqual(completed.returncode, 0)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["data"]["strategy"], "fallback")
+        self.assertEqual(result["data"]["pane_id"], "w1:p3")
+        self.assertEqual(result["data"]["original_pane_id"], "w1:p2")
+        self.assertEqual(result["data"]["instance_id"], "w1:p3")
+        calls = log.read_text()
+        self.assertIn("pane split --pane w1:p2 --direction right --no-focus --cwd /work/ASK-3", calls)
+        self.assertEqual(calls.count("agent start issue-ask-3 --kind pi"), 2)
+
+    def test_tui_agent_start_reports_reuse_and_fallback_failures(self) -> None:
+        log = Path(self.temp.name) / "herdr.log"
+        self.stub("herdr", f'''printf '%s\\n' "$*" >> "{log}"
+if test "$1 $2" = "agent list"; then exit 7; fi
+if test "$1 $2" = "pane list"; then printf '{{"result":{{"panes":[{{"pane_id":"w1:p2"}}]}}}}\\n'; exit 0; fi
+if test "$1 $2" = "pane split"; then printf 'cannot split workspace\\n' >&2; exit 9; fi
+if test "$1 $2" = "agent start"; then printf 'agent_pane_busy: w1:p2 is not an available shell\\n' >&2; exit 7; fi
+exit 1''')
+
+        completed, result = self.result(
+            "agent-start", "--issue", "ASK-3", "--workspace", "w1", "--args", "pi",
+            env=self.base_env | {"HERDR_ENV": "1"},
+        )
+
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["error"]["code"], "AGENT_START_FAILED")
+        self.assertIn("reuse unavailable", result["error"]["message"])
+        self.assertIn("busy", result["error"]["message"])
+        self.assertIn("fallback pane split failed", result["error"]["message"])
+        self.assertIn("cannot split workspace", result["error"]["message"])
+        self.assertEqual(log.read_text().count("agent start issue-ask-3 --kind pi"), 1)
+
+    def test_tui_agent_start_does_not_split_for_a_non_busy_launch_failure(self) -> None:
+        log = Path(self.temp.name) / "herdr.log"
+        self.stub("herdr", f'''printf '%s\\n' "$*" >> "{log}"
+if test "$1 $2" = "agent list"; then printf '{{"result":{{"agents":[]}}}}\\n'; exit 0; fi
+if test "$1 $2" = "pane list"; then printf '{{"result":{{"panes":[{{"pane_id":"w1:p2"}}]}}}}\\n'; exit 0; fi
+if test "$1 $2" = "agent start"; then printf 'launch denied\\n' >&2; exit 7; fi
+exit 1''')
+
+        completed, result = self.result(
+            "agent-start", "--issue", "ASK-3", "--workspace", "w1", "--args", "pi",
+            env=self.base_env | {"HERDR_ENV": "1"},
+        )
+
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["error"]["code"], "AGENT_START_FAILED")
+        self.assertIn("launch denied", result["error"]["message"])
+        self.assertNotIn("pane split", log.read_text())
+
     def test_desktop_agent_lifecycle_uses_labeled_hc_terminal(self) -> None:
         log = Path(self.temp.name) / "hc.log"
         self.stub("herdr-app", 'exit 0')
