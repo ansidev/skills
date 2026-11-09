@@ -1,0 +1,215 @@
+# skill-manager config
+#
+# dirs: agent identifier -> that agent's skill directory.
+dirs:
+  claude-code: "~/.claude/skills"
+  codex: "~/.codex/skills"
+  github-copilot: "~/.copilot/skills"
+  kiro-cli: "~/.kiro/skills"
+  opencode: "~/.config/opencode/skills"
+  pi: "~/.pi/agent/skills"
+  antigravity-cli: "~/.gemini/antigravity-cli/skills"
+  devin: "~/.config/devin/skills"
+  ansidev: "~/.config/ansidev/skills"
+
+# skills: repositories to manage.
+# provider.type is one of:
+#   github (default)  - repo "owner/name" resolves to https://github.com/owner/name
+#   local             - repo is a filesystem path, no clone
+#   custom            - repo "owner/name" resolves to <base_url>/owner/name
+skills:
+  # GitHub repository, install every skill under skills/:
+  - repo: obra/superpowers
+    skills:
+      - name: brainstorming
+        state: uninstalled
+      - name: diagnosing-superpowers
+        state: uninstalled
+      - name: dispatching-parallel-agents
+        state: uninstalled
+      - name: executing-plans
+        state: uninstalled
+      - name: finishing-a-development-branch
+        state: uninstalled
+      - name: receiving-code-review
+        state: uninstalled
+      - name: requesting-code-review
+        state: uninstalled
+      - name: subagent-driven-development
+        state: uninstalled
+      - name: systematic-debugging
+        state: uninstalled
+      - name: test-driven-development
+        state: installed
+      - name: using-git-worktrees
+        state: uninstalled
+      - name: using-superpowers
+        state: uninstalled
+      - name: verification-before-completion
+        state: installed
+      - name: writing-plans
+        state: uninstalled
+      - name: writing-skills
+        state: uninstalled
+  - repo: vercel-labs/skills
+    skills:
+      - name: find-skills
+  - repo: ansidev/kiro
+    skills:
+      - name: '*'
+  - repo: ansidev/mirrored-skills
+    skills:
+      - name: prompt-master
+      - name: humanizer
+  - repo: anthropics/skills
+    skills:
+      - name: skill-creator
+      - name: mcp-builder
+  - repo: DietrichGebert/ponytail
+    skills:
+      - name: ponytail
+  - repo: herdrdev/herdr
+    skills:
+      - name: herdr
+  - repo: inkeep/open-knowledge-skills
+    skills:
+      - name: open-knowledge-discovery
+        base_path: skills/core
+        state: installed
+      - name: open-knowledge
+        base_path: skills/core
+        state: installed
+      - name: open-knowledge-write-skill
+        base_path: skills/core
+        state: installed
+      - name: worldbuilding
+        base_path: skills/starter-packs/worldbuilding
+        state: installed
+      - name: personal-crm
+        base_path: skills/starter-packs/personal-crm
+        state: installed
+      - name: okf-knowledge-base
+        base_path: skills/starter-packs/okf-knowledge-base
+        state: installed
+      - name: codebase-wiki
+        base_path: skills/starter-packs/codebase-wiki
+        state: installed
+      - name: note-taking
+        base_path: skills/starter-packs/note-taking
+        state: installed
+      - name: writing-workflow
+        base_path: skills/starter-packs/writing-workflow
+        state: installed
+      - name: research-with-sources
+        base_path: skills/starter-packs/knowledge-base
+        state: installed
+      - name: knowledge-base
+        base_path: skills/starter-packs/knowledge-base
+        state: installed
+      - name: consolidate-notes
+        base_path: skills/starter-packs/knowledge-base
+        state: installed
+      - name: record-a-decision
+        base_path: skills/starter-packs/software-lifecycle
+        state: installed
+      - name: review-a-design
+        base_path: skills/starter-packs/software-lifecycle
+        state: installed
+      - name: frame-a-proposal
+        base_path: skills/starter-packs/software-lifecycle
+        state: installed
+      - name: write-a-spec
+        base_path: skills/starter-packs/software-lifecycle
+        state: installed
+      - name: write-a-postmortem
+        base_path: skills/starter-packs/software-lifecycle
+        state: installed
+      - name: software-lifecycle
+        base_path: skills/starter-packs/software-lifecycle
+        state: installed
+  - repo: krzysztofdudek/ResearcherSkill
+    skills:
+      - name: researcher
+  - repo: kunchenguid/gh-axi
+    skills:
+      - name: gh-axi
+        state: uninstalled
+  - repo: manaflow-ai/cmux
+    skills:
+      - name: '*'
+  - repo: smyrick/skills
+    skills:
+      - name: codebase-summary
+  - repo: microsoft/playwright-cli
+    skills:
+      - name: playwright-cli
+  - repo: browser-use/browser-use
+    skills:
+      - name: browser-use
+  - repo: typesafe-ai/skills
+    skills:
+      - name: typesafe-ai
+  - repo: gabelul/stitch-kit
+    skills:
+      - name: '*'
+  - repo: guwidoe/pi-playwright
+    skills:
+      - name: playwright-browser
+  - repo: evondev/evondevKit
+    skills:
+      - name: ui-ux
+  - repo: mvschwarz/openrig
+    skills:
+      - name: rigs
+        state: uninstalled
+  - repo: stablyai/orca
+    skills:
+      - name: orca-cli
+      - name: orchestration
+  - repo: kaankiziltug/logo-design-skill
+    skills:
+      - name: logo-design
+  - repo: google/elephant-goldfish-model
+    skills:
+      - name: egm-bootstrap
+        state: uninstalled
+      - name: egm-brainstorm
+        state: uninstalled
+      - name: egm-draft
+        state: uninstalled
+      - name: egm-drift-report
+        state: uninstalled
+      - name: egm-resolve
+        state: uninstalled
+      - name: egm-review
+        state: uninstalled
+      - name: egm-review-loop
+        state: uninstalled
+
+  # Local repository, install two named skills:
+  - repo: ./
+    provider:
+      type: local
+    skills:
+      - name: ad-implement
+        state: uninstalled
+      - name: ad-investigate
+        state: uninstalled
+      - name: ad-research
+        state: uninstalled
+      - name: ad-review-pr
+        state: uninstalled
+      - name: add-knowledge
+        state: installed
+      - name: agent-read-session
+        state: installed
+      - name: kp-issue-finish
+        state: installed
+      - name: kp-issue-new
+        state: installed
+      - name: kp-issue-start
+        state: installed
+      - name: wt-commit
+        state: installed
+      - name: wt-rebase
+        state: installed

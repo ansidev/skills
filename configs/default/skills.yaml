@@ -1,10 +1,10 @@
 - repo: obra/superpowers
   skills:
-    - name: '*'
-      installed: false
+    - skills/test-driven-development
+    - skills/verification-before-completion
 - repo: vercel-labs/skills
   skills:
-    - skills/find-skills
+    - find-skills
 - repo: ansidev/kiro
   skills:
     - '*'
@@ -47,7 +47,8 @@
     - researcher
 - repo: kunchenguid/gh-axi
   skills:
-    - gh-axi
+    - name: gh-axi
+      installed: false
 - repo: manaflow-ai/cmux
   skills:
     - '*'
@@ -72,13 +73,10 @@
 - repo: evondev/evondevKit
   skills:
     - ui-ux
-- repo: mvschwarz/openrig
-  skills:
-    - rigs
 - repo: stablyai/orca
   skills:
-    - orca-cli
-    - orchestration
-- repo: kaankiziltug/logo-design-skill
-  skills:
-    - logo-design
+    - name: orca-cli
+    - name: orchestration
+# - repo: kaankiziltug/logo-design-skill
+#   skills:
+#     - logo-design
