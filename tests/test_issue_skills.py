@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 import subprocess
 import tempfile
 import unittest
@@ -152,6 +153,33 @@ exit 1''')
             "--args", "pi", env=env,
         )
         self.assertNotEqual(completed.returncode, 0)
+
+    def test_documented_tui_launch_uses_created_workspace(self) -> None:
+        log = Path(self.temp.name) / "herdr.log"
+        self.stub("herdr", f'''printf '%s\\n' "$*" >> "{log}"
+if test "$1 $2" = "workspace create"; then printf '{{"workspace_id":"created42"}}\\n'; exit 0; fi
+if test "$1 $2" = "agent list"; then printf '{{"result":{{"agents":[]}}}}\\n'; exit 0; fi
+if test "$1 $2" = "pane list" && test "$3 $4" = "--workspace created42"; then printf '{{"result":{{"panes":[{{"pane_id":"created42:p1"}}]}}}}\\n'; exit 0; fi
+if test "$1 $2" = "agent start"; then exit 0; fi
+exit 1''')
+        repo = self.fixture_repo()
+        env = self.base_env | {"HERDR_ENV": "1"}
+        _, created = self.runtime_result(
+            "kp-issue-start", "worktree-create", "--issue", "KP-7",
+            "--base", "main", "--repo", str(repo), env=env, cwd=str(repo),
+        )
+        self.assertTrue(created["ok"])
+        workspace = created["data"]["workspace_id"]
+        text = (SKILLS / "kp-issue-start" / "SKILL.md").read_text()
+        command = next(line.strip() for line in text.splitlines() if line.strip().startswith("bash <skill-directory>/lib/host-runtime agent-start"))
+        command = command.replace("<skill-directory>", str(SKILLS / "kp-issue-start"))
+        command = command.replace("<issue-key>", "KP-7").replace("<workspace-id>", workspace)
+        completed = subprocess.run(shlex.split(command), env=env, cwd=str(repo), text=True, capture_output=True)
+        self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+        started = json.loads(completed.stdout)
+        self.assertEqual(started["data"]["workspace_id"], "created42")
+        self.assertEqual(started["data"]["pane_id"], "created42:p1")
+        self.assertIn("pane list --workspace created42", log.read_text())
 
     def test_kp_issue_start_unknown_runtime_is_a_stop_condition(self) -> None:
         self.stub("herdr-app", "exit 0")

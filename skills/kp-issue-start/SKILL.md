@@ -111,12 +111,18 @@ Use this workflow to bootstrap the implementation environment automatically, rep
    bash <skill-directory>/lib/host-runtime worktree-create --issue <issue-key> --base <base-branch>
    ```
 
-   Read the workspace ID and pane ID from the JSON result. On failure, report the error to the user and stop — do not start the agent, and do not implement the issue yourself.
-2. Start the pi coding agent in the worktree workspace's shell pane, launching it with approval mode (act) and the skill prompt in a single command — exactly as the user would run manually (e.g., issue `ASK-1`):
+   Read `data.worktree_path` and, for Herdr TUI, `data.workspace_id` from the JSON result. On failure or a missing TUI workspace ID, report the error and stop — do not start the agent or implement the issue yourself.
+2. Start the Pi agent with approval mode (act) and the issue prompt. For Herdr TUI, substitute `<workspace-id>` with the workspace ID returned in step 1:
 
    ```bash
-   bash <skill-directory>/lib/host-runtime agent-start --issue <issue-key> --args "-a '/approval-mode act' '/skill:kp-issue-start <issue-key>'"
+   bash <skill-directory>/lib/host-runtime agent-start --issue <issue-key> --workspace <workspace-id> --args "-a '/approval-mode act' '/skill:kp-issue-start <issue-key>'"
    ```
 
-   The pane ID comes from step 1. Choose a unique agent name matching `[a-z][a-z0-9_-]{0,31}`. On failure, report the error and leave the workspace for manual inspection.
-3. Report the created workspace ID, pane ID, and agent name back to the user, then return control to them. Do not focus the workspace; the user will interact with the agent as needed and run skill `kp-issue-finish <issue-key>` after reviewing the result.
+   For Herdr Desktop, run the following from the returned `data.worktree_path`; `--args` includes the executable and no workspace argument is needed:
+
+   ```bash
+   bash <skill-directory>/lib/host-runtime agent-start --issue <issue-key> --args "pi -a '/approval-mode act' '/skill:kp-issue-start <issue-key>'"
+   ```
+
+   Read the pane ID and agent name (TUI) or terminal ID (Desktop) from the launch result. On failure, report the error and leave the workspace for manual inspection.
+3. Report the returned workspace and launch identifiers back to the user, then return control to them. Do not focus the workspace; the user will interact with the agent as needed and run skill `kp-issue-finish <issue-key>` after reviewing the result.
