@@ -1,19 +1,20 @@
 ---
 name: agent-read-session
-description: "Use when a user asks to read, inspect, summarize, or recover a Pi agent session by agent and session ID. Supports /agent-read-session [--agent|-a pi] --session|-s <session-id>."
+description: "Use when a user asks to read, inspect, summarize, or recover a Pi or OpenCode agent session by session ID. Supports /agent-read-session [--agent|-a pi|opencode] --session|-s <session-id>."
 ---
 
 # agent-read-session
 
-Convert a stored Pi session JSONL file into a compact, chronological transcript that another agent can safely read and reason over. Do not dump the raw JSONL unless the user explicitly requests it.
+Convert a stored Pi or OpenCode session into a compact, chronological transcript that another agent can safely read and reason over. Do not dump raw session data unless the user explicitly requests it.
 
-## Supported agent
+## Supported agents
 
-| Agent | Session root | Status |
-| --- | --- | --- |
-| `pi` | `~/.pi/agent/sessions/` | Supported |
+| Agent | Source |
+| --- | --- |
+| `pi` | JSONL files under `~/.pi/agent/sessions/` |
+| `opencode` | Installed OpenCode CLI session export |
 
-If `--agent` is not `pi`, state that it is unsupported and stop.
+If `--agent` is neither `pi` nor `opencode`, state that it is unsupported and stop.
 
 ## Input contract
 
@@ -21,15 +22,16 @@ If `--agent` is not `pi`, state that it is unsupported and stop.
 /agent-read-session --session <session-id>
 /agent-read-session --agent pi --session <session-id>
 /agent-read-session -a pi -s <session-id>
+/agent-read-session -a opencode -s <session-id>
 ```
 
-- `--agent`/`-a` is optional; defaults to `pi`. If provided, it must be `pi`.
-- `--session`/`-s` is required; it is the UUID in the JSONL filename and in the first `session` record's `id` field.
-- Search recursively, because session directories are named after their working directories. Do not expect the ID to appear in a top-level listing.
+- `--agent`/`-a` is optional and defaults to `pi`.
+- `--session`/`-s` is required. For Pi, use the UUID in the JSONL filename and session record. For OpenCode, use the complete session ID (typically `ses_...`). Reject missing or partial IDs; do not guess between candidates.
+- Pi session directories are named after their working directories, so search recursively.
 
 ## Procedure
 
-1. Locate exactly one matching JSONL file beneath `~/.pi/agent/sessions/`.
+1. For Pi, locate matching JSONL files beneath `~/.pi/agent/sessions/`. If none match, report that the session was not found. If more than one matches, report ambiguity and stop.
 
    ```bash
    find ~/.pi/agent/sessions -type f -name "*_<session-id>.jsonl"
@@ -41,9 +43,19 @@ If `--agent` is not `pi`, state that it is unsupported and stop.
    python3 scripts/parse_pi_session.py <absolute-session-path>
    ```
 
-3. Read the normalized JSON and report the useful conversation chronologically. Include the session ID, working directory, user and assistant messages, tool calls/results, errors, test outcomes, changed paths, and user-visible decisions.
+3. Confirm that the normalized session metadata ID exactly equals the requested ID. Report an error if it does not.
 
-4. Keep output concise by summarizing verbose command output. Preserve exact error messages, commands, paths, IDs, URLs, and test results when they matter to the user's request.
+4. For OpenCode, run the bundled adapter using the complete ID instead of steps 1–3:
+
+   ```bash
+   python3 scripts/parse_opencode_session.py <session-id>
+   ```
+
+   The adapter calls `opencode session export` and checks the exported ID. Report a failed export, missing CLI, malformed output, or ID mismatch clearly; do not report a transcript after an error. Use the OpenCode installation and server that own the session. OpenCode's project-scoped `opencode session list --format json` can help find top-level IDs, but does not list all child sessions. Export child sessions separately when needed. The adapter requires a CLI version supporting `opencode session export`; OpenCode's projected export may omit historical messages after some migrations, and cannot itself prove completeness.
+
+5. Read the normalized JSON and report the useful conversation chronologically. Include the session ID, working directory, user and assistant messages, tool calls/results, errors, test outcomes, changed paths, and user-visible decisions.
+
+6. Keep output concise by summarizing verbose command output. Preserve exact error messages, commands, paths, IDs, URLs, and test results when they matter to the user's request.
 
 ## Normalization rules
 
@@ -53,7 +65,7 @@ If `--agent` is not `pi`, state that it is unsupported and stop.
 | User/assistant text blocks | Keep verbatim and preserve order. |
 | Assistant `toolCall` blocks | Keep tool name, call ID, and structured arguments. |
 | Tool text responses | Keep as a tool event; summarize only when verbose. |
-| `thinking` blocks | Omit. Never expose hidden reasoning. |
+| `thinking` or `reasoning` blocks | Omit. Never expose hidden reasoning. |
 | Model/thinking-level changes | Keep model changes; omit thinking-level events unless explicitly requested. |
 | UI metadata, token usage, stream deltas, custom records | Omit unless they are required to explain an error. |
 | Invalid JSONL lines or unknown records | Skip and mention only if parsing was materially incomplete. |
