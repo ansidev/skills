@@ -10,7 +10,6 @@ dirs:
   pi: "~/.pi/agent/skills"
   antigravity-cli: "~/.gemini/antigravity-cli/skills"
   devin: "~/.config/devin/skills"
-  ansidev: "~/.config/ansidev/skills"
 
 # skills: repositories to manage.
 # provider.type is one of:
@@ -56,7 +55,10 @@ skills:
       - name: find-skills
   - repo: ansidev/kiro
     skills:
-      - name: '*'
+      - name: "*"
+  - repo: ansidev/kiro-archived
+    skills:
+      - name: "*"
   - repo: ansidev/mirrored-skills
     skills:
       - name: prompt-master
@@ -136,7 +138,7 @@ skills:
         state: uninstalled
   - repo: manaflow-ai/cmux
     skills:
-      - name: '*'
+      - name: "*"
   - repo: smyrick/skills
     skills:
       - name: codebase-summary
@@ -151,7 +153,7 @@ skills:
       - name: typesafe-ai
   - repo: gabelul/stitch-kit
     skills:
-      - name: '*'
+      - name: "*"
   - repo: guwidoe/pi-playwright
     skills:
       - name: playwright-browser
@@ -160,7 +162,65 @@ skills:
       - name: ui-ux
   - repo: mvschwarz/openrig
     skills:
+      - name: agent-starters
+        state: uninstalled
+      - name: agent-startup-and-context-ingestion
+        state: uninstalled
+      - name: backlog-capture
+        state: uninstalled
+      - name: context-builder
+        state: uninstalled
+      - name: cross-host-rig-commands
+        state: uninstalled
+      - name: development-team
+        state: uninstalled
+      - name: exec-summary
+        state: uninstalled
+      - name: human-in-the-loop
+        state: uninstalled
+      - name: messaging-the-human
+        state: uninstalled
+      - name: office-hours
+        state: uninstalled
+      - name: openrig-architect
+        state: uninstalled
+      - name: openrig-cmux
+        state: uninstalled
+      - name: openrig-herdr
+        state: uninstalled
+      - name: openrig-skills
+        state: uninstalled
+      - name: openrig-software-factory
+        state: uninstalled
+      - name: openrig-upgrade
+        state: uninstalled
+      - name: orchestration-team
+        state: uninstalled
+      - name: oversight-team
+        state: uninstalled
+      - name: plan-review
+        state: uninstalled
+      - name: requirements-writer
+        state: uninstalled
+      - name: review-team
+        state: uninstalled
+      - name: rig-bundles-and-shareable-artifacts
+        state: uninstalled
+      - name: rig-lifecycle
+        state: uninstalled
       - name: rigs
+        state: uninstalled
+      - name: session-source-fork
+        state: uninstalled
+      - name: specification-system
+        state: uninstalled
+      - name: topology-mutation-and-seat-management
+        state: uninstalled
+      - name: ui-mockup
+        state: uninstalled
+      - name: watchdog
+        state: uninstalled
+      - name: working-with-an-openrig-team
         state: uninstalled
   - repo: stablyai/orca
     skills:
@@ -185,7 +245,13 @@ skills:
         state: uninstalled
       - name: egm-review-loop
         state: uninstalled
-
+  - repo: max-sixty/worktrunk
+    skills:
+      - name: "*"
+  - repo: Fission-AI/OpenSpec
+    skills:
+      - name: "*"
+        state: uninstalled
   # Local repository, install two named skills:
   - repo: ./
     provider:
@@ -208,6 +274,8 @@ skills:
       - name: kp-issue-new
         state: installed
       - name: kp-issue-start
+        state: installed
+      - name: kp-project-new
         state: installed
       - name: wt-commit
         state: installed
