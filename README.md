@@ -2,80 +2,59 @@
 
 Agent skills used by ansidev.
 
-## Install
+## Manage skills
 
-Run
+This repository uses `skill-manager-cli` with the root `config.yaml` as the
+single source of truth for skill repositories, desired state, and agent skill
+directories.
 
-```shellscript
-task -s install-parallel
-```
-
-or
+Install the CLI if needed, then apply the configured state:
 
 ```shellscript
-task -s install
+skill-manager-cli apply
 ```
 
-For more detailed information, please run `task -l` for available commands.
+Preview planned changes without modifying files:
 
-The script uses `gh skill install` to install agent skills.
+```shellscript
+skill-manager-cli apply --dry-run
+```
 
-For accepted agent values, please check [gh skill install](https://cli.github.com/manual/gh_skill_install).
+Apply without confirmation:
+
+```shellscript
+skill-manager-cli apply --yes
+```
+
+Install or remove a single repository's skill with the dedicated commands:
+
+```shellscript
+skill-manager-cli install --repo owner/repository --skill skill-name
+skill-manager-cli uninstall --repo owner/repository --skill skill-name
+```
+
+For accepted agent values and directory mappings, see the `dirs` section of
+`config.yaml`.
 
 ## Skill desired state
 
-Declare all external skills in `configs/<environment>/skills.yaml`. The
-`installed` field is optional and defaults to `true`: those records are handled
-by `task install` and `task install-parallel`. Set `installed: false` to remove
-only that record's agent-specific links with `task uninstall`. Universal
-installations under `$HOME/.agents/skills` are unchanged.
+Declare all skills in `config.yaml`. The `state` field is optional and defaults
+to `installed`; set `state: uninstalled` to remove that skill's managed links.
 
 ```yaml
-- repo: owner/repository
-  skills:
-    - path/to/skill
-- repo: obra/superpowers
-  installed: false
-  skills:
-    - '*'
+skills:
+  - repo: owner/repository
+    skills:
+      - name: skill-name
+        state: installed
+      - name: another-skill
+        state: uninstalled
 ```
 
-A `'*'` entry resolves installed universal skills whose `sourceURL` is exactly
-`https://github.com/<owner>/<repo>`, then applies the record's desired state to
-only those resolved names. Wildcard resolution requires `gh` and `jq`.
-
-The `default` environment is used when `SKILL_ENV` is omitted:
-
-```shellscript
-task -s install
-task -s uninstall
-```
-
-Select a different environment with `SKILL_ENV`:
-
-```shellscript
-task -s uninstall SKILL_ENV=testing
-```
-
-That command reads `configs/testing/skills.yaml`; the default environment reads
-`configs/default/skills.yaml`. Each environment also has a
-`configs/<environment>/skill-dirs.yaml` file that declares its agent-specific
-skill directories. A testing file containing `[]` is a safe no-op. Use
-`AGENTS=pi,codex` to restrict agent-specific link changes.
-
-### Uninstall fixture
-
-The testing environment maps `dummy` to `$HOME/.config/dummy/skills`. The
-`skills-install-test.yaml` and `skills-uninstall-test.yaml` fixtures support an
-isolated unlink check: establish the two fixture links, run `uninstall` with
-the install fixture to confirm they remain, then run it with the uninstall
-fixture with `AGENTS=dummy` to remove only `open-knowledge`.
-
-Run all repository validation, including this fixture, with:
-
-```shellscript
-task test
-```
+`skill-manager-cli apply` installs skills whose state is `installed` and removes
+skills whose state is `uninstalled`. Universal installations under
+`$HOME/.agents/skills` are managed by the CLI according to the configured
+provider and repository.
 
 ## Contact
 
