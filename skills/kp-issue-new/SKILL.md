@@ -41,7 +41,7 @@ This skill enables the creation of new issues in the Kanpal tracking system.
    2. **Set issue dependencies** by using the `kanpal_add_dependency` tool.
 9. **Confirm and Report**: Once the tool returns a successful response, extract the resulting issue ID and report it clearly to the user. Example response: "The issue X has been created."
 10. **Post-Creation Exit Gate (MANDATORY)**: After reporting the issue ID, the assistant MUST request the implementation decision using ONLY the `ask_user_question` tool — ordinary response prose asking "want to start implementation?" is explicitly NON-COMPLIANT. The `ask_user_question` payload must offer exactly two choices:
-    - "Start implementation" — begin implementation via `kp-issue-plan <issue-key>`.
+    - "Start implementation" — begin implementation via `kp-issue-plan <issue-key>`; `kp-issue-plan` prepares the specification in the isolated worktree, and `kp-issue-start <issue-key>` implements it there once the user approves proceeding.
     - "Not now" — leave the issue in its created state, take no implementation action.
     Implementation must NOT start without an explicit structured answer from this `ask_user_question` call. A negative ("Not now"), blank, or unanswered decision leaves the new issue unchanged and does NOT start a worktree, invoke `kp-issue-plan`, or call any host binary.
 11. **Handle the Decision**:

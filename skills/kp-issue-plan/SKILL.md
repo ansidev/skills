@@ -66,13 +66,26 @@ A failed worktree creation is a hard stop. Never continue in the main checkout.
 
 ### 3. Open the workspace and launch the planning agent
 
+Before any launch, classify the caller context with the adapter's `planning-context` operation. For `herdr-tui`, pass the target workspace (`workspace_id` returned by `worktree-create`, or the exact match from `worktree-lookup`); for `herdr-desktop`, omit it:
+
+```bash
+bash <skill-directory>/lib/host-runtime planning-context --issue <issue-key> --repo <main-checkout> --workspace <workspace-id>   # herdr-tui
+bash <skill-directory>/lib/host-runtime planning-context --issue <issue-key> --repo <main-checkout>                              # herdr-desktop
+```
+
+Route on `data.context` (any error envelope is a stop condition; report it and leave the issue status unchanged):
+
+1. `current` — this verified session is the intended planning session (including the recursive case where a launched planning agent runs this skill again). Do NOT launch another planner; jump to Step 4 and continue planning here.
+2. `external` — this invocation is from a different checkout. Launch a planning agent in the verified worktree as described below, always with `--no-reuse`.
+3. `unknown` — the caller checkout matches the issue worktree but the host caller identity cannot be proven. Ask the operator with `ask_user_question` whether this session is the intended planning session, scoped to this invocation and issue. On explicit confirmation, jump to Step 4 and continue here; on denial, cancellation, or no answer, stop without launching and without changing the issue status.
+
 1. For `herdr-tui`, use the `workspace_id` returned by `worktree-create` (or the exact match from `worktree-lookup`) and run the adapter's `agent-start` operation from the main checkout:
 
    ```bash
-   bash <skill-directory>/lib/host-runtime agent-start --issue <issue-key> --workspace <workspace-id> --args "-a '/approval-mode act' '/skill:kp-issue-plan <issue-key>'"
+   bash <skill-directory>/lib/host-runtime agent-start --no-reuse --issue <issue-key> --workspace <workspace-id> --args "-a '/approval-mode act' '/skill:kp-issue-plan <issue-key>'"
    ```
 
-   The adapter creates or reuses an agent in that workspace. Read the actual agent/pane identifiers from the response.
+   Planning never reuses an idle agent: it cannot reliably target one before delivery, so `--no-reuse` is mandatory here and the adapter always launches fresh. The busy-pane fallback (splitting a sibling shell pane) remains available for the fresh launch. Read the actual agent/pane identifiers from the response.
 
 2. For `herdr-desktop`, run the adapter from the worktree so the new background terminal starts at the correct working directory:
 
@@ -83,7 +96,7 @@ A failed worktree creation is a hard stop. Never continue in the main checkout.
    Run the adapter from the worktree so the new background terminal starts at the correct directory:
 
    ```bash
-   cd "<worktree_path>" && bash "<skill-directory>/lib/host-runtime" agent-start --issue <issue-key> --args "pi -a '/approval-mode act' '/skill:kp-issue-plan <issue-key>'"
+   cd "<worktree_path>" && bash "<skill-directory>/lib/host-runtime" agent-start --no-reuse --issue <issue-key> --args "pi -a '/approval-mode act' '/skill:kp-issue-plan <issue-key>'"
    ```
 
    Read the actual terminal/agent identifier from the response.
@@ -94,7 +107,9 @@ A failed worktree creation is a hard stop. Never continue in the main checkout.
 
 ### 4. Revalidate the planning agent's worktree
 
-When invoked inside the launched agent, retrieve the issue again using `kanpal_get_issue`. Confirm it remains `backlog` and use the issue's latest description. Verify the linked-worktree and exact-branch checks from Step 2.6. If either fails, stop before reading or writing spec files.
+When planning continues in the current session (Step 3 routed `current`, or `unknown` was explicitly confirmed), retrieve the issue again using `kanpal_get_issue`. Confirm it remains `backlog` and use the issue's latest description. Verify the linked-worktree and exact-branch checks from Step 2.6 inside the current checkout. If either fails, stop before reading or writing spec files.
+
+This revalidation is mandatory on every entry — including re-entry by a launched planning agent invoking this skill again — and must complete before any specification file is written. If a planning-context lookup, launch, or delivery failed earlier, the issue status must never have advanced; failed or unknown outcomes are reported as-is and leave the issue untouched.
 
 If the issue is unassigned, call `kanpal_get_me` and then `kanpal_assign_issue` with the issue `id` and the returned agent `id`. Preserve any existing assignee. If assignment fails, report it and stop before status transition; do not assign it to another person.
 

@@ -203,6 +203,80 @@ exit 1''')
         self.assertEqual(result["error"]["code"], "WORKTREE_NOT_FOUND")
 
     # ------------------------------------------------------------------
+    # kp-issue-plan: entry routing, recursion prevention, launch safety
+    # ------------------------------------------------------------------
+
+    def test_kp_issue_plan_routes_entry_through_planning_context_before_launch(self) -> None:
+        text = (SKILLS / "kp-issue-plan" / "SKILL.md").read_text()
+        self.assertIn("planning-context", text)
+        self.assertIn("before any launch", text.lower())
+        # current → continue in this session without launching another planner
+        self.assertIn("`current`", text)
+        self.assertIn("Do NOT launch another planner", text)
+        # unknown → explicit operator confirmation
+        self.assertIn("`unknown`", text)
+        self.assertIn("ask_user_question", text)
+        self.assertIn("stop without launching", text)
+
+    def test_kp_issue_plan_launches_with_reuse_disabled(self) -> None:
+        text = (SKILLS / "kp-issue-plan" / "SKILL.md").read_text()
+        for command_line in (line for line in text.splitlines() if "host-runtime agent-start" in line):
+            self.assertIn("--no-reuse", command_line)
+        self.assertIn("--no-reuse", text)
+        self.assertIn("never reuses an idle agent", text)
+
+    def test_kp_issue_plan_preserves_revalidation_and_failure_safety(self) -> None:
+        text = (SKILLS / "kp-issue-plan" / "SKILL.md").read_text()
+        self.assertIn("revalidate", text.lower())
+        self.assertIn("backlog", text)
+        self.assertIn("invoking this skill again", text)
+        self.assertIn("issue status must never have advanced", text)
+        self.assertIn("leave the issue status unchanged", text)
+
+    def test_kp_issue_plan_vendored_adapter_exposes_planning_context(self) -> None:
+        repo = self.fixture_repo()
+        self.stub("herdr", 'printf "{}\\n"')
+        env = self.base_env | {"HERDR_ENV": "1"}
+        completed, _ = self.runtime_result(
+            "kp-issue-plan", "planning-context", "--issue", "NOPE-1",
+            "--repo", str(repo), "--workspace", "w1",
+            env=env, cwd=str(repo),
+        )
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(completed.stdout.count("\n"), 1)
+        self.assertEqual(json.loads(completed.stdout)["error"]["code"], "WORKTREE_NOT_FOUND")
+
+    def test_kp_issue_plan_tui_current_context_matches_caller_pane(self) -> None:
+        repo = self.fixture_repo()
+        wt_path = os.path.realpath(self.worktree_root / repo.name / "KP-9")
+        self.stub("herdr", f'''printf '%s\\n' "$*" >> /dev/null
+if test "$1 $2" = "workspace create"; then printf \'{{"workspace_id":"wFS"}}\\n\'; exit 0; fi
+if test "$1 $2" = "workspace list"; then
+  printf \'{{"workspace_id":"wFS","worktree":{{"checkout_path":"{wt_path}"}}}}\\n\'
+  exit 0
+fi
+if test "$1 $2" = "agent list"; then
+  printf \'{{"result":{{"agents":[{{"agent":"pi","agent_status":"idle","pane_id":"wFS:p1","workspace_id":"wFS"}}]}}}}\\n\'
+  exit 0
+fi
+exit 1''')
+        env = self.base_env | {"HERDR_ENV": "1", "HERDR_PANE_ID": "wFS:p1"}
+        _, created = self.runtime_result(
+            "kp-issue-plan", "worktree-create", "--issue", "KP-9",
+            "--base", "main", "--repo", str(repo), env=env, cwd=str(repo),
+        )
+        self.assertTrue(created["ok"], created)
+        self.assertEqual(Path(created["data"]["worktree_path"]).resolve(), Path(wt_path).resolve(), created)
+        _, context = self.runtime_result(
+            "kp-issue-plan", "planning-context", "--issue", "KP-9",
+            "--repo", str(repo), "--workspace", "wFS",
+            env=env, cwd=str(wt_path),
+        )
+        self.assertTrue(context["ok"], context)
+        self.assertEqual(context["data"]["context"], "current")
+        self.assertEqual(context["data"]["caller_pane_id"], "wFS:p1")
+
+    # ------------------------------------------------------------------
     # kp-issue-finish cleanup behavior
     # ------------------------------------------------------------------
 

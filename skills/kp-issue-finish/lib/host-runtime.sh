@@ -11,6 +11,30 @@ hr_error() {
 }
 hr_fail() { hr_error "$1" "$2" "$3" "$4"; return 1; }
 
+# Bound host-command output and redact common credential assignment forms before
+# including it in a JSON error message.
+hr_diagnostic() {
+  printf '%s' "$1" | python3 -c '
+import re
+import sys
+
+text = sys.stdin.read()
+sensitive = re.compile(
+    r"(?i)(token|secret|password|credential|api[ _-]?key|authorization|auth)"
+)
+text = "".join(
+    "[REDACTED SENSITIVE DIAGNOSTIC]" + ("\n" if line.endswith("\n") else "")
+    if sensitive.search(line) else line
+    for line in text.splitlines(keepends=True)
+)
+limit = 512
+suffix = " …[truncated]"
+if len(text) > limit:
+    text = text[: limit - len(suffix)] + suffix
+print(text, end="")
+'
+}
+
 # Writes the runtime to stdout. Detection is deliberate: no UI ordering/state probes.
 hr_detect_runtime() {
   HR_DETECT_ERROR=""
@@ -82,7 +106,7 @@ hr_git_worktree_create() {
   path="$(hr_worktree_root)/$repo/$issue"
   mkdir -p "$(hr_worktree_root)/$repo"
   if ! out=$(git -C "$root" worktree add "$path" -b "$issue" "$base" 2>&1); then
-    hr_fail "$HR_RUNTIME" worktree-create WORKTREE_CREATE_FAILED "git worktree add failed: $out"; return
+    hr_fail "$HR_RUNTIME" worktree-create WORKTREE_CREATE_FAILED "git worktree add failed: $(hr_diagnostic "$out")"; return
   fi
   hr_ok "$HR_RUNTIME" worktree-create "{\"worktree_path\":\"$path\",\"branch\":\"$issue\",\"base\":\"$base\"}"
 }
@@ -92,7 +116,7 @@ hr_git_worktree_create() {
 hr_wt_worktree_create() {
   local issue="$1" base="$2" out path
   if ! out=$(wt switch --create "$issue" --base "$base" --no-cd --no-hooks --format json -y 2>&1); then
-    hr_fail "$HR_RUNTIME" worktree-create WORKTREE_CREATE_FAILED "wt switch failed: $out"; return
+    hr_fail "$HR_RUNTIME" worktree-create WORKTREE_CREATE_FAILED "wt switch failed: $(hr_diagnostic "$out")"; return
   fi
   path=$(printf '%s\n' "$out" | sed -n 's/.*"path"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1)
   if [[ -z "$path" ]]; then
@@ -109,7 +133,7 @@ hr_worktree_create_tui() {
   local focus_flags=()
   [[ "$focus" == false ]] && focus_flags=(--no-focus)
   if ! out=$(herdr worktree create --branch "$issue" --label "$issue" --path "$path" "${focus_flags[@]}" 2>&1); then
-    hr_fail herdr-tui worktree-create WORKTREE_CREATE_FAILED "herdr worktree create failed: $out"; return
+    hr_fail herdr-tui worktree-create WORKTREE_CREATE_FAILED "herdr worktree create failed: $(hr_diagnostic "$out")"; return
   fi
   workspace_id=$(printf '%s\n' "$out" | sed -n 's/.*"workspace_id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1)
   local ws_json
@@ -210,7 +234,7 @@ sys.exit(0)
 hr_worktree_lookup_tui() {
   local issue="$1" repo="${2:-}" wt_path workspace_id=null workspaces wid parser_output parser_status
   wt_path=$(hr_git_worktree_path_tui "$issue" "$repo") || { hr_fail herdr-tui worktree-lookup WORKTREE_NOT_FOUND "no worktree on branch $issue"; return; }
-  workspaces=$(herdr workspace list 2>&1) || { hr_fail herdr-tui worktree-lookup WORKSPACE_LIST_FAILED "herdr workspace list failed: $workspaces"; return; }
+  workspaces=$(herdr workspace list 2>&1) || { hr_fail herdr-tui worktree-lookup WORKSPACE_LIST_FAILED "herdr workspace list failed: $(hr_diagnostic "$workspaces")"; return; }
   parser_output=$(printf '%s' "$workspaces" | hr_herdr_workspace_id_for_path "$wt_path" 2>&1)
   parser_status=$?
   case "$parser_status" in
@@ -230,7 +254,7 @@ hr_workspace_lookup_tui() {
     worktree_path=$(hr_git_worktree_path "$issue" 2>/dev/null || true)
   fi
   [[ -n "$worktree_path" ]] || { hr_ok herdr-tui workspace-lookup '{"state":"not_found","worktree_path":null}'; return; }
-  workspaces=$(herdr workspace list 2>&1) || { hr_fail herdr-tui workspace-lookup WORKSPACE_LIST_FAILED "herdr workspace list failed: $workspaces"; return; }
+  workspaces=$(herdr workspace list 2>&1) || { hr_fail herdr-tui workspace-lookup WORKSPACE_LIST_FAILED "herdr workspace list failed: $(hr_diagnostic "$workspaces")"; return; }
   wid=$(printf '%s' "$workspaces" | hr_herdr_workspace_id_for_path "$worktree_path") || { hr_fail herdr-tui workspace-lookup WORKSPACE_LIST_PARSE_FAILED "could not parse herdr workspace list output"; return; }
   if [[ -n "$wid" ]]; then
     hr_ok herdr-tui workspace-lookup "{\"state\":\"found\",\"worktree_path\":\"$worktree_path\",\"workspace_id\":\"$wid\"}"
@@ -246,10 +270,20 @@ hr_git_worktree_path() {
   if command -v wt >/dev/null 2>&1; then
     hr_git_worktree_lookup "$issue" >/dev/null 2>&1 && path=$(hr_git_worktree_lookup "$issue" 2>/dev/null | sed -n 's/.*"worktree_path"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')
   fi
-  [[ -n "$path" ]] || path=$(git worktree list --porcelain 2>/dev/null | awk -v I="refs/heads/$issue" '
-    /^worktree / { p=substr($0,10) }
-    /^branch / { if ($2==I) { print p; exit 0 } }
-  ')
+  if [[ -z "$path" && -n "$root" ]]; then
+    path=$(git -C "$root" worktree list --porcelain 2>/dev/null | awk -v I="refs/heads/$issue" '
+      /^worktree / { p=substr($0,10) }
+      /^branch / { if ($2==I) { print p; exit 0 } }
+    ')
+  fi
+  # Fall back to the caller's own repository only when no target repo is known;
+  # a requested repository must never be resolved against the caller's cwd.
+  if [[ -z "$path" && -z "$root" ]]; then
+    path=$(git worktree list --porcelain 2>/dev/null | awk -v I="refs/heads/$issue" '
+      /^worktree / { p=substr($0,10) }
+      /^branch / { if ($2==I) { print p; exit 0 } }
+    ')
+  fi
   [[ -n "$path" ]] || return 1
   printf '%s\n' "$path"
 }
@@ -273,6 +307,106 @@ hr_workspace_close_tui() {
 
 hr_pane_busy_diagnostic() {
   printf '%s' "$1" | grep -Eqi 'agent_pane_busy|not an available shell|pane[_ -]?busy|not available shell'
+}
+
+# Prints the caller's canonical checkout identity as "<repo-root>\t<branch>",
+# or just "\t" when the caller is outside any git repository. All resolution
+# happens against the caller's own working directory.
+hr_caller_checkout() {
+  local common_dir branch
+  common_dir=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || { printf '\t'; return 0; }
+  branch=$(git branch --show-current 2>/dev/null) || branch=""
+  printf '%s\t%s\n' "${common_dir%/.git}" "$branch"
+}
+
+# Classifies the caller for planning entry. The planning skill owns the
+# decision; the adapter only reports evidence. `data.context` is one of:
+#   current  - verified issue worktree checkout + proven host caller identity
+#   external - the caller is verifiably not the issue worktree checkout
+#   unknown  - the checkout verifies but the host caller identity cannot be
+#              proven (TUI missing/inconsistent pane evidence, Desktop always)
+# A failed worktree lookup or mismatched repository identity is an error
+# envelope, never `current`.
+hr_planning_context_tui() {
+  local issue="$1" repo_arg="$2" workspace="$3" root caller_root caller_branch wt_path
+  root=$(hr_repo_root "$repo_arg") || { hr_fail herdr-tui planning-context INVALID_ARGS "cannot resolve repo root; pass --repo"; return; }
+  wt_path=$(hr_git_worktree_path "$issue" "$repo_arg" 2>/dev/null) || { hr_fail herdr-tui planning-context WORKTREE_NOT_FOUND "no worktree on branch $issue for repo $root"; return; }
+  wt_path=$(cd "$wt_path" 2>/dev/null && pwd -P) || { hr_fail herdr-tui planning-context WORKTREE_NOT_FOUND "worktree for branch $issue does not exist on disk"; return; }
+  [[ -n "$workspace" ]] || { hr_fail herdr-tui planning-context INVALID_ARGS "--workspace is required for Herdr TUI"; return; }
+  read -r caller_root caller_branch <<<"$(hr_caller_checkout)"
+  if [[ "$caller_root" != "$root" ]]; then
+    hr_ok herdr-tui planning-context "{\"context\":\"external\",\"worktree_path\":\"$wt_path\",\"workspace_id\":\"$workspace\",\"reason\":\"caller checkout is outside the target repository\"}"
+    return
+  fi
+  # Canonicalize the caller path before comparison; symlinks must not fake a
+  # worktree match.
+  local caller_path
+  caller_path=$(pwd -P)
+  if [[ "$caller_path" != "$wt_path" && "$caller_path" != "$wt_path"/* || "$caller_branch" != "$issue" ]]; then
+    hr_ok herdr-tui planning-context "{\"context\":\"external\",\"worktree_path\":\"$wt_path\",\"workspace_id\":\"$workspace\",\"reason\":\"caller checkout is not the verified issue worktree on branch $issue\"}"
+    return
+  fi
+  local pane_id="${HERDR_PANE_ID:-}"
+  if [[ -z "$pane_id" ]]; then
+    hr_ok herdr-tui planning-context "{\"context\":\"unknown\",\"worktree_path\":\"$wt_path\",\"workspace_id\":\"$workspace\",\"reason\":\"caller checkout matches but no caller pane identity is available\"}"
+    return
+  fi
+  local agents agent_workspace
+  if ! agents=$(herdr agent list 2>&1); then
+    hr_fail herdr-tui planning-context AGENT_LIST_FAILED "herdr agent list failed: $(hr_diagnostic "$agents")"; return
+  fi
+  agent_workspace=$(printf '%s' "$agents" | python3 -c '
+import json, sys
+pane = sys.argv[1]
+try:
+    payload = json.load(sys.stdin)
+except Exception:
+    sys.exit(0)
+def records(value):
+    if isinstance(value, list):
+        return value
+    if isinstance(value, dict):
+        for key in ("agents", "data", "items", "results"):
+            nested = records(value.get(key))
+            if nested:
+                return nested
+        if isinstance(value.get("result"), dict):
+            return records(value["result"])
+    return []
+for agent in records(payload):
+    if isinstance(agent, dict) and agent.get("pane_id") == pane:
+        ws = agent.get("workspace_id")
+        if isinstance(ws, str):
+            print(ws)
+        break
+' "$pane_id")
+  if [[ "$agent_workspace" == "$workspace" ]]; then
+    hr_ok herdr-tui planning-context "{\"context\":\"current\",\"worktree_path\":\"$wt_path\",\"workspace_id\":\"$workspace\",\"caller_pane_id\":\"$pane_id\",\"reason\":\"verified issue worktree checkout with matching caller pane\"}"
+  else
+    hr_ok herdr-tui planning-context "{\"context\":\"unknown\",\"worktree_path\":\"$wt_path\",\"workspace_id\":\"$workspace\",\"caller_pane_id\":\"$pane_id\",\"reason\":\"caller pane $pane_id is not confirmed in target workspace $workspace\"}"
+  fi
+}
+
+hr_planning_context_desktop() {
+  local issue="$1" repo_arg="$2" root caller_root caller_branch wt_path
+  root=$(hr_repo_root "$repo_arg") || { hr_fail herdr-desktop planning-context INVALID_ARGS "cannot resolve repo root; pass --repo"; return; }
+  wt_path=$(hr_git_worktree_path "$issue" "$repo_arg" 2>/dev/null) || { hr_fail herdr-desktop planning-context WORKTREE_NOT_FOUND "no worktree on branch $issue for repo $root"; return; }
+  wt_path=$(cd "$wt_path" 2>/dev/null && pwd -P) || { hr_fail herdr-desktop planning-context WORKTREE_NOT_FOUND "worktree for branch $issue does not exist on disk"; return; }
+  read -r caller_root caller_branch <<<"$(hr_caller_checkout)"
+  if [[ "$caller_root" != "$root" ]]; then
+    hr_ok herdr-desktop planning-context "{\"context\":\"external\",\"worktree_path\":\"$wt_path\",\"reason\":\"caller checkout is outside the target repository\"}"
+    return
+  fi
+  local caller_path
+  caller_path=$(pwd -P)
+  if [[ "$caller_path" != "$wt_path" && "$caller_path" != "$wt_path"/* || "$caller_branch" != "$issue" ]]; then
+    hr_ok herdr-desktop planning-context "{\"context\":\"external\",\"worktree_path\":\"$wt_path\",\"reason\":\"caller checkout is not the verified issue worktree on branch $issue\"}"
+    return
+  fi
+  # A running server, a labeled terminal or a matching cwd cannot identify the
+  # caller on Desktop; absent a proven caller identity, use the explicit
+  # confirmation path.
+  hr_ok herdr-desktop planning-context "{\"context\":\"unknown\",\"worktree_path\":\"$wt_path\",\"reason\":\"caller checkout matches but Desktop exposes no proven caller identity\"}"
 }
 
 # Prints "<pane-id>\t<agent-session>" for the first idle Pi agent that can be
@@ -336,7 +470,7 @@ for agent in records(payload):
 }
 
 hr_agent_start_tui() {
-  local issue="$1" workspace="$2" args="$3" panes pane_id name out reusable reuse_pane reuse_session
+  local issue="$1" workspace="$2" args="$3" no_reuse="${4:-false}" panes pane_id name out reusable reuse_pane reuse_session
   local worktree split_cwd new_pane diagnostic
   local -a agent_args=()
   if [[ -n "$args" ]]; then
@@ -346,7 +480,9 @@ hr_agent_start_tui() {
   worktree=$(hr_git_worktree_path "$issue" 2>/dev/null || true)
 
   # Reuse an idle Pi agent already parked in the target workspace/context.
-  if out=$(herdr agent list 2>&1); then
+  # Planning opts out via --no-reuse: it cannot verify an exact addressable
+  # reuse target, so it always launches fresh.
+  if [[ "$no_reuse" != true ]] && out=$(herdr agent list 2>&1); then
     reusable=$(printf '%s\n' "$out" | hr_tui_reusable_agent "$workspace" "$worktree")
     if [[ -n "$reusable" ]]; then
       if [[ "$reusable" == *$'\t'* ]]; then
@@ -412,7 +548,7 @@ hr_agent_start_desktop() {
     eval "agent_args=($args)"
   fi
   if ! out=$(hc run --bg --keep --label "herdr.issue=$issue" -- "${agent_args[@]}" 2>&1); then
-    hr_fail herdr-desktop agent-start AGENT_START_FAILED "hc run failed: $out"; return
+    hr_fail herdr-desktop agent-start AGENT_START_FAILED "hc run failed: $(hr_diagnostic "$out")"; return
   fi
   address=$(printf '%s\n' "$out" | hr_address)
   [[ -n "$address" ]] || { hr_fail herdr-desktop agent-start AGENT_START_FAILED "hc run returned no terminal address"; return; }
@@ -470,10 +606,10 @@ hr_workspace_lookup_desktop() {
   if [[ -z "$worktree_path" ]]; then
     worktree_path=$(hr_git_worktree_path "$issue" 2>/dev/null || true)
   fi
-  labeled=$(hc ls --label "herdr.issue=$issue" 2>&1) || { hr_fail herdr-desktop workspace-lookup TERMINAL_LIST_FAILED "hc ls --label failed: $labeled"; return; }
+  labeled=$(hc ls --label "herdr.issue=$issue" 2>&1) || { hr_fail herdr-desktop workspace-lookup TERMINAL_LIST_FAILED "hc ls --label failed: $(hr_diagnostic "$labeled")"; return; }
   addresses=$(printf '%s' "$labeled" | hr_hc_addresses) || { hr_fail herdr-desktop workspace-lookup TERMINAL_LIST_PARSE_FAILED "could not parse labeled hc ls output"; return; }
   if [[ -n "$worktree_path" ]]; then
-    all=$(hc ls 2>&1) || { hr_fail herdr-desktop workspace-lookup TERMINAL_LIST_FAILED "hc ls failed: $all"; return; }
+    all=$(hc ls 2>&1) || { hr_fail herdr-desktop workspace-lookup TERMINAL_LIST_FAILED "hc ls failed: $(hr_diagnostic "$all")"; return; }
     cwd_addresses=$(printf '%s' "$all" | python3 -c '
 import json, os, sys
 path = sys.argv[1]
@@ -521,7 +657,7 @@ hr_git_worktree_remove() {
     local wt_flags=()
     [[ "$force" == true ]] && wt_flags+=(--force)
     if ! out=$(wt remove "$issue" "${wt_flags[@]}" -y 2>&1); then
-      hr_fail "$HR_RUNTIME" worktree-remove WORKTREE_REMOVE_FAILED "wt remove failed: $out"; return
+      hr_fail "$HR_RUNTIME" worktree-remove WORKTREE_REMOVE_FAILED "wt remove failed: $(hr_diagnostic "$out")"; return
     fi
     hr_ok "$HR_RUNTIME" worktree-remove "{\"removed\":1,\"worktree_path\":\"$path\"}"
     return
@@ -530,11 +666,11 @@ hr_git_worktree_remove() {
   [[ "$force" == true ]] && git_flags+=(--force)
   if [[ -n "$root" ]]; then
     if ! out=$(git -C "$root" worktree remove "${git_flags[@]}" "$path" 2>&1); then
-      hr_fail "$HR_RUNTIME" worktree-remove WORKTREE_REMOVE_FAILED "git worktree remove failed: $out"; return
+      hr_fail "$HR_RUNTIME" worktree-remove WORKTREE_REMOVE_FAILED "git worktree remove failed: $(hr_diagnostic "$out")"; return
     fi
   else
     if ! out=$(git worktree remove "${git_flags[@]}" "$path" 2>&1); then
-      hr_fail "$HR_RUNTIME" worktree-remove WORKTREE_REMOVE_FAILED "git worktree remove failed: $out"; return
+      hr_fail "$HR_RUNTIME" worktree-remove WORKTREE_REMOVE_FAILED "git worktree remove failed: $(hr_diagnostic "$out")"; return
     fi
   fi
   git branch -D "$issue" >/dev/null 2>&1
@@ -543,7 +679,7 @@ hr_git_worktree_remove() {
 
 hr_run() {
   local op="$1"; shift
-  local issue="" text="" args="" workspace="" base="" repo="" focus="" force="" worktree_path="" workspace_id=""
+  local issue="" text="" args="" workspace="" base="" repo="" focus="" force="" worktree_path="" no_reuse=false workspace_id=""
   local -a terminals=()
   while (($#)); do
     case "$1" in
@@ -558,6 +694,7 @@ hr_run() {
       --workspace-id) workspace_id="$2"; shift 2 ;;
       --terminal) terminals+=("$2"); shift 2 ;;
       --force) force=true; shift ;;
+      --no-reuse) no_reuse=true; shift ;;
       *) hr_fail unknown "$op" INVALID_ARGS "unknown option $1"; return ;;
     esac
   done
@@ -570,7 +707,7 @@ hr_run() {
     detect) hr_ok "$runtime" detect "{\"runtime\":\"$runtime\"}" ;;
     agent-start)
       [[ -n "$issue" ]] || { hr_fail "$runtime" "$op" INVALID_ARGS "--issue is required"; return; }
-      case "$runtime" in herdr-desktop) hr_agent_start_desktop "$issue" "$args" ;; herdr-tui) [[ -n "$workspace" ]] || { hr_fail herdr-tui agent-start INVALID_ARGS "--workspace is required for Herdr TUI"; return; }; hr_agent_start_tui "$issue" "$workspace" "$args" ;; outside) hr_fail outside agent-start NO_HOST_AGENT "no managed host detected; agents cannot be launched outside Herdr" ;; esac ;;
+      case "$runtime" in herdr-desktop) hr_agent_start_desktop "$issue" "$args" ;; herdr-tui) [[ -n "$workspace" ]] || { hr_fail herdr-tui agent-start INVALID_ARGS "--workspace is required for Herdr TUI"; return; }; hr_agent_start_tui "$issue" "$workspace" "$args" "$no_reuse" ;; outside) hr_fail outside agent-start NO_HOST_AGENT "no managed host detected; agents cannot be launched outside Herdr" ;; esac ;;
     agent-prompt)
       [[ -n "$issue" && -n "$text" ]] || { hr_fail "$runtime" "$op" INVALID_ARGS "--issue and --text are required"; return; }
       case "$runtime" in herdr-desktop) hr_agent_prompt_desktop "$issue" "$text" ;; herdr-tui) hr_agent_prompt_tui "$issue" "$text" ;; outside) hr_fail outside agent-prompt NO_HOST_AGENT "no managed host detected; there is no agent to prompt" ;; esac ;;
@@ -602,6 +739,18 @@ hr_run() {
         herdr-desktop) hr_workspace_close_desktop "${terminals[@]}" ;;
         outside) hr_ok outside workspace-close '{"closed":0,"note":"outside host: nothing to close"}' ;;
         herdr-tui) hr_workspace_close_tui "$workspace_id" ;;
+      esac ;;
+    planning-context)
+      local -a pc_missing=()
+      [[ -n "$issue" ]] || pc_missing+=(--issue)
+      [[ -n "$repo" ]] || pc_missing+=(--repo)
+      [[ "$runtime" != herdr-tui || -n "$workspace" ]] || pc_missing+=(--workspace)
+      ((${#pc_missing[@]} == 0)) || { hr_fail "$runtime" "$op" INVALID_ARGS "missing required arguments: ${pc_missing[*]}"; return; }
+      case "$runtime" in
+        herdr-tui) hr_planning_context_tui "$issue" "$repo" "$workspace" ;;
+        herdr-desktop) hr_planning_context_desktop "$issue" "$repo" ;;
+        outside) hr_ok outside planning-context '{"context":"external","reason":"outside host has no managed planning context"}' ;;
+        *) hr_fail "$runtime" "$op" INVALID_ARGS "planning-context requires a managed host" ;;
       esac ;;
     *) hr_fail "$runtime" "$op" INVALID_ARGS "unknown operation '$op'" ;;
   esac

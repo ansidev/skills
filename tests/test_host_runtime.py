@@ -37,9 +37,9 @@ class HostRuntimeContractTests(unittest.TestCase):
         path.write_text(f"#!/usr/bin/env bash\n{body}\n")
         path.chmod(0o755)
 
-    def fixture_repo(self) -> Path:
+    def fixture_repo(self, name: str = "fixture-repo") -> Path:
         """A small real git repo (one commit on main) for worktree ops."""
-        repo = Path(self.temp.name) / "fixture-repo"
+        repo = Path(self.temp.name) / name
         repo.mkdir()
         for cmd in (
             ["git", "init", "-b", "main", str(repo)],
@@ -595,7 +595,7 @@ exit 1''')
 
         completed, result = self.result(
             "agent-start", "--issue", "ASK-3", "--workspace", "w1", "--args", "pi",
-            env=self.base_env | {"HERDR_ENV": "1"},
+            env=self.base_env | {"HERDR_ENV": "1"}, cwd=str(self.fixture_repo()),
         )
 
         self.assertEqual(completed.returncode, 0)
@@ -624,7 +624,7 @@ exit 1''')
 
         completed, result = self.result(
             "agent-start", "--issue", "ASK-3", "--workspace", "w1", "--args", "pi",
-            env=self.base_env | {"HERDR_ENV": "1"},
+            env=self.base_env | {"HERDR_ENV": "1"}, cwd=str(self.fixture_repo()),
         )
 
         self.assertEqual(completed.returncode, 0)
@@ -735,6 +735,207 @@ exit 1''')
         result = json.loads(completed.stdout)
         self.assertEqual(set(result), {"ok", "runtime", "op", "error"})
         self.assertEqual(set(result["error"]), {"code", "message"})
+
+    # ------------------------------------------------------------------
+    # Planning context classification and launch reuse control
+    # ------------------------------------------------------------------
+
+    def planning_fixture(self) -> tuple[Path, Path]:
+        """Fixture repo plus a real ASK-3 worktree, created through the CLI."""
+        repo = self.fixture_repo()
+        _, created = self.result(
+            "worktree-create", "--issue", "ASK-3", "--base", "main",
+            "--repo", str(repo), cwd=str(repo),
+        )
+        assert created["ok"], created
+        return repo, Path(created["data"]["worktree_path"]).resolve()
+
+    def stub_tui_agents(self, agents_json: str, log: Path | None = None) -> None:
+        tail = f'printf \'%s\\n\' "$*" >> "{log}"\n' if log else ""
+        self.stub("herdr", f'''{tail}if test "$1 $2" = "agent list"; then
+  printf '{agents_json}\\n'
+  exit 0
+fi
+exit 1''')
+
+    def test_tui_planning_context_is_current_for_matching_pane_and_workspace(self) -> None:
+        repo, wt = self.planning_fixture()
+        self.stub_tui_agents('{"result":{"agents":[{"agent":"pi","agent_status":"idle","pane_id":"wFS:p1","workspace_id":"wFS"}]}}')
+        completed, result = self.result(
+            "planning-context", "--issue", "ASK-3", "--repo", str(repo), "--workspace", "wFS",
+            env=self.base_env | {"HERDR_ENV": "1", "HERDR_PANE_ID": "wFS:p1"},
+            cwd=str(wt),
+        )
+        self.assertEqual(completed.returncode, 0)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["data"]["context"], "current")
+        self.assertEqual(result["data"]["worktree_path"], str(wt))
+        self.assertEqual(result["data"]["workspace_id"], "wFS")
+        self.assertEqual(result["data"]["caller_pane_id"], "wFS:p1")
+        self.assertIn("reason", result["data"])
+
+    def test_tui_planning_context_is_external_from_the_main_checkout(self) -> None:
+        repo, wt = self.planning_fixture()
+        self.stub_tui_agents('{"result":{"agents":[]}}')
+        for cwd in (str(repo), self.temp.name):
+            with self.subTest(cwd=cwd):
+                completed, result = self.result(
+                    "planning-context", "--issue", "ASK-3", "--repo", str(repo), "--workspace", "wFS",
+                    env=self.base_env | {"HERDR_ENV": "1", "HERDR_PANE_ID": "wFS:p1"},
+                    cwd=cwd,
+                )
+                self.assertEqual(completed.returncode, 0)
+                self.assertEqual(result["data"]["context"], "external")
+
+    def test_tui_planning_context_is_external_for_a_foreign_repository(self) -> None:
+        _, wt = self.planning_fixture()
+        other = self.fixture_repo("other-repo")
+        self.stub_tui_agents('{"result":{"agents":[]}}')
+        completed, result = self.result(
+            "planning-context", "--issue", "ASK-3", "--repo", str(other), "--workspace", "wFS",
+            env=self.base_env | {"HERDR_ENV": "1", "HERDR_PANE_ID": "wFS:p1"},
+            cwd=str(wt),
+        )
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["error"]["code"], "WORKTREE_NOT_FOUND")
+
+    def test_tui_planning_context_is_unknown_without_pane_identity(self) -> None:
+        repo, wt = self.planning_fixture()
+        self.stub_tui_agents('{"result":{"agents":[]}}')
+        env = self.base_env | {"HERDR_ENV": "1"}
+        env.pop("HERDR_PANE_ID", None)
+        completed, result = self.result(
+            "planning-context", "--issue", "ASK-3", "--repo", str(repo), "--workspace", "wFS",
+            env=env, cwd=str(wt),
+        )
+        self.assertEqual(completed.returncode, 0)
+        self.assertEqual(result["data"]["context"], "unknown")
+        self.assertIn("pane", result["data"]["reason"])
+
+    def test_tui_planning_context_is_unknown_when_pane_maps_to_another_workspace(self) -> None:
+        repo, wt = self.planning_fixture()
+        self.stub_tui_agents('{"result":{"agents":[{"agent":"pi","agent_status":"idle","pane_id":"wFS:p1","workspace_id":"other"}]}}')
+        completed, result = self.result(
+            "planning-context", "--issue", "ASK-3", "--repo", str(repo), "--workspace", "wFS",
+            env=self.base_env | {"HERDR_ENV": "1", "HERDR_PANE_ID": "wFS:p1"},
+            cwd=str(wt),
+        )
+        self.assertEqual(completed.returncode, 0)
+        self.assertEqual(result["data"]["context"], "unknown")
+        self.assertIn("not confirmed", result["data"]["reason"])
+
+    def test_tui_planning_context_requires_workspace(self) -> None:
+        repo, _ = self.planning_fixture()
+        self.stub("herdr", "exit 0")
+        completed, result = self.result(
+            "planning-context", "--issue", "ASK-3", "--repo", str(repo),
+            env=self.base_env | {"HERDR_ENV": "1"},
+        )
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["error"]["code"], "INVALID_ARGS")
+        self.assertIn("--workspace", result["error"]["message"])
+
+    def test_planning_context_requires_issue_and_repo(self) -> None:
+        completed, result = self.result("planning-context", "--issue", "ASK-3")
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["error"]["code"], "INVALID_ARGS")
+        self.assertIn("--repo", result["error"]["message"])
+
+    def test_desktop_planning_context_is_unknown_in_matching_checkout(self) -> None:
+        repo, wt = self.planning_fixture()
+        self.stub("herdr-app", "exit 0")
+        self.stub("hc", 'test "$1 $2" = "server status"; exit $?')
+        completed, result = self.result(
+            "planning-context", "--issue", "ASK-3", "--repo", str(repo),
+            env=self.base_env, cwd=str(wt),
+        )
+        self.assertEqual(completed.returncode, 0)
+        self.assertEqual(result["runtime"], "herdr-desktop")
+        self.assertEqual(result["data"]["context"], "unknown")
+        self.assertIn("no proven caller identity", result["data"]["reason"])
+
+    def test_desktop_planning_context_is_external_from_the_main_checkout(self) -> None:
+        repo, _ = self.planning_fixture()
+        self.stub("herdr-app", "exit 0")
+        self.stub("hc", 'test "$1 $2" = "server status"; exit $?')
+        completed, result = self.result(
+            "planning-context", "--issue", "ASK-3", "--repo", str(repo),
+            env=self.base_env, cwd=str(repo),
+        )
+        self.assertEqual(completed.returncode, 0)
+        self.assertEqual(result["data"]["context"], "external")
+
+    def test_planning_context_outside_reports_external(self) -> None:
+        repo, _ = self.planning_fixture()
+        completed, result = self.result(
+            "planning-context", "--issue", "ASK-3", "--repo", str(repo),
+            env=self.base_env, cwd=str(repo),
+        )
+        self.assertEqual(completed.returncode, 0)
+        self.assertEqual(result["runtime"], "outside")
+        self.assertEqual(result["data"]["context"], "external")
+
+    def test_tui_planning_context_reports_failed_agent_list(self) -> None:
+        repo, wt = self.planning_fixture()
+        self.stub("herdr", '''if test "$1 $2" = "agent list"; then
+  printf 'Herdr unavailable\\n' >&2
+  exit 7
+fi
+exit 1''')
+        completed, result = self.result(
+            "planning-context", "--issue", "ASK-3", "--repo", str(repo), "--workspace", "wFS",
+            env=self.base_env | {"HERDR_ENV": "1", "HERDR_PANE_ID": "wFS:p1"},
+            cwd=str(wt),
+        )
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["error"]["code"], "AGENT_LIST_FAILED")
+        self.assertIn("Herdr unavailable", result["error"]["message"])
+
+    def test_tui_agent_start_with_no_reuse_launches_fresh_despite_idle_agent(self) -> None:
+        log = Path(self.temp.name) / "herdr.log"
+        self.stub("herdr", f'''printf '%s\\n' "$*" >> "{log}"
+if test "$1 $2" = "agent list"; then
+  printf '{{"result":{{"agents":[{{"agent":"pi","agent_status":"idle","pane_id":"w1:p2","workspace_id":"w1"}}]}}}}\\n'
+  exit 0
+fi
+if test "$1 $2" = "pane list"; then printf '{{"result":{{"panes":[{{"pane_id":"w1:p9"}}]}}}}\\n'; exit 0; fi
+if test "$1 $2" = "agent start"; then exit 0; fi
+exit 1''')
+        completed, result = self.result(
+            "agent-start", "--no-reuse", "--issue", "ASK-3", "--workspace", "w1", "--args", "pi",
+            env=self.base_env | {"HERDR_ENV": "1"}, cwd=str(self.fixture_repo()),
+        )
+        self.assertEqual(completed.returncode, 0)
+        self.assertEqual(result["data"]["strategy"], "launch")
+        self.assertEqual(result["data"]["pane_id"], "w1:p9")
+        self.assertFalse(result["data"]["reused"])
+
+    def test_vendored_adapters_define_diagnostics_and_redact_launch_failures(self) -> None:
+        for skill in ("kp-issue-plan", "kp-issue-start", "kp-issue-finish"):
+            adapter = ROOT / "skills" / skill / "lib" / "host-runtime"
+            with self.subTest(skill=skill):
+                self.assertIn(
+                    "hr_diagnostic() {",
+                    (ROOT / "skills" / skill / "lib" / "host-runtime.sh").read_text(),
+                    f"{skill} must define hr_diagnostic",
+                )
+                self.stub("herdr-app", "exit 0")
+                self.stub("hc", '''if test "$1 $2" = "server status"; then exit 0; fi
+if test "$1" = "run"; then
+  printf 'API_TOKEN=vendored-secret\\nlaunch denied\\n' >&2
+  exit 7
+fi
+exit 1''')
+                completed = subprocess.run(
+                    ["bash", str(adapter), "agent-start", "--issue", "ASK-3", "--args", "pi"],
+                    text=True, capture_output=True,
+                    env=self.base_env, check=False,
+                )
+                result = json.loads(completed.stdout)
+                self.assertNotEqual(completed.returncode, 0)
+                self.assertEqual(result["error"]["code"], "AGENT_START_FAILED")
+                self.assertIn("launch denied", result["error"]["message"])
+                self.assertNotIn("vendored-secret", result["error"]["message"])
 
 
 if __name__ == "__main__":

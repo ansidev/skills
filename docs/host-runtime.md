@@ -64,6 +64,8 @@ template wins), falling back to plain git when wt fails.
 | `worktree-lookup --issue K [--repo R]` | `herdr workspace list` matched against `git worktree list --porcelain` by checkout path | `git worktree list --porcelain` | `git worktree list --porcelain` |
 | `worktree-remove --issue K [--force]` | **refused** (`RUNTIME_UNSUPPORTED`) — close the Herdr workspace instead | `wt remove K` or `git worktree remove [+ --force]` + `git branch -D K` | same as desktop |
 | `agent-start --issue K --workspace W --args "..."` (TUI) / `--args "..."` (desktop) | reuse: `herdr agent list` finds an idle/done Pi agent in workspace W (and the issue worktree when resolvable) → return its pane as `instance_id`; launch: `herdr pane list --workspace W` then `herdr agent start issue-<lowercased K> --kind pi --pane <pane-id> -- <args>`; fallback on `agent_pane_busy` / "not an available shell": `herdr pane split --pane <busy-pane> --direction right [--cwd <worktree>] --no-focus` then launch in the returned pane | `hc run --bg --keep --label herdr.issue=K -- <args>` | refused (`NO_HOST_AGENT`) |
+| `agent-start ... --no-reuse` (any host) | skip the idle-agent reuse scan entirely and launch fresh (fallback still applies to the fresh launch) | no effect (desktop never reuses) | refused (`NO_HOST_AGENT`) |
+| `planning-context --issue K --repo R --workspace W` (TUI) / `--repo R` (desktop) | classify the caller: verified issue-worktree checkout + `HERDR_PANE_ID` matched to an agent in workspace W → `current`; checkout verifiably outside the issue worktree (other path, other repo, wrong branch) → `external`; matching checkout without provable caller identity (no pane id, or pane not confirmed in W) → `unknown` | matching checkout always classifies `unknown` (Desktop exposes no proven caller identity); any other checkout → `external` | `external` (outside host has no managed planning context) |
 | `agent-prompt --issue K --text "..."` | `herdr agent prompt issue-<lowercased K> "<text>"` | `hc send <terminal> <text>`; terminal resolved via `hc ls --label herdr.issue=K` | refused (`NO_HOST_AGENT`) |
 | `workspace-close --issue K [--worktree-path P]` | resolve workspace id (same lookup as `worktree-lookup`), then `herdr workspace close <id>` | `hc kill` every live terminal labeled `herdr.issue=K`, plus every live terminal whose cwd is `P` (or inside it) — desktop-app terminals carry no `herdr.issue` label, so `--worktree-path` (resolved at pre-flight, before the worktree is removed) is the reliable match | no-op success (`closed: 0`) |
 
@@ -97,6 +99,7 @@ the single-attempt path; they never create a second pane.
 | agent-start | ✅ | ✅ | ❌ `NO_HOST_AGENT` |
 | agent-prompt | ✅ | ✅ | ❌ `NO_HOST_AGENT` |
 | workspace-close | ✅ | ✅ | ✅ no-op |
+| planning-context | ✅ | ✅ | ✅ (`external`) |
 
 Explicit refusals are part of the contract, not gaps: a caller that cannot do
 something gets a typed error envelope it can report, instead of a silent skip
@@ -115,6 +118,7 @@ or a wrong-host command.
 | `WORKTREE_REMOVE_FAILED` | removal failed | report; do not retry blindly |
 | `AGENT_START_FAILED` | pane lookup, reuse/fallback resolution, or agent launch failed | report the embedded stage and diagnostic; do not retry blindly |
 | `AGENT_PROMPT_FAILED` | prompt delivery failed | report; do not retry blindly |
+| `AGENT_LIST_FAILED` | `herdr agent list` failed during a `planning-context` lookup | report; do not guess the caller context |
 | `CLOSE_FAILED` | workspace close failed | report; git cleanup continues |
 
 ## Safety invariants
@@ -133,6 +137,19 @@ or a wrong-host command.
   does not stop git cleanup.
 - **No blind retries.** Every host command's output is captured; failures
   become one envelope. Nothing is retried automatically.
+- **Diagnostics are preserved.** Underlying command output embedded in a
+  failure envelope passes through `hr_diagnostic`: credential-shaped lines are
+  redacted (`[REDACTED SENSITIVE DIAGNOSTIC]`) and output is bounded (≈512
+  chars, `…[truncated]` suffix), so error messages stay actionable without
+  leaking secrets or flooding the caller. Every vendored adapter copy defines
+  the same helper; a copy that references it without defining it is a defect.
+- **Planning entry never launches on unproven identity.** `planning-context`
+  reports evidence (`current` / `external` / `unknown`) plus the verified
+  worktree path and a reason; the planning skill owns the decision. A failed
+  lookup or mismatched repository identity is an error envelope, never
+  `current`, and launch failures never advance issue status. Planning launches
+  pass `--no-reuse` until an adapter can return an exact addressable reuse
+  target with a confirmed delivery result.
 - **No inference.** The base branch is always caller-supplied; IDs (pane,
   workspace, terminal) are always read from command output, never assumed.
 
