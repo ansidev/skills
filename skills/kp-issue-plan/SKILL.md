@@ -1,0 +1,133 @@
+---
+name: kp-issue-plan
+description: Use this skill when planning a Kanpal backlog issue before implementation. It creates an isolated issue worktree, launches a planning agent, guides kiro-discovery and the approved requirements/design/tasks workflow, then moves the issue to todo only after the specification is complete and approved.
+license: MIT
+---
+
+# kp-issue-plan
+
+Prepare an issue for implementation by producing and getting approval for its specification. Once the issue is verified in `todo`, ask whether to proceed with `kp-issue-start`.
+
+## Inputs
+
+Invoke with an issue key: `/kp-issue-plan <issue-key>` (for example, `KP-12`). Do not select an issue by guessing. If no key is supplied, ask the user for one.
+
+## Rules
+
+1. Use the available Kanpal MCP tools for issue reads, assignment, and status changes.
+2. Call `kanpal_get_issue` with `{"key":"<issue-key>"}` and retain the returned issue `id` and full requirements/description.
+3. This skill accepts only issues whose current status is `backlog`. If the issue is missing or has a different status, report its current state and stop without changing it.
+4. All specification work must happen in a git worktree whose branch and directory name are exactly `<issue-key>`. Never write specification files in the main checkout.
+5. Route all host detection, worktree lifecycle, and agent launch operations through the vendored `lib/host-runtime` adapter. Inspect every normalized JSON envelope. Missing adapter or `runtime: "unknown"` is a stop condition; never call host binaries directly as a fallback.
+6. Preserve an existing assignee. If the issue is unassigned, self-assign before attempting the `todo` transition. Resolve the current agent with `kanpal_get_me`; do not ask the user to choose an assignee.
+7. Do not move the issue to `todo` until the user has approved the discovery direction and the requirements, design, and tasks, and verification confirms all required files and approval metadata.
+8. Stop without advancing status when a clarification, user approval, generation, review gate, verification, or Kanpal operation fails. Report the exact blocker and the existing issue status.
+9. Do not start implementation or invoke `kp-issue-start` until the issue is verified in `todo` and the user explicitly selects Yes in the final question. Do not claim implementation readiness beyond the verified specification.
+
+## Workflow
+
+### 1. Load and validate the issue
+
+1. Call `kanpal_get_issue` with the issue key. Stop if it does not exist.
+2. Confirm the returned status is `backlog`. If it is not, report the status and stop.
+3. Read the full issue title, description, acceptance criteria, and related context. Treat those as the discovery input; do not silently invent requirements to fill gaps.
+4. Resolve the repository root from the current Git checkout. Determine the default branch using `git symbolic-ref refs/remotes/origin/HEAD` and strip the remote prefix. If that ref is unavailable, inspect repository evidence for the default branch; ask the user when it cannot be established safely.
+
+### 2. Create or locate the isolated worktree
+
+Use only the runtime adapter at `<skill-directory>/lib/host-runtime`:
+
+1. Run `bash <skill-directory>/lib/host-runtime detect` and inspect the JSON result. If `runtime` is `unknown` or the call fails, stop and report its error.
+2. Run `bash <skill-directory>/lib/host-runtime worktree-lookup --issue <issue-key> --repo <main-checkout>`.
+3. If an exact issue worktree exists, use its `worktree_path` and verify from Git that it is a linked worktree on branch `<issue-key>`.
+4. If no worktree exists, check the main checkout's branch list. If branch `<issue-key>` already exists without a matching worktree, stop and report the stale branch; do not rename, delete, or reuse it implicitly.
+5. Otherwise run `bash <skill-directory>/lib/host-runtime worktree-create --issue <issue-key> --base <default-branch> --repo <main-checkout>`. Use only the returned `data.worktree_path` and, when provided, `data.workspace_id`. Stop on any error or missing required field.
+6. Verify both worktree conditions before continuing:
+   - `git -C <worktree_path> rev-parse --git-dir` differs from `git -C <worktree_path> rev-parse --git-common-dir`.
+   - `git -C <worktree_path> branch --show-current` equals `<issue-key>`.
+7. Register the verified worktree and its human-managed subdirectories with zoxide, including when reusing a worktree after an interrupted attempt:
+
+   ```bash
+   bash <skill-directory>/scripts/zx-import.sh "<worktree_path>"
+   ```
+
+   This bundled port of dotbs `zx-import` prunes generated directories. If zoxide is unavailable, the scan fails, or any addition fails, stop and report the error and worktree path; do not launch the planning agent. After fixing the cause, rerun this skill to retry the import.
+
+A failed worktree creation is a hard stop. Never continue in the main checkout.
+
+### 3. Open the workspace and launch the planning agent
+
+1. For `herdr-tui`, use the `workspace_id` returned by `worktree-create` (or the exact match from `worktree-lookup`) and run the adapter's `agent-start` operation from the main checkout:
+
+   ```bash
+   bash <skill-directory>/lib/host-runtime agent-start --issue <issue-key> --workspace <workspace-id> --args "-a '/approval-mode act' '/skill:kp-issue-plan <issue-key>'"
+   ```
+
+   The adapter creates or reuses an agent in that workspace. Read the actual agent/pane identifiers from the response.
+
+2. For `herdr-desktop`, run the adapter from the worktree so the new background terminal starts at the correct working directory:
+
+   ```bash
+   git -C <worktree_path> rev-parse --show-toplevel
+   ```
+
+   Run the adapter from the worktree so the new background terminal starts at the correct directory:
+
+   ```bash
+   cd "<worktree_path>" && bash "<skill-directory>/lib/host-runtime" agent-start --issue <issue-key> --args "pi -a '/approval-mode act' '/skill:kp-issue-plan <issue-key>'"
+   ```
+
+   Read the actual terminal/agent identifier from the response.
+
+3. For `outside`, the adapter can create a Git worktree but cannot open a host workspace or start an agent (`NO_HOST_AGENT`). Stop and report the worktree path and limitation; do not generate specs outside a dedicated worktree or move the issue status.
+4. If agent launch fails, report the returned error and leave the worktree/workspace available for inspection. Do not retry blindly.
+5. Report the launch identifiers and return control to the planning agent. The agent continues this workflow from inside the worktree.
+
+### 4. Revalidate the planning agent's worktree
+
+When invoked inside the launched agent, retrieve the issue again using `kanpal_get_issue`. Confirm it remains `backlog` and use the issue's latest description. Verify the linked-worktree and exact-branch checks from Step 2.6. If either fails, stop before reading or writing spec files.
+
+If the issue is unassigned, call `kanpal_get_me` and then `kanpal_assign_issue` with the issue `id` and the returned agent `id`. Preserve any existing assignee. If assignment fails, report it and stop before status transition; do not assign it to another person.
+
+### 5. Run discovery and obtain direction approval
+
+1. Load and follow the complete `kiro-discovery` skill. Pass the issue title, description, and acceptance criteria as the user's idea. Follow its metadata-only scan, action-path classification, relevant context loading, clarification, approach comparison, and file-writing instructions.
+2. For Path C, D, or E, present the path and proposed direction/decomposition to the user and get explicit approval before proceeding. Use `ask_user_question` when available. Incorporate requested revisions and repeat the confirmation until the user approves or cancels. Although standalone `kiro-discovery` suggests a next command and stops, this issue-planning workflow continues into spec initialization and generation after the user approves the discovery direction.
+3. For Path A or B, follow `kiro-discovery`'s recommendation. Do not create a duplicate spec or move the issue to `todo` unless the existing-spec update or direct-work decision results in a complete, approved requirements/design/tasks set appropriate to this issue.
+4. Use `docs/specs/<feature>/brief.md` (and `docs/steering/roadmap.md` for multi-spec paths) written by discovery as the source for the next phase. Verify discovery files exist and read them back before continuing.
+
+### 6. Generate and get approval for the specification
+
+Follow the matching Kiro skills in order. Never use an automatic `-y` or `--auto` option because this workflow requires user approval at each phase.
+
+1. **Initialize:** Use `kiro-spec-init` for each new spec identified by discovery. For existing specs, follow the applicable update path without creating a duplicate spec. Verify each spec directory has a valid `spec.json` and the needed discovery brief.
+2. **Requirements:** Use `kiro-spec-requirements`. Wait for its review gate to pass and for `requirements.md` to be written. Present the requirements summary and ask the user to approve or request changes. On requested changes, revise through the Kiro workflow and repeat approval. Record approval in the spec metadata as `approvals.requirements.approved: true` only after explicit user approval.
+3. **Design:** After requirements approval, use `kiro-spec-design` without `-y`. Wait for its design review gate and finalized `design.md`/`research.md`. Present the design summary and ask the user to approve or request changes. Record `approvals.design.approved: true` only after explicit user approval.
+4. **Tasks:** After requirements and design approval, use `kiro-spec-tasks` without `-y`. Wait for both task review gates and finalized `tasks.md`. Present the task summary and ask the user to approve or request changes. Record `approvals.tasks.approved: true` only after explicit user approval.
+5. For Path D or E, complete this sequence for every new spec required for the issue, in dependency order. Do not advance the issue while any required spec is pending or unapproved.
+6. If a Kiro skill stops for an ambiguity or reports a failed gate, resolve it with the user and rerun the relevant phase. Do not write around a failed gate or mark an approval yourself.
+
+### 7. Verify files and approvals
+
+Before changing issue status, inspect the worktree directly and verify for every spec required by the approved discovery:
+
+- `brief.md` exists for each new spec created by discovery (and roadmap exists for Path D/E when required).
+- `spec.json`, `requirements.md`, `design.md`, and `tasks.md` all exist and are readable.
+- `spec.json` has `approvals.requirements.generated: true` and `approved: true`, `approvals.design.generated: true` and `approved: true`, and `approvals.tasks.generated: true` and `approved: true`.
+- The spec metadata phase indicates tasks are generated (or a later valid phase).
+- Requirements, design, and task review gates completed; task coverage and sanity review passed.
+- All spec files are inside the issue worktree. No spec document was written into the main checkout.
+
+Use fresh filesystem/Git evidence. If any check fails, keep the issue in `backlog`, report the exact missing path or metadata, and stop.
+
+### 8. Move the issue to todo and report
+
+1. Retrieve the issue again with `kanpal_get_issue` and confirm its `id` and current status are still `backlog`.
+2. Call `kanpal_update_issue` with `{"id":"<issue-id>","status":"todo"}`. If Kanpal rejects the transition, diagnose the returned constraint (for example, assignment), address only that constraint, then retry once with fresh state. Do not repeat an unchanged failing request.
+3. Call `kanpal_get_issue` again to verify the final status is `todo`.
+4. Report a concise completion summary with the issue key, final status, issue worktree/branch, every generated spec path, the approvals verified, and evidence from the final Kanpal read plus filesystem checks. If status verification fails, state that the issue was not verified as `todo` and show its actual status.
+5. Only after `todo` is verified, use `ask_user_question` to ask: “Do you want to proceed with `/kp-issue-start <issue-key>`?” Present exactly two options:
+   - **Yes:** Proceed by invoking `kp-issue-start <issue-key>` and follow that skill's instructions.
+   - **No:** Do not proceed. Tell the user to run `/kp-issue-start <issue-key>` manually later.
+
+   If the question is cancelled, unanswered, or the tool is unavailable, do not invoke `kp-issue-start`; report that the user can run it manually later.

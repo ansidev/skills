@@ -12,13 +12,13 @@ This skill enables the creation of new issues in the Kanpal tracking system.
 
 1. MUST use available tools from `kanpal` MCP.
 2. Respond to the user in English only, regardless of the language the user writes in.
-2. NEVER implement a issue in the main working tree. Implementation MUST happen in a separate git worktree. The worktree is created by skill `kp-issue-start`; host lifecycle work is selected through the vendored host-runtime adapter at `<skill-directory>/lib/host-runtime`, which reports `herdr-tui`, `herdr-desktop`, `outside`, or `unknown`. An `unknown` runtime is a stop condition; it must never trigger a fallback host command.
+2. NEVER implement a issue in the main working tree. Implementation MUST happen in a separate git worktree. The worktree is created by skill `kp-issue-plan`; host lifecycle work is selected through the vendored host-runtime adapter at `<skill-directory>/lib/host-runtime`, which reports `herdr-tui`, `herdr-desktop`, `outside`, or `unknown`. An `unknown` runtime is a stop condition; it must never trigger a fallback host command.
 3. ONLY create issue, NEVER start implementation without user's confirmation.
 
 ## Inputs
 
 1. Default inputs for the new issue:
-  - status = "todo".
+  - status = "backlog".
 
 2. Required inputs
 
@@ -27,7 +27,7 @@ This skill enables the creation of new issues in the Kanpal tracking system.
 ## Workflow
 
 1. Read the user prompt.
-2. Use skill `task-breakdown` to split requirements into smaller issues, and evaluate the priority for each issue and their dependencies.
+2. Use skill `kiro-spec-tasks` to split requirements into smaller issues, and evaluate the priority for each issue and their dependencies.
 3. Try to extract the project prefix from the user prompt. If you cannot get them, ask user.
 4. Call tool `kanpal_get_project` with parameter `{"prefix": "<project-prefix>"}`, then get project ID from field `id`. If the project is not found, stop and inform user.
 5. Build the complete issue draft from the collected information: title, description, priority, and dependencies. Before requesting confirmation, you MUST render/print the full draft to the user so the content can be reviewed accurately. Do not ask for confirmation without showing the draft.
@@ -41,10 +41,10 @@ This skill enables the creation of new issues in the Kanpal tracking system.
    2. **Set issue dependencies** by using the `kanpal_add_dependency` tool.
 9. **Confirm and Report**: Once the tool returns a successful response, extract the resulting issue ID and report it clearly to the user. Example response: "The issue X has been created."
 10. **Post-Creation Exit Gate (MANDATORY)**: After reporting the issue ID, the assistant MUST request the implementation decision using ONLY the `ask_user_question` tool — ordinary response prose asking "want to start implementation?" is explicitly NON-COMPLIANT. The `ask_user_question` payload must offer exactly two choices:
-    - "Start implementation" — begin implementation via `kp-issue-start <issue-key>`.
+    - "Start implementation" — begin implementation via `kp-issue-plan <issue-key>`.
     - "Not now" — leave the issue in its created state, take no implementation action.
-    Implementation must NOT start without an explicit structured answer from this `ask_user_question` call. A negative ("Not now"), blank, or unanswered decision leaves the new issue unchanged and does NOT start a worktree, invoke `kp-issue-start`, or call any host binary.
+    Implementation must NOT start without an explicit structured answer from this `ask_user_question` call. A negative ("Not now"), blank, or unanswered decision leaves the new issue unchanged and does NOT start a worktree, invoke `kp-issue-plan`, or call any host binary.
 11. **Handle the Decision**:
-   - If the user explicitly selects "Start implementation" via the structured `ask_user_question` answer, invoke skill `kp-issue-start <issue-key>` (the skill sets up the isolated worktree environment through the host-runtime adapter, so all implementation work happens in the worktree, never in the current working tree). Do not call host commands from this skill.
-   - If the user selects "Not now", or leaves the decision unanswered, leave the issue in its created state and take no implementation action (no worktree, no `kp-issue-start`).
+   - If the user explicitly selects "Start implementation" via the structured `ask_user_question` answer, invoke skill `kp-issue-plan <issue-key>` (the skill sets up the isolated worktree environment through the host-runtime adapter, so all implementation work happens in the worktree, never in the current working tree). Do not call host commands from this skill.
+   - If the user selects "Not now", or leaves the decision unanswered, leave the issue in its created state and take no implementation action (no worktree, no `kp-issue-plan`).
 12. If issue creation fails, surface the failure and do not claim that a issue was created or begin implementation.
