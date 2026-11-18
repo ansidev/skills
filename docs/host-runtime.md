@@ -60,7 +60,7 @@ template wins), falling back to plain git when wt fails.
 
 | Op | herdr-tui | herdr-desktop | outside |
 |---|---|---|---|
-| `worktree-create --issue K --base B [--repo R] [--focus true\|false]` | `herdr worktree create --branch K --label K --path <root>/<repo>/K [--no-focus]`; workspace id parsed from JSON | git-native: `git worktree add <root>/<repo>/K -b K B` | git-native (same as desktop) |
+| `worktree-create --issue K --base B [--repo R] [--focus true\|false]` (TUI) | resolve the parent repo workspace from `herdr workspace list` (workspace whose `worktree.repo_root`/`checkout_path` is the repo root, `is_linked_worktree` false); missing parent → `REPO_WORKSPACE_NOT_FOUND`. New checkout: `herdr worktree create --workspace <parent> --branch K --base B --label K --path <root>/<repo>/K [--no-focus]` (Herdr creates the git worktree). Existing checkout: `herdr worktree open --workspace <parent> --path <path> --label K [--no-focus]`. Workspace id parsed from `.result.workspace.workspace_id` (flat fallbacks accepted) | git-native: `git worktree add <root>/<repo>/K -b K B` | git-native (same as desktop) |
 | `worktree-lookup --issue K [--repo R]` | `herdr workspace list` matched against `git worktree list --porcelain` by checkout path | `git worktree list --porcelain` | `git worktree list --porcelain` |
 | `worktree-remove --issue K [--force]` | **refused** (`RUNTIME_UNSUPPORTED`) — close the Herdr workspace instead | `wt remove K` or `git worktree remove [+ --force]` + `git branch -D K` | same as desktop |
 | `agent-start --issue K --workspace W --args "..."` (TUI) / `--args "..."` (desktop) | reuse: `herdr agent list` finds an idle/done Pi agent in workspace W (and the issue worktree when resolvable) → return its pane as `instance_id`; launch: `herdr pane list --workspace W` then `herdr agent start issue-<lowercased K> --kind pi --pane <pane-id> -- <args>`; fallback on `agent_pane_busy` / "not an available shell": `herdr pane split --pane <busy-pane> --direction right [--cwd <worktree>] --no-focus` then launch in the returned pane | `hc run --bg --keep --label herdr.issue=K -- <args>` | refused (`NO_HOST_AGENT`) |
@@ -115,6 +115,7 @@ or a wrong-host command.
 | `RUNTIME_UNSUPPORTED` | this runtime deliberately does not implement the op | report it and use the documented alternative |
 | `WORKTREE_CREATE_FAILED` | `git worktree add` / `wt switch` / `herdr worktree create` failed | report the embedded message; the worktree HARD RULE means you stop, not fall back to the main checkout |
 | `WORKTREE_NOT_FOUND` | no worktree exists on the issue branch | treat per skill context (create one, or report as already removed) |
+| `REPO_WORKSPACE_NOT_FOUND` | no Herdr workspace hosts the parent repository, so the issue worktree cannot be grouped under it (`herdr workspace create` would create a detached top-level workspace) | open the repository workspace in Herdr first, then retry |
 | `WORKTREE_REMOVE_FAILED` | removal failed | report; do not retry blindly |
 | `AGENT_START_FAILED` | pane lookup, reuse/fallback resolution, or agent launch failed | report the embedded stage and diagnostic; do not retry blindly |
 | `AGENT_PROMPT_FAILED` | prompt delivery failed | report; do not retry blindly |
@@ -152,6 +153,11 @@ or a wrong-host command.
   target with a confirmed delivery result.
 - **No inference.** The base branch is always caller-supplied; IDs (pane,
   workspace, terminal) are always read from command output, never assumed.
+- **Repo workspace grouping.** TUI worktree workspaces are created/opened
+  with `herdr worktree create`/`worktree open` under the parent repository's
+  workspace id; the adapter never falls back to `herdr workspace create`,
+  which would detach the worktree from its repo group. Response ids are
+  parsed from Herdr's documented shape (`.result.workspace.workspace_id`).
 
 ## Adding a new host runtime
 

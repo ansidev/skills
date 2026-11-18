@@ -125,39 +125,247 @@ hr_wt_worktree_create() {
   hr_ok "$HR_RUNTIME" worktree-create "{\"worktree_path\":\"$path\",\"branch\":\"$issue\",\"base\":\"$base\"}"
 }
 
+# Extracts the workspace id Herdr returns after worktree create/open. The
+# documented response shape nests it at .result.workspace.workspace_id; older
+# flat "workspace_id" fields are still accepted as a fallback.
+hr_herdr_workspace_id_from_response() {
+  printf '%s' "$1" | python3 -c '
+import json, sys
+
+raw = sys.stdin.read().strip()
+if not raw:
+    sys.exit(0)
+try:
+    payload = json.loads(raw)
+except json.JSONDecodeError:
+    try:
+        payload = json.loads(raw.splitlines()[0])
+    except Exception:
+        sys.exit(0)
+
+for path in (("result", "workspace", "workspace_id"), ("result", "workspace_id"), ("workspace_id",)):
+    value = payload
+    for key in path:
+        if isinstance(value, dict) and key in value:
+            value = value[key]
+        else:
+            value = None
+            break
+    if isinstance(value, str) and value:
+        print(value)
+        sys.exit(0)
+
+def search(value):
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if key == "workspace_id" and isinstance(item, str) and item:
+                print(item)
+                sys.exit(0)
+            search(item)
+    elif isinstance(value, list):
+        for item in value:
+            search(item)
+
+search(payload)
+'
+}
+
+# Resolves the Herdr workspace that hosts the parent repository itself
+# (is_linked_worktree false and repo_root/checkout_path at the repo root).
+# Issue worktree workspaces must be grouped under it; without it `herdr
+# worktree create` would produce a detached top-level workspace.
+hr_herdr_repo_workspace_id_for_root() {
+  python3 - "$1" <<'PYEOF'
+import json, os, sys
+
+def canon(path):
+    if isinstance(path, str) and path:
+        return os.path.realpath(path)
+    return ""
+
+target = canon(sys.argv[1])
+raw = sys.stdin.read().strip()
+if not raw:
+    sys.exit(0)
+try:
+    payload = json.loads(raw)
+except json.JSONDecodeError:
+    try:
+        payloads = [json.loads(line) for line in raw.splitlines() if line.strip()]
+    except json.JSONDecodeError:
+        sys.exit(0)
+else:
+    payloads = [payload]
+
+def workspace_records(value):
+    if isinstance(value, list):
+        return value
+    if isinstance(value, dict):
+        for key in ("workspaces", "data", "items", "results"):
+            nested = workspace_records(value.get(key))
+            if nested:
+                return nested
+        if isinstance(value.get("result"), dict):
+            return workspace_records(value["result"])
+        return [value]
+    return []
+
+for payload in payloads:
+    for workspace in workspace_records(payload):
+        if not isinstance(workspace, dict):
+            continue
+        worktree = workspace.get("worktree")
+        if not isinstance(worktree, dict):
+            continue
+        if worktree.get("is_linked_worktree") is True:
+            continue
+        if canon(worktree.get("repo_root")) == target or canon(worktree.get("checkout_path")) == target:
+            workspace_id = workspace.get("workspace_id")
+            if isinstance(workspace_id, str) and workspace_id:
+                print(workspace_id)
+                sys.exit(0)
+sys.exit(0)
+PYEOF
+}
+
+# Extracts the workspace id Herdr returns after worktree create/open. The
+# documented response shape nests it at .result.workspace.workspace_id; older
+# flat "workspace_id" fields are still accepted as a fallback.
+hr_herdr_workspace_id_from_response() {
+  printf '%s' "$1" | python3 -c '
+import json, sys
+
+raw = sys.stdin.read().strip()
+if not raw:
+    sys.exit(0)
+try:
+    payload = json.loads(raw)
+except json.JSONDecodeError:
+    try:
+        payload = json.loads(raw.splitlines()[0])
+    except Exception:
+        sys.exit(0)
+
+for path in (("result", "workspace", "workspace_id"), ("result", "workspace_id"), ("workspace_id",)):
+    value = payload
+    for key in path:
+        if isinstance(value, dict) and key in value:
+            value = value[key]
+        else:
+            value = None
+            break
+    if isinstance(value, str) and value:
+        print(value)
+        sys.exit(0)
+
+def search(value):
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if key == "workspace_id" and isinstance(item, str) and item:
+                print(item)
+                sys.exit(0)
+            search(item)
+    elif isinstance(value, list):
+        for item in value:
+            search(item)
+
+search(payload)
+'
+}
+
+# Resolves the Herdr workspace that hosts the parent repository itself
+# (is_linked_worktree false and repo_root/checkout_path at the repo root).
+# Issue worktree workspaces must be grouped under it; without it `herdr
+# worktree create` would produce a detached top-level workspace.
+hr_herdr_repo_workspace_id_for_root() {
+  python3 -c '
+import json, os, sys
+
+def canon(path):
+    if isinstance(path, str) and path:
+        return os.path.realpath(path)
+    return ""
+
+target = canon(sys.argv[1])
+raw = sys.stdin.read().strip()
+if not raw:
+    sys.exit(0)
+try:
+    payload = json.loads(raw)
+except json.JSONDecodeError:
+    try:
+        payloads = [json.loads(line) for line in raw.splitlines() if line.strip()]
+    except json.JSONDecodeError:
+        sys.exit(0)
+else:
+    payloads = [payload]
+
+def workspace_records(value):
+    if isinstance(value, list):
+        return value
+    if isinstance(value, dict):
+        for key in ("workspaces", "data", "items", "results"):
+            nested = workspace_records(value.get(key))
+            if nested:
+                return nested
+        if isinstance(value.get("result"), dict):
+            return workspace_records(value["result"])
+        return [value]
+    return []
+
+for payload in payloads:
+    for workspace in workspace_records(payload):
+        if not isinstance(workspace, dict):
+            continue
+        worktree = workspace.get("worktree")
+        if not isinstance(worktree, dict):
+            continue
+        if worktree.get("is_linked_worktree") is True:
+            continue
+        if canon(worktree.get("repo_root")) == target or canon(worktree.get("checkout_path")) == target:
+            workspace_id = workspace.get("workspace_id")
+            if isinstance(workspace_id, str) and workspace_id:
+                print(workspace_id)
+                sys.exit(0)
+sys.exit(0)
+' "$1"
+}
+
 hr_worktree_create_tui() {
-  local issue="$1" base="$2" repo="${3:-}" focus="${4:-false}" path out workspace_id root
-  root=$(hr_repo_root "") || root="$(pwd)"
-  repo=$(hr_repo_name "$repo") || { hr_fail herdr-tui worktree-create WORKTREE_CREATE_FAILED "cannot resolve repo name; pass --repo"; return; }
-  path="$(hr_worktree_root)/$repo/$issue"
-  mkdir -p "$(hr_worktree_root)/$repo"
-  # 1. Create the git worktree + branch uniformly (same as herdr-desktop/outside).
-  local out
-  if command -v wt >/dev/null 2>&1; then
-    if ! out=$(cd "$root" && wt switch --create "$issue" --base "$base" 2>&1); then
-      hr_fail herdr-tui worktree-create WORKTREE_CREATE_FAILED "wt switch failed: $(hr_diagnostic "$out")"; return
-    fi
-    path=$(printf '%s\n' "$out" | sed -n 's/.*"path"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1)
-    if [[ -z "$path" ]]; then
-      # wt succeeded but returned no JSON path (shell integration not installed); fall back to default layout.
-      path="$(hr_worktree_root)/$repo/$issue"
-    fi
-  else
-    if ! out=$(git -C "$root" worktree add "$path" -b "$issue" "$base" 2>&1); then
-      hr_fail herdr-tui worktree-create WORKTREE_CREATE_FAILED "git worktree add failed: $(hr_diagnostic "$out")"; return
-    fi
+  local issue="$1" base="$2" repo="${3:-}" focus="${4:-false}" root repo_name path out workspace_id parent workspaces
+  root=$(hr_repo_root "$repo") || { hr_fail herdr-tui worktree-create WORKTREE_CREATE_FAILED "cannot resolve repo root; pass --repo"; return; }
+  repo_name=$(hr_repo_name "$repo")
+  [[ -n "$repo_name" ]] || repo_name=$(basename "$root")
+  path="$(hr_worktree_root)/$repo_name/$issue"
+
+  # Grouping under the parent repo workspace is mandatory: `herdr workspace
+  # create` would make a detached top-level workspace, so require the parent.
+  workspaces=$(herdr workspace list 2>&1) || { hr_fail herdr-tui worktree-create WORKSPACE_LIST_FAILED "herdr workspace list failed: $(hr_diagnostic "$workspaces")"; return; }
+  parent=$(printf '%s' "$workspaces" | hr_herdr_repo_workspace_id_for_root "$root")
+  if [[ -z "$parent" ]]; then
+    hr_fail herdr-tui worktree-create REPO_WORKSPACE_NOT_FOUND "no Herdr workspace hosts repository $root; open the repository workspace in Herdr first so the issue worktree can be grouped under it"
+    return
   fi
-  # 2. Open/register a Herdr workspace at the worktree path (non-focusing).
+
   local focus_flags=()
   [[ "$focus" == false ]] && focus_flags=(--no-focus)
-  if ! out=$(herdr workspace create --cwd "$path" --label "$issue" "${focus_flags[@]}" 2>&1); then
-    hr_fail herdr-tui worktree-create WORKTREE_CREATE_FAILED "herdr workspace create failed: $out"; return
+  if [[ -d "$path" ]]; then
+    # Existing checkout (created outside Herdr): open it under the parent.
+    if ! out=$(herdr worktree open --workspace "$parent" --path "$path" --label "$issue" "${focus_flags[@]}" 2>&1); then
+      hr_fail herdr-tui worktree-create WORKTREE_CREATE_FAILED "herdr worktree open failed: $(hr_diagnostic "$out")"; return
+    fi
+  else
+    # New checkout: Herdr creates the git worktree itself.
+    if ! out=$(herdr worktree create --workspace "$parent" --branch "$issue" --base "$base" --label "$issue" --path "$path" "${focus_flags[@]}" 2>&1); then
+      hr_fail herdr-tui worktree-create WORKTREE_CREATE_FAILED "herdr worktree create failed: $(hr_diagnostic "$out")"; return
+    fi
   fi
-  local workspace_id
-  workspace_id=$(printf '%s\n' "$out" | sed -n 's/.*"workspace_id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1)
-  local ws_json
-  if [[ -n "$workspace_id" ]]; then ws_json="\"$workspace_id\""; else ws_json=null; fi
-  hr_ok herdr-tui worktree-create "{\"worktree_path\":\"$path\",\"branch\":\"$issue\",\"base\":\"$base\",\"workspace_id\":$ws_json}"
+  workspace_id=$(hr_herdr_workspace_id_from_response "$out")
+  if [[ -z "$workspace_id" ]]; then
+    hr_fail herdr-tui worktree-create WORKTREE_CREATE_FAILED "herdr worktree response contained no workspace id: $(hr_diagnostic "$out")"
+    return
+  fi
+  hr_ok herdr-tui worktree-create "{\"worktree_path\":\"$path\",\"branch\":\"$issue\",\"base\":\"$base\",\"workspace_id\":\"$workspace_id\",\"parent_workspace_id\":\"$parent\",\"created\":$([[ -d "$path" ]] && printf true || printf false)}"
 }
 
 hr_worktree_create_desktop() {

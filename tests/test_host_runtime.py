@@ -201,27 +201,45 @@ class HostRuntimeContractTests(unittest.TestCase):
     # Worktree ops under herdr-tui: exact commands, stubbed herdr
     # ------------------------------------------------------------------
 
+    def tui_parent_stub(self, repo: Path, create_response: str, log: Path) -> str:
+        """herdr stub body: parent repo workspace lookup + worktree create/open.
+
+        `create_response` uses doubled JSON braces; all placeholders are
+        substituted literally.
+        """
+        return '''printf '%s\\n' "$*" >> "{log}"
+if test "$1 $2" = "workspace list"; then
+  printf '{{"result":{{"workspaces":[{{"workspace_id":"wpar","worktree":{{"checkout_path":"{repo}","repo_root":"{repo}","is_linked_worktree":false}}}}]}}}}\\n'
+  exit 0
+fi
+if test "$1 $2" = "worktree create" || test "$1 $2" = "worktree open"; then
+  printf '{create_response}\\n'
+  exit 0
+fi
+exit 1'''.replace("{log}", str(log)).replace("{repo}", str(repo)).replace("{create_response}", create_response).replace("{{", "{").replace("}}", "}")
+
     def test_tui_worktree_create_uses_no_focus_and_issue_key_naming(self) -> None:
         log = Path(self.temp.name) / "herdr.log"
-        self.stub("herdr", f'printf \'%s\\n\' "$*" >> "{log}"; printf \'{{"workspace_id":"w9"}}\\n\'')
         repo = self.fixture_repo()
+        self.stub("herdr", self.tui_parent_stub(repo, '{{"result":{{"workspace":{{"workspace_id":"w9"}}}}}}', log))
         _, created = self.result(
             "worktree-create", "--issue", "KP-7", "--base", "main",
             "--repo", str(repo), env=self.base_env | {"HERDR_ENV": "1"},
         )
-        self.assertTrue(created["ok"])
+        self.assertTrue(created["ok"], created)
         self.assertEqual(created["data"]["workspace_id"], "w9")
+        self.assertEqual(created["data"]["parent_workspace_id"], "wpar")
         expected = self.worktree_root / repo.name / "KP-7"
         self.assertEqual(Path(created["data"]["worktree_path"]), expected)
         calls = log.read_text()
-        self.assertIn("worktree create --branch KP-7 --label KP-7", calls)
+        self.assertIn("worktree create --workspace wpar --branch KP-7 --base main --label KP-7", calls)
         self.assertIn("--no-focus", calls)
         self.assertIn(str(expected), calls)
 
     def test_tui_worktree_create_focus_true_omits_no_focus_flag(self) -> None:
         log = Path(self.temp.name) / "herdr.log"
-        self.stub("herdr", f'printf \'%s\\n\' "$*" >> "{log}"; printf \'{{"workspace_id":"w9"}}\\n\'')
         repo = self.fixture_repo()
+        self.stub("herdr", self.tui_parent_stub(repo, '{{"result":{{"workspace":{{"workspace_id":"w9"}}}}}}', log))
         _, created = self.result(
             "worktree-create", "--issue", "KP-7", "--base", "main",
             "--repo", str(repo), "--focus", "true",
@@ -229,6 +247,56 @@ class HostRuntimeContractTests(unittest.TestCase):
         )
         self.assertTrue(created["ok"])
         self.assertNotIn("--no-focus", log.read_text())
+
+    def test_tui_worktree_create_requires_the_parent_repo_workspace(self) -> None:
+        log = Path(self.temp.name) / "herdr.log"
+        repo = self.fixture_repo()
+        self.stub("herdr", f'''printf '%s\\n' "$*" >> "{log}"
+if test "$1 $2" = "workspace list"; then
+  printf '{{"result":{{"workspaces":[{{"workspace_id":"other","worktree":{{"checkout_path":"/unrelated","repo_root":"/unrelated","is_linked_worktree":true}}}}]}}}}\\n'
+  exit 0
+fi
+exit 1''')
+        completed, result = self.result(
+            "worktree-create", "--issue", "KP-7", "--base", "main",
+            "--repo", str(repo), env=self.base_env | {"HERDR_ENV": "1"},
+        )
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["error"]["code"], "REPO_WORKSPACE_NOT_FOUND")
+        self.assertIn("workspace list", log.read_text())
+        self.assertNotIn("worktree create", log.read_text())
+
+    def test_tui_worktree_create_fails_without_workspace_id_in_response(self) -> None:
+        log = Path(self.temp.name) / "herdr.log"
+        repo = self.fixture_repo()
+        self.stub("herdr", self.tui_parent_stub(repo, '{{"result":{{"workspace":{{}}}}}}', log))
+        completed, result = self.result(
+            "worktree-create", "--issue", "KP-7", "--base", "main",
+            "--repo", str(repo), env=self.base_env | {"HERDR_ENV": "1"},
+        )
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["error"]["code"], "WORKTREE_CREATE_FAILED")
+        self.assertIn("no workspace id", result["error"]["message"])
+
+    def test_tui_worktree_create_opens_an_existing_checkout_under_the_parent(self) -> None:
+        log = Path(self.temp.name) / "herdr.log"
+        repo = self.fixture_repo()
+        _, made = self.result(
+            "worktree-create", "--issue", "KP-8", "--base", "main",
+            "--repo", str(repo), cwd=str(repo),
+        )
+        self.assertTrue(made["ok"])
+        self.stub("herdr", self.tui_parent_stub(repo, '{{"result":{{"workspace":{{"workspace_id":"w9"}}}}}}', log))
+        _, opened = self.result(
+            "worktree-create", "--issue", "KP-8", "--base", "main",
+            "--repo", str(repo), env=self.base_env | {"HERDR_ENV": "1"}, cwd=str(repo),
+        )
+        self.assertTrue(opened["ok"], opened)
+        self.assertEqual(opened["data"]["workspace_id"], "w9")
+        calls = log.read_text()
+        self.assertIn("worktree open --workspace wpar", calls)
+        self.assertNotIn("worktree create", calls)
+        self.assertIn("--no-focus", calls)
 
     def test_tui_worktree_create_failure_without_repo_name(self) -> None:
         self.stub("herdr", 'exit 0')

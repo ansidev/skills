@@ -129,12 +129,16 @@ class IssueSkillBehaviorTests(unittest.TestCase):
         self.assertEqual(result["error"]["code"], "NO_HOST_AGENT")
 
     def test_kp_issue_start_tui_creates_worktree_without_focus(self) -> None:
+        repo = self.fixture_repo()
         log = Path(self.temp.name) / "herdr.log"
         self.stub("herdr", f'''printf '%s\\n' "$*" >> "{log}"
+if test "$1 $2" = "workspace list"; then
+  printf '{{"result":{{"workspaces":[{{"workspace_id":"wpar","worktree":{{"checkout_path":"{repo}","repo_root":"{repo}","is_linked_worktree":false}}}}]}}}}\\n'
+  exit 0
+fi
+if test "$1 $2" = "worktree create" || test "$1 $2" = "worktree open" || test "$1 $2" = "agent start" || test "$1 $2" = "agent prompt" || test "$1 $2" = "workspace close"; then printf '{{"result":{{"workspace":{{"workspace_id":"w1"}}}}}}\\n'; exit 0; fi
 if test "$1 $2" = "pane list"; then printf '{{"result":{{"panes":[{{"pane_id":"w1:p1"}}]}}}}\\n'; exit 0; fi
-if test "$1 $2" = "worktree create" || test "$1 $2" = "agent start" || test "$1 $2" = "agent prompt" || test "$1 $2" = "workspace close"; then printf '{{"result":{{"workspace_id":"w1"}}}}\\n'; exit 0; fi
 exit 1''')
-        repo = self.fixture_repo()
         env = self.base_env | {"HERDR_ENV": "1"}
         _, created = self.script_result(
             "kp-issue-start", "worktree-create", "--issue", "KP-7",
@@ -155,14 +159,18 @@ exit 1''')
         self.assertNotEqual(completed.returncode, 0)
 
     def test_documented_tui_launch_uses_created_workspace(self) -> None:
+        repo = self.fixture_repo()
         log = Path(self.temp.name) / "herdr.log"
         self.stub("herdr", f'''printf '%s\\n' "$*" >> "{log}"
-if test "$1 $2" = "workspace create"; then printf '{{"workspace_id":"created42"}}\\n'; exit 0; fi
+if test "$1 $2" = "workspace list"; then
+  printf '{{"result":{{"workspaces":[{{"workspace_id":"wpar","worktree":{{"checkout_path":"{repo}","repo_root":"{repo}","is_linked_worktree":false}}}}]}}}}\\n'
+  exit 0
+fi
+if test "$1 $2" = "worktree create"; then printf '{{"result":{{"workspace":{{"workspace_id":"created42"}}}}}}\\n'; exit 0; fi
 if test "$1 $2" = "agent list"; then printf '{{"result":{{"agents":[]}}}}\\n'; exit 0; fi
 if test "$1 $2" = "pane list" && test "$3 $4" = "--workspace created42"; then printf '{{"result":{{"panes":[{{"pane_id":"created42:p1"}}]}}}}\\n'; exit 0; fi
 if test "$1 $2" = "agent start"; then exit 0; fi
 exit 1''')
-        repo = self.fixture_repo()
         env = self.base_env | {"HERDR_ENV": "1"}
         _, created = self.runtime_result(
             "kp-issue-start", "worktree-create", "--issue", "KP-7",
@@ -250,13 +258,22 @@ exit 1''')
         repo = self.fixture_repo()
         wt_path = os.path.realpath(self.worktree_root / repo.name / "KP-9")
         self.stub("herdr", f'''printf '%s\\n' "$*" >> /dev/null
-if test "$1 $2" = "workspace create"; then printf \'{{"workspace_id":"wFS"}}\\n\'; exit 0; fi
 if test "$1 $2" = "workspace list"; then
-  printf \'{{"workspace_id":"wFS","worktree":{{"checkout_path":"{wt_path}"}}}}\\n\'
+  printf '{{"result":{{"workspaces":[{{"workspace_id":"wpar","worktree":{{"checkout_path":"{repo}","repo_root":"{repo}","is_linked_worktree":false}}}},{{"workspace_id":"wFS","worktree":{{"checkout_path":"{wt_path}","repo_root":"{repo}","is_linked_worktree":true}}}}]}}}}\\n'
   exit 0
 fi
+if test "$1 $2" = "worktree create"; then
+  prev=""; for a in "$@"; do
+    if test "$prev" = "--path"; then
+      git -C "{repo}" branch -f KP-9 main >/dev/null 2>&1
+      git -C "{repo}" worktree add "$a" KP-9 >/dev/null 2>&1 || mkdir -p "$a"
+    fi
+    prev="$a"
+  done
+  printf '{{"result":{{"workspace":{{"workspace_id":"wFS"}}}}}}\\n'; exit 0
+fi
 if test "$1 $2" = "agent list"; then
-  printf \'{{"result":{{"agents":[{{"agent":"pi","agent_status":"idle","pane_id":"wFS:p1","workspace_id":"wFS"}}]}}}}\\n\'
+  printf '{{"result":{{"agents":[{{"agent":"pi","agent_status":"idle","pane_id":"wFS:p1","workspace_id":"wFS"}}]}}}}\\n'
   exit 0
 fi
 exit 1''')
