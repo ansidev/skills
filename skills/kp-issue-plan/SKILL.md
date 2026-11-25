@@ -8,6 +8,15 @@ license: MIT
 
 Prepare an issue for implementation by producing and getting approval for its specification. Once the issue is verified in `todo`, ask whether to proceed with `kp-issue-start`.
 
+## Arguments
+
+Invocation: `/kp-issue-plan <issue-key>` (for example, `/kp-issue-plan KP-12`)
+
+- The issue key is the first positional token in the invocation, i.e. the token immediately following `/kp-issue-plan`, with no flag prefix (e.g. `KP-12`).
+- Parse the issue key from that positional token. If it is present, use it directly. Do NOT ask the user for the issue key.
+- Do not select an issue by guessing.
+- If no issue key is supplied, ask the user for one. Do not guess.
+
 ## Inputs
 
 Invoke with an issue key: `/kp-issue-plan <issue-key>` (for example, `KP-12`). Do not select an issue by guessing. If no key is supplied, ask the user for one.
