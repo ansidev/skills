@@ -10,6 +10,7 @@ dirs:
   pi: "~/.pi/agent/skills"
   antigravity-cli: "~/.gemini/antigravity-cli/skills"
   devin: "~/.config/devin/skills"
+  codebuddy: "~/.codebuddy/skills"
 
 # skills: repositories to manage.
 # provider.type is one of:
@@ -59,6 +60,7 @@ skills:
   - repo: ansidev/kiro-archived
     skills:
       - name: "*"
+        state: uninstalled
   - repo: ansidev/mirrored-skills
     skills:
       - name: prompt-master
