@@ -84,9 +84,11 @@ Before implementing:
 
    If the directory is missing, stop and report the missing path. If any flag is not `true`, stop and report which phase is unapproved. A missing or unapproved specification is an explicit stop, never a silent skip.
 
+   **Implementation handoff**: once those gates pass, this skill starts the implementation by loading the `kiro-impl` skill against the specification directory from this step. `kiro-impl` is what executes the approved tasks; this skill does not re-plan or hand-implement them outside it. If `kiro-impl` cannot be loaded, stop and report it rather than implementing by hand.
+
 9. Before the first implementation step, post one comment on the issue through the `kanpal` MCP tools naming the specification directory from step 8 and the approval state you verified. The comment points at the approved specification; it does not replace it.
 
-10. Implement the approved `tasks.md` in its documented order and respect the dependencies each task declares. After each finished task, append a comment to the issue through the `kanpal` MCP tools naming that task and its outcome. If a task turns out to be wrong or incomplete, report the discrepancy on the issue before deviating from the approved specification; do not silently redesign.
+10. Implement the approved `tasks.md` through the `kiro-impl` skill loaded in step 8, following the task order `tasks.md` documents and respecting the dependencies each task declares. After each finished task, append a comment to the issue through the `kanpal` MCP tools naming that task and its outcome. If a task turns out to be wrong or incomplete, report the discrepancy on the issue before deviating from the approved specification; do not silently redesign.
 
 11. When the implementation finishes, run the validation procedures required by the selected skills, then change the issue status to `in-review`; commit exactly the issue-relevant changes without pushing. First confirm with `git rev-parse --show-toplevel` that you are committing inside the issue worktree, not the main checkout.
 

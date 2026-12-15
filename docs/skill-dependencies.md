@@ -69,7 +69,7 @@ claim marked unverifiable; at this verification point no such skill exists.
 | `kp-issue-finish` | `kanpal` (required) | `wt-rebase` (required), `add-knowledge` (required) | `bash` (required), `git` (required), `wt` (optional) | — none | vendored lib/host-runtime (required) |
 | `kp-issue-new` | `kanpal` (required), `ask_user_question` (required) | `kiro-spec-tasks` (required), `kp-issue-plan` (required), `kp-issue-start` (required) | — none | — none | described in prose (required) |
 | `kp-issue-plan` | `kanpal` (required), `ask_user_question` (required) | `kiro-discovery` (required), `kiro-spec-init` (required), `kiro-spec-requirements` (required), `kiro-spec-design` (required), `kiro-spec-tasks` (required), `kp-issue-start` (required) | `bash` (required), `git` (required), `pi` (required), `zoxide` (required) | — none | vendored lib/host-runtime (required) |
-| `kp-issue-start` | `kanpal` (required) | — none | `bash` (required), `git` (required), `pi` (required) | — none | vendored lib/host-runtime (required) |
+| `kp-issue-start` | `kanpal` (required) | `kiro-impl` (required) | `bash` (required), `git` (required), `pi` (required) | — none | vendored lib/host-runtime (required) |
 | `kp-project-new` | `kanpal` (required), `ask_user_question` (required) | — none | — none | — none | — none |
 | `wt-commit` | — none | — none | `git` (required) | — none | — none |
 | `wt-rebase` | — none | — none | `git` (required) | — none | — none |
@@ -446,8 +446,12 @@ commit and hand-off to review.
 
 Required:
 
-- `kanpal` MCP server — Instructions 2, 3–5 and 11 cannot read the issue,
-  self-assign it, or transition it to `in-progress`/`in-review`.
+- `kanpal` MCP server — Instructions 2, 3–5 and 9–11 cannot read the issue,
+  self-assign it, post the specification pointer or progress comments, or
+  transition it to `in-progress`/`in-review`.
+- `kiro-impl` — Instructions step 8 hands the approved specification to it and
+  step 10 requires it to execute the approved tasks; without it the workflow
+  stops before implementation. Published by `ansidev/kiro` in `config.yaml`.
 - `git` and `bash` — the worktree gate, the adapter invocations, and the
   commit all depend on them.
 - `pi` — required only for the `herdr-desktop` launch path in Instructions step
