@@ -21,11 +21,12 @@ declared repository publishes.
 
 What should change: both files must describe the workflow that actually exists —
 `kp-issue-start` runs assign → worktree gate → skill selection → implement the
-specification approved during `kp-issue-plan` → validation → commit → `in-review`
+specification approved during `kp-issue-plan` through `kiro-impl` → validation →
+commit → `in-review`
 — while keeping an explicit stop when the expected specification is missing or
-unapproved. `docs/skill-dependencies.md` must show `— none` for `kp-issue-start`
-sibling skills, keep every remaining real Known gap, and carry a refreshed
-verification stamp. Two adjacent defects found while grounding the issue are
+unapproved. `docs/skill-dependencies.md` must name `kiro-impl` as the only
+required sibling skill for `kp-issue-start`, keep every remaining real Known gap,
+and carry a refreshed verification stamp. Two adjacent defects found while grounding the issue are
 included: the stale "Rule 22" citation in the `kp-issue-start` §3 section (the
 worktree rule is Rule 8), and the issue's own stale paths, now corrected.
 
@@ -92,6 +93,10 @@ or silently discarded.
 6. Where a task in the approved specification turns out to be wrong or
    incomplete, the `kp-issue-start` skill shall require the agent to report the
    discrepancy before deviating from the approved specification.
+7. The `kp-issue-start` skill shall require the implementation step itself to
+   run through the `kiro-impl` skill loaded against that specification
+   directory, and shall require the agent to stop and report rather than
+   implement the tasks by hand when `kiro-impl` cannot be loaded.
 
 ### Requirement 3: Completion enforcement depends only on executable steps
 
@@ -140,13 +145,13 @@ chase a prerequisite that cannot be satisfied.
 
 #### Acceptance Criteria
 
-1. The `kp-issue-start` row of the summary matrix shall state `— none` in the
-   Sibling skills column.
-2. The `kp-issue-start` section shall list `kanpal` (MCP server), `bash`, `git`,
-   `pi`, and the vendored `lib/host-runtime` adapter as its required
-   prerequisites, and shall list nothing else as required.
-3. The `kp-issue-start` section shall name no sibling skill as required or
-   optional.
+1. The `kp-issue-start` row of the summary matrix shall state `kiro-impl`
+   (required) in the Sibling skills column.
+2. The `kp-issue-start` section shall list `kanpal` (MCP server), `kiro-impl`,
+   `bash`, `git`, `pi`, and the vendored `lib/host-runtime` adapter as its
+   required prerequisites, and shall list nothing else as required.
+3. The `kp-issue-start` section shall name `kiro-impl` as its only sibling skill
+   and shall list no other sibling skill as required or optional.
 4. The `kp-issue-start` section's setup paragraph shall not instruct the reader to
    declare a publishing repository for, install, or apply a retired skill.
 5. The `kp-issue-start` section shall keep its existing host-runtime paragraph

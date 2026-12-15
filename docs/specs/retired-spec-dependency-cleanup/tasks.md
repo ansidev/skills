@@ -10,8 +10,8 @@ Spec: `docs/specs/retired-spec-dependency-cleanup/` — `requirements.md`, `desi
 
 ## Tasks
 
-- [ ] 1. Rewrite the start workflow contract against the spec approved in planning
-- [ ] 1.1 Replace the completion rule
+- [x] 1. Rewrite the start workflow contract against the spec approved in planning
+- [x] 1.1 Replace the completion rule
   - Rule 11 requires every approved task in the specification to be implemented, validation to be run, a local commit to be created, and the issue status to be changed to `in-review`, in that order.
   - The rule names the new workflow as assign → worktree gate → skill selection → spec approval verification → implementation of the approved tasks → validation → commit → status update, and cites no phase of any skill.
   - The stop conditions become: after skill selection, after the spec pointer comment, after a subset of the approved tasks, before validation, before the commit, or before the status change.
@@ -20,7 +20,7 @@ Spec: `docs/specs/retired-spec-dependency-cleanup/` — `requirements.md`, `desi
   - Observable completion: Rule 11 contains no `spec-driven-development` text, no "phase" reference, and its completion list ends at the status change.
   - _Requirements: 1.1, 3.1, 3.2, 3.3, 3.4_
 
-- [ ] 1.2 Remove the retired skill from the skill selection policy
+- [x] 1.2 Remove the retired skill from the skill selection policy
   - The always-on bullet names project rules (`AGENTS.md`), coding conventions, and safety rules, and nothing that cannot be loaded from `skills/` or a declared repository.
   - The `MANDATORY` line points at the specification handoff inside the skill ("BEFORE the Specification handoff in step 8") instead of at the retired skill, and keeps its "do not skip" force.
   - The rest of the policy — the four selection stages, the seven execution bullets, the "prefer the smallest sufficient set" rule — is byte-identical.
@@ -28,7 +28,7 @@ Spec: `docs/specs/retired-spec-dependency-cleanup/` — `requirements.md`, `desi
   - Observable completion: both edited lines name only loadable skills or in-skill steps, and the policy's remaining lines are unchanged.
   - _Requirements: 1.2, 1.3_
 
-- [ ] 1.3 Replace Instructions steps 8–10 with the specification handoff, the spec pointer, and task-by-task implementation
+- [x] 1.3 Replace Instructions steps 8–10 with the specification handoff, the spec pointer, and task-by-task implementation
   - Step 8 locates the approved specification under `docs/specs/<feature>/`, defined as the directory created for this issue during planning whose `spec.json` reports `approvals.tasks.approved` true, and requires reading `requirements.md`, `design.md`, and `tasks.md`.
   - Step 8 makes the mapping ambiguity an explicit stop: when no directory matches, or more than one could, stop and ask the user which directory to use — never guess, never implement without a specification.
   - Step 8 makes approval a gate: if the directory is missing, stop and report the missing path; if any of `approvals.requirements.approved`, `approvals.design.approved`, or `approvals.tasks.approved` is not true, stop and report which phase is unapproved. A missing or unapproved spec is an explicit stop, never a silent skip.
@@ -40,26 +40,35 @@ Spec: `docs/specs/retired-spec-dependency-cleanup/` — `requirements.md`, `desi
   - Observable completion: the three new steps exist with their stop conditions, the runtime command lines still extract unchanged, and the Instructions list still runs 1 through 11.
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 4.1, 4.2, 4.3, 4.4_
 
-- [ ] 2. Correct the `kp-issue-start` record in the dependency reference
-- [ ] 2.1 Fix the summary matrix row
-  - The Sibling skills cell becomes `— none`, written out so "none" is distinguishable from "not investigated".
+- [x] 1.4 Hand the implementation itself to `kiro-impl`
+  - Step 8 ends with an implementation handoff paragraph: once the approval gates pass, this skill starts the implementation by loading `kiro-impl` against the specification directory, and stops to report rather than implementing by hand when `kiro-impl` cannot be loaded.
+  - Step 10 implements the approved `tasks.md` through the `kiro-impl` skill loaded in step 8 rather than describing implementation in the abstract.
+  - No other step changes, so numbering and the step 11 validation/commit/status sequence stay intact.
+  - _Boundary: skills/kp-issue-start/SKILL.md (Instructions steps 8 and 10)_
+  - Observable completion: both steps name `kiro-impl`, the handoff paragraph sits inside step 8 after the approval gate, and no by-hand implementation path remains in the skill.
+  - _Requirements: 2.7_
+
+- [x] 2. Correct the `kp-issue-start` record in the dependency reference
+- [x] 2.1 Fix the summary matrix row
+  - The Sibling skills cell becomes `kiro-impl` (required) — the skill the workflow loads — not the empty `— none` a skill with no siblings would show.
   - The other four cells keep their current content: `kanpal` (required); `bash`, `git`, `pi` (each required); `— none` env vars; vendored `lib/host-runtime` (required).
   - No other row of the 13-row matrix changes, and the table keeps its column order.
   - _Boundary: docs/skill-dependencies.md (§1 Summary matrix)_
-  - Observable completion: the row shows `— none` for siblings, all five columns are non-blank, and no other row differs from its previous text.
+  - Observable completion: the row shows `kiro-impl` (required) for siblings, all five columns are non-blank, and no other row differs from its previous text.
   - _Requirements: 5.1_
 
-- [ ] 2.2 Rewrite the per-skill section for `kp-issue-start`
-  - Delete the `spec-driven-development` bullet from Required, leaving `kanpal`, `git` and `bash`, and `pi` with their existing rationale sentences and wrapping.
+- [x] 2.2 Rewrite the per-skill section for `kp-issue-start`
+  - Delete the `spec-driven-development` bullet from Required, leaving `kanpal`, `git` and `bash`, and `pi` with their existing rationale sentences and wrapping, then add one Required bullet for `kiro-impl` naming Instructions steps 8 and 10 and recording that `ansidev/kiro` publishes it in `config.yaml`.
+  - The `kanpal` bullet's step list covers the new step 9–10 comments, so it cites Instructions 2, 3–5 and 9–11.
   - Setup becomes a pointer to the Kanpal MCP server and harness-provided tools sections only — no instruction to declare a publishing repository, install, or apply a retired skill.
   - The stale rule citation becomes `Rule 8`, which is the worktree enforcement rule the sentence describes.
   - The `Host runtime:` paragraph keeps its operations, stop conditions, and `docs/host-runtime.md` link unchanged.
   - _Boundary: docs/skill-dependencies.md (§3 kp-issue-start)_
-  - Observable completion: the section lists no sibling skill, its setup sentence contains no install instruction for a retired skill, and its rule citation resolves to Rule 8 in the edited skill.
+  - Observable completion: the section names `kiro-impl` as its only sibling skill, its setup sentence contains no install instruction for a retired skill, and its rule citation resolves to Rule 8 in the edited skill.
   - _Requirements: 5.2, 5.3, 5.4, 5.5, 7.1, 7.2_
 
-- [ ] 3. Remove the retired-dependency claims from the gap and troubleshooting records
-- [ ] 3.1 Rewrite the troubleshooting entry for a skill that cannot be found
+- [x] 3. Remove the retired-dependency claims from the gap and troubleshooting records
+- [x] 3.1 Rewrite the troubleshooting entry for a skill that cannot be found
   - The symptom parenthetical lists the surviving examples — `researcher`, `gh-axi`, a `kiro-*` skill — and drops the retired skill.
   - The resolution keeps the general procedure (add the publishing repository to `config.yaml` when missing, then `skill-manager-cli install --repo <owner>/<repository> --skill <name>` and `skill-manager-cli apply`) and ends there; the trailing sentence naming the retired skill and the deleted anchor is gone.
   - The other five troubleshooting entries keep their headings, symptom, cause, and resolution unchanged.
@@ -68,7 +77,7 @@ Spec: `docs/specs/retired-spec-dependency-cleanup/` — `requirements.md`, `desi
   - Observable completion: the entry names no retired skill, still states symptom → cause → resolution, and the section still has 6 entries.
   - _Requirements: 6.3, 6.5, 6.6_
 
-- [ ] 3.2 Delete the Known-gaps row and its dedicated subsection
+- [x] 3.2 Delete the Known-gaps row and its dedicated subsection
   - Remove the table row whose Dependency cell is `spec-driven-development`; the table keeps its header and its other 8 rows in their current order.
   - Remove the whole `### Dependency with no configured source: spec-driven-development` subsection, heading through final paragraph, plus the blank line that separates it from the next section, so no double blank line remains.
   - Sections keep their numbering: `## 4. Known gaps` and `## 5. Troubleshooting` are unchanged, so the anchors `#4-known-gaps` and `#5-troubleshooting` still resolve.
@@ -77,8 +86,8 @@ Spec: `docs/specs/retired-spec-dependency-cleanup/` — `requirements.md`, `desi
   - Observable completion: the table has 8 data rows and no retired dependency, the subsection is absent, and a scan of every `](#…)` anchor in the file finds a matching heading.
   - _Requirements: 6.1, 6.2, 6.4_
 
-- [ ] 4. Re-verify the document and prove the change is confined to documentation
-- [ ] 4.1 Re-run the document's own maintenance checklist and refresh the stamp
+- [x] 4. Re-verify the document and prove the change is confined to documentation
+- [x] 4.1 Re-run the document's own maintenance checklist and refresh the stamp
   - Re-run the checks its Maintenance section names: the 13 headings and 13 matrix rows against `ls skills/`, every documented identifier against its `SKILL.md`, every `state:` claim against `config.yaml`, and both `README.md` / `AGENTS.md` links against their targets.
   - Re-record the findings for the edited claims and stop if any check contradicts the text rather than editing around it.
   - Stamp the result exactly in the existing form — `Verified against base commit <short-sha> on <UTC-date> — inventory reproduced with ls skills/` — naming the commit the checks ran against (`f81e268`) as the existing convention does, not the commit this change lands in.
@@ -87,7 +96,7 @@ Spec: `docs/specs/retired-spec-dependency-cleanup/` — `requirements.md`, `desi
   - Observable completion: the stamp names the verified commit and a date no earlier than the verification, the inventory statement still yields thirteen skill directories plus `lib/`, and every checklist item has a recorded outcome.
   - _Requirements: 8.1, 8.2, 8.3_
 
-- [ ] 4.2 Run the acceptance checks and the existing suite
+- [x] 4.2 Run the acceptance checks and the existing suite
   - `grep -rn spec-driven-development skills docs/skill-dependencies.md` returns nothing, and the same search over the repository excluding `.git/` and `docs/specs/` returns nothing.
   - `grep -n "Rule 22" docs/skill-dependencies.md` returns nothing, and every cited `kp-issue-start` rule number exists in the edited skill.
   - Structure checks: 13 matrix rows, 8 Known-gaps data rows, 6 troubleshooting entries, unchanged `## 4.` / `## 5.` numbering, every internal anchor resolving.

@@ -78,10 +78,10 @@ change from disturbing the structures other documents and tests depend on.
 | `skills/kp-issue-start/SKILL.md` | Rule 11 (line 25) | replace text |
 | | Skill selection policy, always-on bullet (line 50) | replace text |
 | | Skill selection policy, `MANDATORY` line (line 65) | replace text |
-| | Instructions steps 8–10 (lines 76–94) | replace three steps with three steps |
+| | Instructions steps 8–10 (lines 76–94) | replace three steps with three steps, including the `kiro-impl` handoff |
 | `docs/skill-dependencies.md` | stamp (line 51) | replace commit and date |
-| | matrix row (line 72) | Sibling skills cell → `— none` |
-| | §3 Required list (lines 451–456) | delete one bullet |
+| | matrix row (line 72) | Sibling skills cell → `kiro-impl` (required) |
+| | §3 Required list (lines 451–456) | delete one bullet, add the `kiro-impl` bullet |
 | | §3 Setup (lines 468–471) | replace all four lines |
 | | §3 rule citation (line 464) | `Rule 22` → `Rule 8` |
 | | §4 Known-gaps row (line 549) | delete row |
@@ -157,25 +157,32 @@ Trace: Requirement 1.1, 1.2, 1.3.
 >    not `true`, stop and report which phase is unapproved. A missing or
 >    unapproved specification is an explicit stop, never a silent skip.
 >
+>    **Implementation handoff**: once those gates pass, this skill starts the
+>    implementation by loading the `kiro-impl` skill against the specification
+>    directory from this step. `kiro-impl` is what executes the approved tasks;
+>    this skill does not re-plan or hand-implement them outside it. If `kiro-impl`
+>    cannot be loaded, stop and report it rather than implementing by hand.
+>
 > 9. Before the first implementation step, post one comment on the issue through
 > the `kanpal` MCP tools naming the specification directory from step 8 and the
 > approval state you verified. The comment points at the approved specification;
 > it does not replace it.
 >
-> 10. Implement the approved `tasks.md` in its documented order and respect the
+> 10. Implement the approved `tasks.md` through the `kiro-impl` skill loaded in
+> step 8, following the task order `tasks.md` documents and respecting the
 > dependencies each task declares. After each finished task, append a comment to
 > the issue through the `kanpal` MCP tools naming that task and its outcome. If a
 > task turns out to be wrong or incomplete, report the discrepancy on the issue
 > before deviating from the approved specification; do not silently redesign.
 
-Trace: Requirement 2.1–2.6, 4.1–4.4.
+Trace: Requirement 2.1–2.7, 4.1–4.4.
 
 Note: step 11 (validation, commit, `in-review`) is unchanged and keeps its number,
 so no instruction is renumbered.
 
 ### Summary matrix row — replacement
 
-> | `kp-issue-start` | `kanpal` (required) | — none | `bash` (required), `git` (required), `pi` (required) | — none | vendored lib/host-runtime (required) |
+> | `kp-issue-start` | `kanpal` (required) | `kiro-impl` (required) | `bash` (required), `git` (required), `pi` (required) | — none | vendored lib/host-runtime (required) |
 
 Trace: Requirement 5.1.
 
@@ -184,6 +191,10 @@ Trace: Requirement 5.1.
 - Delete the `spec-driven-development` bullet from Required. The surviving
   Required list is `kanpal`; `git` and `bash`; `pi`, with their existing rationale
   sentences and line wraps unchanged.
+- Add one Required bullet for `kiro-impl`, naming Instructions steps 8 and 10 and
+  recording that `ansidev/kiro` publishes it under `name: "*"` in `config.yaml`.
+- The `kanpal` bullet's step list covers the new step 9–10 comments, so it cites
+  Instructions 2, 3–5 and 9–11.
 - Setup becomes:
 
   > Setup: see [Kanpal MCP server](#kanpal-mcp-server) and
@@ -263,8 +274,8 @@ repository's existing suite.
 | No retired-skill claim anywhere outside history | `grep -rn spec-driven-development . --exclude-dir=.git` \| filtered to exclude `./docs/specs/` | no output | 9.1 |
 | Stale rule citation gone | `grep -n "Rule 22" docs/skill-dependencies.md` | no output | 7.2 |
 | Cited rule exists | `grep -c "^8\. " skills/kp-issue-start/SKILL.md` + read Rule 8 | Rule 8 is the worktree rule | 7.1 |
-| Matrix row | `grep -n '^| `kp-issue-start`' docs/skill-dependencies.md` | Sibling skills cell is `— none` | 5.1 |
-| §3 prerequisite list | read the `### kp-issue-start` section | only `kanpal`, `git`, `bash`, `pi`, host runtime; no sibling skill | 5.2, 5.3, 5.4 |
+| Matrix row | `grep -n '^| `kp-issue-start`' docs/skill-dependencies.md` | Sibling skills cell is `kiro-impl` (required) | 5.1 |
+| §3 prerequisite list | read the `### kp-issue-start` section | only `kanpal`, `kiro-impl`, `git`, `bash`, `pi`, host runtime; no other sibling skill | 5.2, 5.3, 5.4 |
 | Gap rows preserved | count table rows in §4 | 8 data rows, identical to the original minus the deleted one | 6.4 |
 | Troubleshooting preserved | count `### ` headings in §5 | 6 entries, no `spec-driven-development` mention | 6.5, 6.6 |
 | Anchors resolve | `grep -n "](#" docs/skill-dependencies.md` and match each against a heading | every anchor target exists | 6.2 |
