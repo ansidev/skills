@@ -36,6 +36,12 @@ skill-manager-cli uninstall --repo owner/repository --skill skill-name
 For accepted agent values and directory mappings, see the `dirs` section of
 `config.yaml`.
 
+### Skill dependencies
+
+Each local skill needs MCP servers, sibling skills, CLI tools, or a host runtime
+before it can run; check [docs/skill-dependencies.md](./docs/skill-dependencies.md)
+before invoking one.
+
 ## Skill desired state
 
 Declare all skills in `config.yaml`. The `state` field is optional and defaults

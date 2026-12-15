@@ -11,6 +11,7 @@ When creating, updating, reading, or deleting skills in this repository, always 
 - `config.yaml` — canonical skill-manager-cli configuration (agent skill directories and desired skill state). Authoritative source of truth for workflows.
 - `tests/` — Python test support for repository helpers.
 - `hooks/`, `docs/` — agent hooks and specs/host-runtime documentation.
+- `docs/skill-dependencies.md` — what each local skill needs before it can run (prerequisite matrix, shared setup, known gaps, troubleshooting).
 - `.github/copilot-instructions.md` — detailed repository architecture and conventions.
 
 ## Commands
