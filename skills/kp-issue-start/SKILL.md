@@ -22,7 +22,7 @@ Use this skill when the user asks to fix, correct, or resolve an issue in the ka
 8. Worktree enforcement (HARD RULE): ALL implementation MUST happen inside the existing git worktree on branch `<issue-key>`, created during planning off the default branch. This skill MUST NOT create a worktree. If it does not exist, stop immediately and report the unexpected missing worktree to the user. NEVER read, edit, stage, or run any implementation step in the main repository checkout or on `main`/`master`. This applies even when `HERDR_ENV` is unset or the user says "just do it here".
 9. Before the first implementation step, and again after any `cd` or checkout, verify Rule 7 with the Worktree gate below. The gate is a stop condition, not a suggestion.
 10. Naming (HARD RULE): the worktree folder name, git branch name, and herdr workspace label MUST all be exactly the issue key `<issue-key>` (e.g. `KP-3`). NEVER use the bare project prefix (e.g. `KP`) as the worktree, branch, or label name; the project prefix drops the issue number and collides across issues of the same project.
-11. Completion enforcement (HARD RULE): This skill MUST NOT return until implementation is complete, validation is run, and the issue status is changed to `in-review`. Stopping after posting a requirements comment, after Phase 1 of spec-driven-development, or before actual implementation is a violation. The skill drives the FULL workflow: assign → worktree gate → skill selection → spec-driven-development (all 3 phases) → implementation → validation → commit → status update.
+11. Completion enforcement (HARD RULE): This skill MUST NOT return until every approved task in the specification is implemented, validation is run, a local commit is created, and the issue status is changed to `in-review`, in that order. Stopping after skill selection, after posting the spec pointer comment, after a subset of the approved tasks, before validation, before the commit, or before the status change is a violation. The skill drives the FULL workflow: assign → worktree gate → skill selection → spec approval verification → implementation of the approved tasks → validation → commit → status update.
 12. Kanpal error handling: When kanpal tools return validation errors (e.g., "assign the issue to someone before this transition"), diagnose the specific constraint, address it (e.g., assign before status transition), then retry the original operation. Do not repeatedly retry the same failing operation without addressing the root cause.
 
 ## Worktree gate (MUST pass before any implementation)
@@ -47,7 +47,7 @@ If either check fails, locate the existing issue worktree with `bash <skill-dire
 
 Workflow: task → classify → resolve skills → execute → verify → report. Agent-agnostic: use whatever skill discovery and loading mechanism your agent provides.
 
-- Always-on: project rules (e.g. `AGENTS.md`), coding conventions, safety rules, and `spec-driven-development`.
+- Always-on: project rules (e.g. `AGENTS.md`), coding conventions, and safety rules.
 - Task-specific: skills matching the affected area (frontend, backend, database, docs, ...).
 - Validation: skills for the checks the task needs (tests, linting, browser verification, ...).
 
@@ -62,7 +62,7 @@ Before implementing:
 7. If the task is ambiguous, inspect the codebase first; ask for clarification only when necessary.
 8. Before finishing, run the validation procedures required by the selected skills.
 
-**MANDATORY**: You MUST complete the skill selection policy BEFORE calling `spec-driven-development`. Do not skip this step or assume no other skills apply.
+**MANDATORY**: You MUST complete the skill selection policy BEFORE the Specification handoff in step 8. Do not skip this step or assume no other skills apply.
 
 ## Instructions
 
@@ -73,24 +73,20 @@ Before implementing:
 5. If the issue status is `todo`, use tool `kanpal_update_issue` to change the status to `in-progress` and team to `agent`. The kanpal system requires the issue to be assigned (step 4) before this transition can succeed. Otherwise, if the issue status is `in-progress`, continue to the next step. If the issue status is done, return a message indicating that the issue has already been resolved.
 6. If the Worktree gate does NOT pass yet (i.e., you are NOT already the agent running inside the issue's worktree) AND the host-runtime adapter reports a managed host that supports agent launch (`herdr-tui` or `herdr-desktop`, not `outside` or `unknown`), run the Herdr automation workflow below. The runtime is determined by running `bash <skill-directory>/lib/host-runtime detect`; do NOT gate this on the `HERDR_ENV` environment variable — desktop hosts expose the adapter even when `HERDR_ENV` is unset. If the gate already passes, you ARE the spawned agent: skip the automation and continue with step 7. If the runtime is `outside`, do not launch a separate agent; proceed inline via the Worktree gate. If it is `unknown`, stop and report the detection error.
 7. Run the Worktree gate for issue branch `<issue-key>` (see above). This step MUST pass before any implementation step. All remaining steps run inside the worktree directory.
-8. Important: Apply the Skill selection policy above to pick the skills for this issue, then MUST use skill `spec-driven-development` (always-on) alongside them to create a solution for the issue.
+8. Specification handoff (HARD RULE): the specification for this issue was produced and approved during `kp-issue-plan`. This skill implements it and does not repeat requirements, design, or task planning.
 
-   **CRITICAL**: Using `spec-driven-development` means FULLY executing all three phases:
-   - Phase 1: Requirements Gathering (user stories, acceptance criteria in EARS format)
-   - Phase 2: Design Documentation (architecture, components, data models, error handling)
-   - Phase 3: Task Planning (break design into actionable implementation tasks)
+   Locate the approved specification under `docs/specs/<feature>/`: the directory whose `spec.json` was created for this issue during planning and whose `approvals.tasks.approved` is `true`. If exactly one directory is unambiguously this issue's specification, use it. If none matches, or more than one could, stop and ask the user which directory to use; never implement without a specification and never guess.
 
-   Do NOT skip phases, do NOT substitute manual notes for the skill's systematic process, and do NOT stop after posting a requirements comment. Continue through all phases and implement the tasks.
+   Read `requirements.md`, `design.md`, and `tasks.md`, then verify `spec.json` reports all three of:
+   - `approvals.requirements.approved` is `true`
+   - `approvals.design.approved` is `true`
+   - `approvals.tasks.approved` is `true`
 
-9. Important rule: The output of phase 1 of the `spec-driven-development` skill (`Requirements Gathering`) MUST be updated back to the respective kanpal issue comments alongside the skill behaviour. This comment is PART of phase 1, not a replacement for the full skill execution.
+   If the directory is missing, stop and report the missing path. If any flag is not `true`, stop and report which phase is unapproved. A missing or unapproved specification is an explicit stop, never a silent skip.
 
-10. Execute the complete `spec-driven-development` workflow:
-   - Phase 1: Gather requirements using the skill's EARS format process
-   - Post Phase 1 output to kanpal issue comments
-   - Phase 2: Create design documentation per the skill's structure
-   - Phase 3: Break down into implementation tasks per the skill's task planning
-   - Implement the tasks in sequence, following task dependencies
-   - Apply any additional task-specific skills selected in step 8
+9. Before the first implementation step, post one comment on the issue through the `kanpal` MCP tools naming the specification directory from step 8 and the approval state you verified. The comment points at the approved specification; it does not replace it.
+
+10. Implement the approved `tasks.md` in its documented order and respect the dependencies each task declares. After each finished task, append a comment to the issue through the `kanpal` MCP tools naming that task and its outcome. If a task turns out to be wrong or incomplete, report the discrepancy on the issue before deviating from the approved specification; do not silently redesign.
 
 11. When the implementation finishes, run the validation procedures required by the selected skills, then change the issue status to `in-review`; commit exactly the issue-relevant changes without pushing. First confirm with `git rev-parse --show-toplevel` that you are committing inside the issue worktree, not the main checkout.
 

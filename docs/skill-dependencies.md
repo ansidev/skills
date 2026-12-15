@@ -48,7 +48,7 @@ nowhere in any other form:
 `name` is always the identifier the skill itself uses: the MCP tool name, the
 sibling skill name, the CLI binary, or the environment variable.
 
-Verified against base commit `34dce11` on 2026-12-15 (UTC) — inventory reproduced with `ls skills/`.
+Verified against base commit `f81e268` on 2026-12-15 (UTC) — inventory reproduced with `ls skills/`.
 
 `ls skills/` yields 13 skill directories plus `lib/`. `lib/` is the shared
 adapter source used by the `kp-issue-*` skills, it is not a skill, and it has
@@ -69,7 +69,7 @@ claim marked unverifiable; at this verification point no such skill exists.
 | `kp-issue-finish` | `kanpal` (required) | `wt-rebase` (required), `add-knowledge` (required) | `bash` (required), `git` (required), `wt` (optional) | — none | vendored lib/host-runtime (required) |
 | `kp-issue-new` | `kanpal` (required), `ask_user_question` (required) | `kiro-spec-tasks` (required), `kp-issue-plan` (required), `kp-issue-start` (required) | — none | — none | described in prose (required) |
 | `kp-issue-plan` | `kanpal` (required), `ask_user_question` (required) | `kiro-discovery` (required), `kiro-spec-init` (required), `kiro-spec-requirements` (required), `kiro-spec-design` (required), `kiro-spec-tasks` (required), `kp-issue-start` (required) | `bash` (required), `git` (required), `pi` (required), `zoxide` (required) | — none | vendored lib/host-runtime (required) |
-| `kp-issue-start` | `kanpal` (required) | `spec-driven-development` (required) | `bash` (required), `git` (required), `pi` (required) | — none | vendored lib/host-runtime (required) |
+| `kp-issue-start` | `kanpal` (required) | — none | `bash` (required), `git` (required), `pi` (required) | — none | vendored lib/host-runtime (required) |
 | `kp-project-new` | `kanpal` (required), `ask_user_question` (required) | — none | — none | — none | — none |
 | `wt-commit` | — none | — none | `git` (required) | — none | — none |
 | `wt-rebase` | — none | — none | `git` (required) | — none | — none |
@@ -448,12 +448,6 @@ Required:
 
 - `kanpal` MCP server — Instructions 2, 3–5 and 11 cannot read the issue,
   self-assign it, or transition it to `in-progress`/`in-review`.
-- `spec-driven-development` — the always-on skill-selection policy cannot be
-  executed, so the three mandatory phases (requirements, design, tasks) are
-  skipped and the completion rule — do not return before implementation,
-  validation, commit, and the review status — is violated. **No repository in
-  `config.yaml` declares this skill**; see
-  [Known gaps](#dependency-with-no-configured-source-spec-driven-development).
 - `git` and `bash` — the worktree gate, the adapter invocations, and the
   commit all depend on them.
 - `pi` — required only for the `herdr-desktop` launch path in Instructions step
@@ -461,14 +455,12 @@ Required:
 
 Optional: none.
 
-`HERDR_ENV` is not a prerequisite here: Rule 22 explicitly states the worktree
+`HERDR_ENV` is not a prerequisite here: Rule 8 explicitly states the worktree
 rule applies even when it is unset, and detection must go through the adapter
 rather than an environment-variable gate.
 
 Setup: see [Kanpal MCP server](#kanpal-mcp-server) and
-[Harness-provided tools](#harness-provided-tools) if needed; install
-`spec-driven-development` once a repository that publishes it is declared in
-`config.yaml`.
+[Harness-provided tools](#harness-provided-tools) if needed.
 
 Host runtime: vendored `lib/host-runtime` (required) — operations `detect`,
 `worktree-lookup`, and `agent-start`. A missing adapter stops the run before the
@@ -546,24 +538,8 @@ and would mean changing `config.yaml` or files under `skills/`.
 | Required dependency installed as `uninstalled` | `finishing-a-development-branch` | `ad-implement` | `state: uninstalled` under `obra/superpowers` | the branch is never verified, merged, or cleaned up | `skill-manager-cli install --repo obra/superpowers --skill finishing-a-development-branch` |
 | Required dependency installed as `uninstalled` | `systematic-debugging` | `ad-investigate` | `state: uninstalled` under `obra/superpowers` | the `REQUIRED SUB-SKILL` gate cannot be satisfied, so no fix may be proposed | `skill-manager-cli install --repo obra/superpowers --skill systematic-debugging` |
 | Optional dependency unavailable as configured | `gh-axi` | `ad-review-pr` | `state: uninstalled` under `kunchenguid/gh-axi` | the GitHub review path is unavailable; the `git`-only path remains | `skill-manager-cli install --repo kunchenguid/gh-axi --skill gh-axi` |
-| Required dependency declared in no configured repository | `spec-driven-development` | `kp-issue-start` | not declared anywhere in `config.yaml` | the always-on phase workflow cannot run, so the completion rule is violated | see the template below |
 | Local skill itself `uninstalled` | `ad-implement`, `ad-investigate`, `ad-research`, `ad-review-pr` | — | `state: uninstalled` under the local `./` block | nine of the thirteen local skills are installed; an uninstalled one is not linked into any agent skill directory, so invoking it by name fails until it is installed | `skill-manager-cli install --repo ./ --skill <name>` for each |
 | Observed defect, not fixed | — | `ad-review-pr` | `skills/ad-review-output-format.md` does not exist; the file is at the repository root as `ad-review-output-format.md` | the documented output-format path cannot be read from an installed skill directory | — (a `skills/` fix, which this document does not make) |
-
-### Dependency with no configured source: `spec-driven-development`
-
-`kp-issue-start` names `spec-driven-development` as an always-on skill, yet no
-repository declared in `config.yaml` publishes it. The setup action therefore
-has three steps, and the first cannot be completed from this repository's
-evidence alone:
-
-1. add the publishing repository under `skills:` in `config.yaml`;
-2. run `skill-manager-cli install --repo <owner>/<repository> --skill spec-driven-development`;
-3. run `skill-manager-cli apply --dry-run` to confirm the link plan.
-
-The owner and repository are deliberately left unresolved rather than guessed:
-this repository contains no reference to a publisher, so the dependency is
-*runnable once you supply the source*, not pre-solved by the configuration.
 
 ## 5. Troubleshooting
 
@@ -632,8 +608,8 @@ worktree already exists, so the import step is re-entered rather than recreated.
 
 ### A skill the workflow names cannot be found at all
 
-**Symptom:** a skill named as required (`spec-driven-development`,
-`researcher`, `gh-axi`, a `kiro-*` skill) is not available to the agent.
+**Symptom:** a skill named as required (`researcher`, `gh-axi`, a `kiro-*`
+skill) is not available to the agent.
 
 **Cause:** no repository declared in `config.yaml` publishes it, or it is
 declared with `state: uninstalled`, so it is not linked into the agent's skill
@@ -642,9 +618,7 @@ directory.
 **Resolution:** add the publishing repository to `config.yaml` when it is
 missing, then run
 `skill-manager-cli install --repo <owner>/<repository> --skill <name>` and
-`skill-manager-cli apply`. For `spec-driven-development` the owner/repository
-cannot be derived from this repository — see
-[Known gaps](#dependency-with-no-configured-source-spec-driven-development).
+`skill-manager-cli apply`.
 
 ## 6. Maintenance
 
