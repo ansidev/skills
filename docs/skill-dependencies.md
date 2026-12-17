@@ -379,7 +379,7 @@ Required:
   so the skill must stop rather than create an issue or start work.
 - `kiro-spec-tasks` — Workflow step 2 cannot split the requirements into
   smaller issues or evaluate their priority and dependencies.
-- `kp-issue-plan` — Workflow step 11 is the "Start implementation" path; without
+- `kp-issue-plan` — Workflow step 11 is the "Start planning" path; without
   the skill the confirmed decision cannot reach an isolated worktree.
 - `kp-issue-start` — Workflow step 11 names it as the later implementation step
   once `kp-issue-plan` has prepared and the user approved; without it the

@@ -97,7 +97,8 @@ class IssueSkillBehaviorTests(unittest.TestCase):
         self.assertIn("Post-Creation Exit Gate", text)
         self.assertIn("ask_user_question", text)
         self.assertIn("NON-COMPLIANT", text)
-        self.assertIn("Start implementation", text)
+        self.assertIn("Start planning", text)
+        self.assertNotIn("Start implementation", text)
         self.assertIn("Not now", text)
         self.assertIn("does NOT start a worktree", text)
 
