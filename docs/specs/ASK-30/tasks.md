@@ -30,7 +30,7 @@ Spec: `docs/specs/ASK-30/` — `brief.md`, `requirements.md`, `design.md`,
   - _Boundary: shared host-runtime adapter_
   - _Requirements: 2.2, 6.6_
 
-- [ ] 1.2 Add the `worktree-rename` operation
+- [x] 1.2 Add the `worktree-rename` operation
   - Accept `--from` and `--to` options in the adapter option parser and require both for this op.
   - `herdr-tui`: resolve the old worktree/branch (`WORKTREE_NOT_FOUND`), reject an existing destination (`WORKTREE_RENAME_FAILED stage=destination-exists`), require the parent repo workspace (`REPO_WORKSPACE_NOT_FOUND`), rename the branch (`stage=git-branch`) and move the worktree (`stage=git-move`), re-open under the parent workspace with the new label (`stage=workspace-open`), move every old pane with `--new-tab` (`stage=pane-move`), close the stub tab (`stage=stub-tab-close`), close the old workspace (`stage=old-workspace-close`, `CLOSE_FAILED`), and return the design's `data` fields.
   - `herdr-tui` workspace list failures use `WORKSPACE_LIST_FAILED` / `WORKSPACE_LIST_PARSE_FAILED`; `outside` performs a git-only rename with `host_relink:"unsupported"`; `herdr-desktop` returns `RUNTIME_UNSUPPORTED` before any mutation with a message naming the manual git rename alternative.
@@ -128,6 +128,10 @@ Spec: `docs/specs/ASK-30/` — `brief.md`, `requirements.md`, `design.md`,
   - _Requirements: 7.4, 6.6, 6.2, 6.4_
 
 ## Notes
+
+- Task 1.2 landed `stage=destination-exists` and `stage=pane-list` messages in
+  `worktree-rename`; task 1.5 should list them in `docs/host-runtime.md` alongside
+  the design's stage names.
 
 - Tasks 1.1–1.5 share the adapter and its contract surface and run in order; none
   is marked `(P)`.

@@ -905,13 +905,220 @@ hr_git_worktree_remove() {
   hr_ok "$HR_RUNTIME" worktree-remove "{\"removed\":1,\"worktree_path\":\"$path\"}"
 }
 
+# Prints the pane ids from `herdr pane list` output, one per line, in payload
+# order. Exits 1 when the payload cannot be parsed so callers fail typed instead
+# of mistaking a broken payload for an empty workspace.
+hr_herdr_pane_ids() {
+  python3 -c '
+import json, sys
+
+raw = sys.stdin.read().strip()
+if not raw:
+    sys.exit(0)
+try:
+    payloads = [json.loads(raw)]
+except json.JSONDecodeError:
+    try:
+        payloads = [json.loads(line) for line in raw.splitlines() if line.strip()]
+    except json.JSONDecodeError:
+        sys.exit(1)
+
+seen = set()
+
+def collect(value):
+    if isinstance(value, list):
+        for item in value:
+            collect(item)
+    elif isinstance(value, dict):
+        pane_id = value.get("pane_id")
+        if isinstance(pane_id, str) and pane_id:
+            if pane_id not in seen:
+                seen.add(pane_id)
+                print(pane_id)
+            return
+        for item in value.values():
+            collect(item)
+
+for payload in payloads:
+    collect(payload)
+'
+}
+
+# Extracts the stub tab id from `herdr workspace get` output. The documented
+# response shape nests it at .result.workspace.active_tab_id; a flat
+# "active_tab_id" field is accepted as a fallback. Empty output means the tab id
+# could not be determined and the caller skips the stub-tab close.
+hr_herdr_active_tab_id_from_response() {
+  printf '%s' "$1" | python3 -c '
+import json, sys
+
+raw = sys.stdin.read().strip()
+if not raw:
+    sys.exit(0)
+try:
+    payload = json.loads(raw)
+except json.JSONDecodeError:
+    try:
+        payload = json.loads(raw.splitlines()[0])
+    except Exception:
+        sys.exit(0)
+
+for path in (("result", "workspace", "active_tab_id"), ("result", "active_tab_id"), ("workspace", "active_tab_id"), ("active_tab_id",)):
+    value = payload
+    for key in path:
+        if isinstance(value, dict) and key in value:
+            value = value[key]
+        else:
+            value = None
+            break
+    if isinstance(value, str) and value:
+        print(value)
+        sys.exit(0)
+
+def search(value):
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if key == "active_tab_id" and isinstance(item, str) and item:
+                print(item)
+                sys.exit(0)
+            search(item)
+    elif isinstance(value, list):
+        for item in value:
+            search(item)
+
+search(payload)
+'
+}
+
+# Git half of a worktree rename: branch rename then worktree move, both from the
+# repository root. Nothing is rolled back; every failure names its stage in
+# error.message and reports the redacted diagnostic.
+hr_git_worktree_rename() {
+  local runtime="$1" root="$2" old_key="$3" new_key="$4" old_path="$5" new_path="$6" out
+  if ! out=$(git -C "$root" branch -m "$old_key" "$new_key" 2>&1); then
+    hr_fail "$runtime" worktree-rename WORKTREE_RENAME_FAILED "stage=git-branch: git branch -m $old_key $new_key failed: $(hr_diagnostic "$out")"
+    return 1
+  fi
+  if ! out=$(git -C "$root" worktree move "$old_path" "$new_path" 2>&1); then
+    hr_fail "$runtime" worktree-rename WORKTREE_RENAME_FAILED "stage=git-move: git worktree move $old_path $new_path failed: $(hr_diagnostic "$out")"
+    return 1
+  fi
+}
+
+hr_worktree_rename_tui() {
+  local old_key="$1" new_key="$2" repo_arg="${3:-}" focus="${4:-false}"
+  local root old_path new_path workspaces parent old_workspace parser_output parser_status
+  local panes pane_output pane_id out new_workspace stub_tab panes_moved=0 stub_tab_closed=false previous_workspace=null
+  local -a pane_ids=() open_args=()
+  root=$(hr_repo_root "$repo_arg" 2>/dev/null) || { hr_fail herdr-tui worktree-rename WORKTREE_RENAME_FAILED "cannot resolve repo root; pass --repo"; return; }
+  old_path=$(hr_git_worktree_path "$old_key" "$repo_arg" 2>/dev/null) || { hr_fail herdr-tui worktree-rename WORKTREE_NOT_FOUND "no worktree on branch $old_key"; return; }
+  new_path="$(dirname "$old_path")/$new_key"
+  if [[ -e "$new_path" ]]; then
+    hr_fail herdr-tui worktree-rename WORKTREE_RENAME_FAILED "stage=destination-exists: destination worktree path $new_path already exists"
+    return
+  fi
+
+  # Both identity lookups happen before any mutation. The workspace list is
+  # parsed once; an unparseable list is a typed failure, not an absent workspace.
+  workspaces=$(herdr workspace list 2>&1) || { hr_fail herdr-tui worktree-rename WORKSPACE_LIST_FAILED "herdr workspace list failed: $(hr_diagnostic "$workspaces")"; return; }
+  parser_output=$(printf '%s' "$workspaces" | hr_herdr_workspace_id_for_path "$old_path" 2>&1)
+  parser_status=$?
+  if (( parser_status != 0 )); then
+    hr_fail herdr-tui worktree-rename WORKSPACE_LIST_PARSE_FAILED "could not parse herdr workspace list output: $(hr_diagnostic "$parser_output")"
+    return
+  fi
+  old_workspace="$parser_output"
+  parent=$(printf '%s' "$workspaces" | hr_herdr_repo_workspace_id_for_root "$root")
+  if [[ -z "$parent" ]]; then
+    hr_fail herdr-tui worktree-rename REPO_WORKSPACE_NOT_FOUND "no Herdr workspace hosts repository $root; open the repository workspace in Herdr first so the renamed worktree can be grouped under it"
+    return
+  fi
+
+  if [[ -n "$old_workspace" ]]; then
+    panes=$(herdr pane list --workspace "$old_workspace" 2>&1) || { hr_fail herdr-tui worktree-rename WORKTREE_RENAME_FAILED "stage=pane-list: herdr pane list failed: $(hr_diagnostic "$panes")"; return; }
+    if ! pane_output=$(printf '%s' "$panes" | hr_herdr_pane_ids 2>&1); then
+      hr_fail herdr-tui worktree-rename WORKTREE_RENAME_FAILED "stage=pane-list: could not parse herdr pane list output: $(hr_diagnostic "$pane_output")"
+      return
+    fi
+    while IFS= read -r pane_id; do
+      [[ -n "$pane_id" ]] && pane_ids+=("$pane_id")
+    done <<<"$pane_output"
+  fi
+
+  hr_git_worktree_rename herdr-tui "$root" "$old_key" "$new_key" "$old_path" "$new_path" || return
+
+  open_args=(worktree open --workspace "$parent" --path "$new_path" --label "$new_key")
+  [[ "$focus" == false ]] && open_args+=(--no-focus)
+  if ! out=$(herdr "${open_args[@]}" 2>&1); then
+    hr_fail herdr-tui worktree-rename WORKTREE_RENAME_FAILED "stage=workspace-open: herdr worktree open failed: $(hr_diagnostic "$out")"
+    return
+  fi
+  new_workspace=$(hr_herdr_workspace_id_from_response "$out")
+  if [[ -z "$new_workspace" ]]; then
+    hr_fail herdr-tui worktree-rename WORKTREE_RENAME_FAILED "stage=workspace-open: herdr worktree response contained no workspace id: $(hr_diagnostic "$out")"
+    return
+  fi
+  if ! out=$(herdr workspace get "$new_workspace" 2>&1); then
+    hr_fail herdr-tui worktree-rename WORKTREE_RENAME_FAILED "stage=workspace-open: herdr workspace get $new_workspace failed: $(hr_diagnostic "$out")"
+    return
+  fi
+  stub_tab=$(hr_herdr_active_tab_id_from_response "$out")
+
+  if (( ${#pane_ids[@]} > 0 )); then
+    for pane_id in "${pane_ids[@]}"; do
+      if ! out=$(herdr pane move "$pane_id" --new-tab --workspace "$new_workspace" 2>&1); then
+        hr_fail herdr-tui worktree-rename WORKTREE_RENAME_FAILED "stage=pane-move: herdr pane move $pane_id failed: $(hr_diagnostic "$out")"
+        return
+      fi
+      panes_moved=$((panes_moved + 1))
+    done
+  fi
+
+  if [[ -n "$stub_tab" ]] && (( panes_moved > 0 )); then
+    if ! out=$(herdr tab close "$stub_tab" 2>&1); then
+      hr_fail herdr-tui worktree-rename WORKTREE_RENAME_FAILED "stage=stub-tab-close: herdr tab close $stub_tab failed: $(hr_diagnostic "$out")"
+      return
+    fi
+    stub_tab_closed=true
+  fi
+
+  if [[ -n "$old_workspace" ]]; then
+    if ! out=$(herdr workspace close "$old_workspace" 2>&1); then
+      hr_fail herdr-tui worktree-rename CLOSE_FAILED "stage=old-workspace-close: herdr workspace close $old_workspace failed: $(hr_diagnostic "$out")"
+      return
+    fi
+    previous_workspace="\"$old_workspace\""
+  fi
+
+  hr_ok herdr-tui worktree-rename "{\"worktree_path\":\"$new_path\",\"branch\":\"$new_key\",\"previous_worktree_path\":\"$old_path\",\"previous_branch\":\"$old_key\",\"workspace_id\":\"$new_workspace\",\"previous_workspace_id\":$previous_workspace,\"parent_workspace_id\":\"$parent\",\"panes_moved\":$panes_moved,\"stub_tab_closed\":$stub_tab_closed,\"host_relink\":\"done\"}"
+}
+
+hr_worktree_rename_outside() {
+  local old_key="$1" new_key="$2" repo_arg="${3:-}" root old_path new_path
+  root=$(hr_repo_root "$repo_arg" 2>/dev/null) || { hr_fail outside worktree-rename WORKTREE_RENAME_FAILED "cannot resolve repo root; pass --repo"; return; }
+  old_path=$(hr_git_worktree_path "$old_key" "$repo_arg" 2>/dev/null) || { hr_fail outside worktree-rename WORKTREE_NOT_FOUND "no worktree on branch $old_key"; return; }
+  new_path="$(dirname "$old_path")/$new_key"
+  if [[ -e "$new_path" ]]; then
+    hr_fail outside worktree-rename WORKTREE_RENAME_FAILED "stage=destination-exists: destination worktree path $new_path already exists"
+    return
+  fi
+  hr_git_worktree_rename outside "$root" "$old_key" "$new_key" "$old_path" "$new_path" || return
+  hr_ok outside worktree-rename "{\"worktree_path\":\"$new_path\",\"branch\":\"$new_key\",\"previous_worktree_path\":\"$old_path\",\"previous_branch\":\"$old_key\",\"workspace_id\":null,\"previous_workspace_id\":null,\"panes_moved\":0,\"host_relink\":\"unsupported\"}"
+}
+
+hr_worktree_rename_desktop() {
+  hr_fail herdr-desktop worktree-rename RUNTIME_UNSUPPORTED "renaming a worktree is not supported on herdr-desktop; rename the branch and move the worktree by hand with git branch -m and git worktree move"
+}
+
 hr_run() {
   local op="$1"; shift
-  local issue="" text="" args="" workspace="" base="" repo="" focus="" force="" worktree_path="" no_reuse=false workspace_id=""
+  local issue="" text="" args="" workspace="" base="" repo="" focus="" force="" worktree_path="" no_reuse=false workspace_id="" from_key="" to_key=""
   local -a terminals=()
   while (($#)); do
     case "$1" in
       --issue) issue="$2"; shift 2 ;;
+      --from) from_key="$2"; shift 2 ;;
+      --to) to_key="$2"; shift 2 ;;
       --text) text="$2"; shift 2 ;;
       --args) args="$2"; shift 2 ;;
       --workspace) workspace="$2"; shift 2 ;;
@@ -949,6 +1156,16 @@ hr_run() {
     worktree-lookup)
       [[ -n "$issue" ]] || { hr_fail "$runtime" "$op" INVALID_ARGS "--issue is required"; return; }
       case "$runtime" in herdr-tui) hr_worktree_lookup_tui "$issue" "$repo" ;; herdr-desktop|outside) hr_git_worktree_lookup "$issue" "$repo" ;; esac ;;
+    worktree-rename)
+      local -a wr_missing=()
+      [[ -n "$from_key" ]] || wr_missing+=(--from)
+      [[ -n "$to_key" ]] || wr_missing+=(--to)
+      ((${#wr_missing[@]} == 0)) || { hr_fail "$runtime" "$op" INVALID_ARGS "missing required arguments: ${wr_missing[*]}"; return; }
+      case "$runtime" in
+        herdr-tui) hr_worktree_rename_tui "$from_key" "$to_key" "$repo" "${focus:-false}" ;;
+        herdr-desktop) hr_worktree_rename_desktop ;;
+        outside) hr_worktree_rename_outside "$from_key" "$to_key" "$repo" ;;
+      esac ;;
     worktree-remove)
       [[ -n "$issue" ]] || { hr_fail "$runtime" "$op" INVALID_ARGS "--issue is required"; return; }
       case "$runtime" in
