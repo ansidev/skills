@@ -21,7 +21,7 @@ Spec: `docs/specs/ASK-30/` — `brief.md`, `requirements.md`, `design.md`,
 
 ## Tasks
 
-- [ ] 1. Foundation: reconcile the adapter and add the rename-capable operations
+- [x] 1. Foundation: reconcile the adapter and add the rename-capable operations
 
 - [x] 1.1 Reconcile the shared adapter from the newest vendored copy
   - Copy `skills/kp-issue-finish/lib/host-runtime.sh` (the 984-line copy with `hr_workspace_lookup_tui` and the two-state `worktree-lookup` parser) to `skills/lib/host-runtime.sh`, keeping the executable `skills/lib/host-runtime` wrapper unchanged.
@@ -57,37 +57,37 @@ Spec: `docs/specs/ASK-30/` — `brief.md`, `requirements.md`, `design.md`,
   - _Boundary: docs/host-runtime.md contract_
   - _Requirements: 2.2, 6.5_
 
-- [ ] 2. The `kp-issue-rename` skill
+- [x] 2. The `kp-issue-rename` skill
 
-- [ ] 2.1 Create the skill package with its vendored adapter and wrapper
+- [x] 2.1 Create the skill package with its vendored adapter and wrapper
   - Create `skills/kp-issue-rename/lib/host-runtime.sh` (copy of the reconciled adapter), `skills/kp-issue-rename/lib/host-runtime` (identical to the sibling 276-byte wrappers), and `skills/kp-issue-rename/scripts/script.sh` (compatibility wrapper sourcing the shared adapter, allowlist including `detect`, `worktree-lookup`, `worktree-rename`, `workspace-get`, `workspace-rename`, `workspace-close`, `workspace-lookup`).
   - Done when the vendored wrapper is byte-identical to `skills/kp-issue-start/lib/host-runtime`, and the script wrapper accepts the new ops and rejects unknown ops with `INVALID_ARGS`.
   - _Boundary: kp-issue-rename package_
   - _Requirements: 6.2, 7.3_
 
-- [ ] 2.2 Author the skill contract: frontmatter, arguments, rules, pre-flight, spec-folder location
+- [x] 2.2 Author the skill contract: frontmatter, arguments, rules, pre-flight, spec-folder location
   - Write ONLY these sections of `skills/kp-issue-rename/SKILL.md`: `name`/`description`/`license` frontmatter; the `/kp-issue-rename --from … --to … [--spec …] [--repo …]` invocation; parsing rules (never guess keys); numbered rules covering verify-before-mutate, adapter-only host ops via `<skill-directory>/lib/host-runtime`, missing-adapter or `runtime: "unknown"` as a stop condition, no duplicate branch/worktree/workspace, non-goals (no commit-message rewriting, no repo-wide stale-key renumbering, no Kanpal description edits unless asked), and fresh evidence; pre-flight verification (detect, Kanpal new key, old-key local artifacts, conflict checks); spec-folder location (`docs/specs/<old-key>` → `--spec` → scan; zero or multiple matches stop and ask; a folder belonging to another issue key is never renamed). Task 2.3 owns the later workflow sections and must not rewrite these.
   - The host prohibition is prose only: the document may say "never call `herdr`/`hc` directly" and name runtime ids, but must not contain command invocations matching `herdr (workspace|pane|tab|worktree|agent)\b` or `hc (ls|run|server|kill)\b`.
   - Done when the document names every stop condition including the missing-adapter stop and the non-goals, and the probe patterns find no host command invocation.
   - _Boundary: skills/kp-issue-rename/SKILL.md (contract half)_
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 2.1, 2.3, 4.2, 4.5, 5.2, 5.3, 5.4, 6.1, 6.2_
 
-- [ ] 2.3 Author propagation, sweep, verification, and report sections
+- [x] 2.3 Author propagation, sweep, verification, and report sections
   - Write ONLY the remaining sections of `skills/kp-issue-rename/SKILL.md` after 2.2's sections: host/git rename step (`worktree-rename`, `workspace-get`, label repair via `workspace-rename`, outside reporting), spec propagation (`git mv`/`mv`, `spec.json` name, titles, internal paths, history preserved), tracked reference sweep (`git grep`, preserved occurrences listed with reasons), fresh-evidence checklist (`git grep`, `git worktree list`, adapter workspace read, repository tests via the literal command `python3 -m unittest discover -s tests -p 'test_*.py'` when `tests/` exists, failed check blocks completion), report table, and absolute-path handling when run from the moved worktree.
   - Done when the checklist names the exact test command and has an evidence row per check.
   - _Boundary: skills/kp-issue-rename/SKILL.md (workflow half)_
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 4.1, 4.3, 4.4, 5.1, 5.5, 7.1, 7.2, 7.5_
 
-- [ ] 3. Register and document the skill
+- [x] 3. Register and document the skill
 
-- [ ] 3.1 (P) Register `kp-issue-rename` in `config.yaml`
+- [x] 3.1 (P) Register `kp-issue-rename` in `config.yaml`
   - Add the local-provider entry ordered with the other `kp-issue-*` skills, `state: installed`.
   - Done when `config.yaml` lists the skill and `skill-manager-cli apply --dry-run` accepts it.
   - _Boundary: config.yaml_
   - _Depends: 2.1, 2.2_
   - _Requirements: 6.3, 7.4_
 
-- [ ] 3.2 (P) Add the `kp-issue-rename` record to `docs/skill-dependencies.md`
+- [x] 3.2 (P) Add the `kp-issue-rename` record to `docs/skill-dependencies.md`
   - Add the matrix row and the `### kp-issue-rename` section, and refresh the verification stamp with commit and UTC date.
   - Update every inventory and prerequisite-list mention: the Scope line ("13 local skills"), the inventory sentence ("yields 13 skill directories plus `lib/`"), the repository table line ("the 13 local skills"), the Maintenance self-check ("13 headings and 13 matrix rows against `ls skills/`"), the Host runtime `Required by:` list, the Kanpal MCP server `Required by:` list, and the Shared binaries `Required by` cells for `git`, `bash`, and `python3`.
   - Done when all four inventory mentions state 14, the matrix and headings list 14 skills, `kp-issue-rename` appears in each named Required-by list, and the stamp names a commit and date.
@@ -95,16 +95,16 @@ Spec: `docs/specs/ASK-30/` — `brief.md`, `requirements.md`, `design.md`,
   - _Depends: 2.2_
   - _Requirements: 6.4_
 
-- [ ] 4. Tests
+- [x] 4. Tests
 
-- [ ] 4.1 Contract tests for `worktree-rename`
+- [x] 4.1 Contract tests for `worktree-rename`
   - Add tests in `tests/test_host_runtime.py` with stubbed `herdr`/`git` and call-log assertions for the `herdr-tui` command sequence, panes moved, stub tab and old workspace closed, the `outside` git-only envelope, the `herdr-desktop` refusal before mutation, the destination-exists refusal, missing worktree, missing parent repo workspace, and each stage-named failure.
   - Done when the focused test class passes and fails if the command order or flags change.
   - _Boundary: tests/test_host_runtime.py_
   - _Depends: 1.2_
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 7.3_
 
-- [ ] 4.2 Contract tests for `workspace-get`, `workspace-rename`, and vendored copies
+- [x] 4.2 Contract tests for `workspace-get`, `workspace-rename`, and vendored copies
   - Add tests for `found`/`not_found`, label rename, the `outside` no-op, and the `herdr-desktop` refusal.
   - Extend the two existing vendored-copy checks in `tests/test_host_runtime.py` — the truthy-env adapter tuple (`test_tui_truthy_environment_marker_wins_over_desktop_signals`) and the diagnostics/redaction loop (`test_vendored_adapters_define_diagnostics_and_redact_launch_failures`) — to cover `kp-issue-rename`'s `lib/host-runtime` (the shared `skills/lib/host-runtime` stays covered by the CLI tests).
   - Done when the suite asserts all five `host-runtime.sh` copies (shared + plan, start, finish, rename) define the new ops and `hr_diagnostic`, and both vendored-copy checks include `kp-issue-rename`.
@@ -112,7 +112,7 @@ Spec: `docs/specs/ASK-30/` — `brief.md`, `requirements.md`, `design.md`,
   - _Depends: 1.3, 2.1_
   - _Requirements: 7.3, 6.6, 7.1_
 
-- [ ] 4.3 (P) Skill document and script-wrapper tests
+- [x] 4.3 (P) Skill document and script-wrapper tests
   - Add content probes for `skills/kp-issue-rename/SKILL.md`: required sections and phrases, the literal repository test command `python3 -m unittest discover -s tests -p 'test_*.py'`, the stop conditions, and no host command invocation matching `herdr (workspace|pane|tab|worktree|agent)\b` or `hc (ls|run|server|kill)\b`; plus wrapper behavior tests for the new ops in `tests/test_issue_skills.py`.
   - Done when the tests pass and fail if a direct host command, the missing stop condition, or the test command is removed.
   - _Boundary: tests/test_issue_skills.py_
