@@ -279,6 +279,8 @@ skills:
         state: installed
       - name: kp-issue-finish
         state: installed
+      - name: kp-issue-rename
+        state: installed
       - name: kp-project-new
         state: installed
       - name: wt-commit
