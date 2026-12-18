@@ -76,7 +76,7 @@ Run these checks in order. Every check reads state only; while verification has 
    git -C "<main-checkout>" worktree list --porcelain
    ```
 
-   `<worktree-path-for-new-key>` is the `<new-key>` directory beside the old worktree path (`<dirname(old-worktree-path)>/<new-key>`). Also confirm no host workspace is already labeled `<new-key>` on a managed runtime; an existing `<new-key>` workspace is a stop condition.
+   `<worktree-path-for-new-key>` is the `<new-key>` directory beside the old worktree path (`<dirname(old-worktree-path)>/<new-key>`). An existing `<new-key>` host workspace is covered by these branch and worktree-path conflict checks, because the adapter resolves workspaces by checkout path: a workspace already linked to `<worktree-path-for-new-key>` implies the destination path exists and is caught by the worktree-path check. No separate workspace-label enumeration is attempted; the adapter exposes no operation to list workspaces by label.
 
 6. Locate the specification folder for `<old-key>` per `## Spec folder location`. Zero or multiple matches stop the run and ask the operator.
 
@@ -104,3 +104,110 @@ Stop conditions for this step:
 - A folder that belongs to another issue key is NEVER renamed, even when it mentions `<old-key>` in passing. Only a folder that owns `<old-key>` is renamed.
 
 Record the resolved folder path as evidence: it is the folder the specification propagation step renames to `docs/specs/<new-key>/`.
+
+## Host and git rename
+
+Run this section only after pre-flight checks 1–6 have passed. Every command uses the absolute `<main-checkout>` and `<skill-directory>` resolved in pre-flight; never rely on the current directory, because the old worktree directory disappears the moment the move succeeds.
+
+1. Rename branch, worktree, and host workspace through the adapter:
+
+   ```bash
+   bash <skill-directory>/lib/host-runtime worktree-rename --from <old-key> --to <new-key> --repo <main-checkout>
+   ```
+
+   Call it exactly once. The adapter renames branch `<old-key>` to `<new-key>`, moves the worktree to `<worktree-path-for-new-key>`, and — on `herdr-tui` — opens the moved worktree in a workspace labeled `<new-key>`, moves the old workspace's panes into it, and closes the leftover stub tab and the old workspace. NEVER perform the underlying branch, worktree, or workspace operations by hand, and NEVER retry the call after a failure.
+
+2. Inspect the JSON envelope. `ok: true` means the rename succeeded; record the `data` fields `worktree_path`, `branch`, `previous_worktree_path`, `previous_branch`, `workspace_id`, `previous_workspace_id`, `parent_workspace_id`, `panes_moved`, `stub_tab_closed`, and `host_relink`.
+
+   - `ok: false` is a stop condition. Report the envelope's `error.code`, the `stage=<name>:` token from `error.message` (for example `stage=git-branch`, `stage=git-move`, `stage=workspace-open`, `stage=pane-move`, `stage=stub-tab-close`, `stage=old-workspace-close`, `stage=pane-list`, or `stage=destination-exists`), and the partial-state warning: the adapter never rolls back, so the branch, worktree, and workspace may be left mid-sequence and the operator inspects the reported stage and finishes by hand. Do not continue to spec propagation and do not claim completion.
+   - `host_relink: "unsupported"` (the `outside` runtime) is a statement of fact, not a failure: plain git renamed the branch and moved the worktree, and there is no managed host workspace to relink. Record it as the runtime result and continue.
+   - On `herdr-desktop`, the adapter refuses the op before any mutation with `error.code: RUNTIME_UNSUPPORTED`. Report the refusal and its message, and stop with zero changes.
+
+3. Read the renamed workspace back through the adapter:
+
+   ```bash
+   bash <skill-directory>/lib/host-runtime workspace-get --workspace-id <new-workspace-id>
+   ```
+
+   `data.state: "found"` returns `label` and `checkout_path`. When `label` is not `<new-key>`, repair it once and re-read:
+
+   ```bash
+   bash <skill-directory>/lib/host-runtime workspace-rename --workspace-id <new-workspace-id> --label <new-key>
+   bash <skill-directory>/lib/host-runtime workspace-get --workspace-id <new-workspace-id>
+   ```
+
+   Record the second read as evidence. A `WORKSPACE_GET_FAILED` or `WORKSPACE_RENAME_FAILED` envelope is reported and blocks completion; never guess the label and never fall back to host commands. On `outside`, `workspace-get` returns `data.state: "unsupported"` — record host verification as N/A rather than retrying.
+
+4. Absolute-path handling: after the worktree move, the pre-rename working directory no longer exists. Address everything by absolute path — `git -C "<new-worktree-path>" ...` and `<new-worktree-path>/...` for files — and NEVER rely on the pre-move working directory, a relative path, or a bare `git` or `python3` call issued from the old shell location. The operator's own shell may still need a manual `cd`; report the new path when it does.
+
+## Spec propagation
+
+Rename the specification folder located in `## Spec folder location` to `docs/specs/<new-key>/`:
+
+1. Move the folder from `<main-checkout>`. Use `git mv` for a tracked folder and a plain `mv` when the folder is untracked.
+
+   ```bash
+   git -C "<main-checkout>" ls-files --error-unmatch "docs/specs/<old-key>/spec.json" >/dev/null 2>&1 \
+     && git -C "<main-checkout>" mv "docs/specs/<old-key>" "docs/specs/<new-key>" \
+     || mv "<main-checkout>/<resolved-spec-folder>" "<main-checkout>/docs/specs/<new-key>"
+   ```
+
+   An existing `docs/specs/<new-key>/` was already rejected in pre-flight; never overwrite it.
+2. Set the `name` field of `docs/specs/<new-key>/spec.json` to `<new-key>`.
+3. Update document titles that name the issue key and internal path references (`docs/specs/<old-key>`, the old branch, the old worktree path) across the spec documents.
+4. Leave commit SHAs, dates, and historical narrative facts untouched: a statement about what was true at the time is not renamed.
+
+A folder belonging to another issue key is never renamed (see `## Spec folder location`).
+
+## Tracked reference sweep
+
+Run every command from the new worktree path, using absolute paths:
+
+```bash
+git -C "<new-worktree-path>" grep -l "<old-key>"
+```
+
+For each listed file, update only the occurrences that name this issue — its key, branch, worktree path, or `docs/specs/<old-key>` path. Preserve occurrences of other `ASK-N` keys and historical claims (commit subjects, past-tense narrative, dates, SHAs) even when they mention `<old-key>`. Do not edit files outside this list, do not rewrite commit messages or git history, and do not renumber other stale keys repo-wide.
+
+Then re-run the sweep and record the residue:
+
+```bash
+git -C "<new-worktree-path>" grep -n "<old-key>"
+```
+
+Zero matches is the expected result. Any remaining match is recorded in the report with its file, line, and the reason it was preserved (other issue key, historical claim, or deliberate quotation); a remaining match without a recorded reason is an unresolved check and blocks completion.
+
+## Verification checklist
+
+Every item needs fresh command or MCP evidence gathered during this invocation; nothing is carried over from an earlier run. A failed check is reported with its output, and completion is NEVER claimed while any check fails.
+
+1. Tracked references: `git -C "<new-worktree-path>" grep "<old-key>"` returns no tracked occurrence — or every remaining occurrence is listed with its preservation reason.
+2. Branch and worktree: `git -C "<main-checkout>" worktree list --porcelain` shows `worktree <new-worktree-path>` with `branch refs/heads/<new-key>`, and `git -C "<main-checkout>" show-ref --verify --quiet "refs/heads/<old-key>"` finds no old branch.
+3. Host workspace: `bash <skill-directory>/lib/host-runtime workspace-get --workspace-id <new-workspace-id>` returns `state: "found"`, `label: "<new-key>"`, and `checkout_path: "<new-worktree-path>"`. On `outside`, record N/A (`state: "unsupported"`); on `herdr-desktop` the rename was refused before mutation, so record the refusal.
+4. Spec folder: `test -d "<main-checkout>/docs/specs/<new-key>"` succeeds, `test -e "<main-checkout>/docs/specs/<old-key>"` fails, and `spec.json` `name` equals `<new-key>`.
+5. Repository tests: when `<new-worktree-path>/tests/` exists, run the literal command
+
+   ```bash
+   (cd "<new-worktree-path>" && python3 -m unittest discover -s tests -p 'test_*.py')
+   ```
+
+   and record the pass/fail summary. When the worktree has no `tests/` directory, record the item as N/A with that reason.
+6. Report: print the checklist using the template in `## Report`, one row per check, with the command output as evidence.
+
+## Report
+
+Print the results as this stable markdown table so reports are comparable across runs:
+
+```
+## Rename report — <old-key> -> <new-key>
+
+| Check | Result | Evidence |
+|---|---|---|
+| Branch and worktree | renamed / FAILED | `worktree-rename` envelope: worktree_path `<new-path>`, branch `<new-key>`, host_relink `<done>` or `<unsupported>`; `git worktree list --porcelain` excerpt |
+| Host workspace | label `<new-key>` / N/A (`outside`) / REFUSED (`herdr-desktop`) / FAILED | `workspace-get` envelope (workspace_id, label, checkout_path); `workspace-rename` envelope when a repair ran |
+| Spec folder | `docs/specs/<new-key>` / FAILED | `git mv` or `mv` result; `spec.json` `name`; updated titles and path references |
+| Tracked reference sweep | clean / preserved (n occurrences listed) / FAILED | `git grep <old-key>` output, or each remaining occurrence with its preservation reason |
+| Repository tests | pass (`N` tests) / FAIL / N/A (no `tests/`) | `python3 -m unittest discover -s tests -p 'test_*.py'` summary |
+```
+
+Every row must carry fresh evidence from this run. Any FAILED row means the rename is not complete, and the report says so explicitly.
