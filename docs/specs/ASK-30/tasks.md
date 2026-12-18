@@ -38,7 +38,7 @@ Spec: `docs/specs/ASK-30/` — `brief.md`, `requirements.md`, `design.md`,
   - _Boundary: shared host-runtime adapter_
   - _Requirements: 2.2, 2.3, 2.4, 2.5, 3.1, 3.2, 3.3, 3.4, 3.5_
 
-- [ ] 1.3 Add the `workspace-get` and `workspace-rename` operations
+- [x] 1.3 Add the `workspace-get` and `workspace-rename` operations
   - Accept `--label`; `workspace-get --workspace-id W` on `herdr-tui` reads label and checkout path and answers `found`/`not_found`, `outside` returns the unsupported state, `herdr-desktop` refuses.
   - `workspace-rename --workspace-id W --label L` on `herdr-tui` renames the label, `outside` is a no-op, `herdr-desktop` refuses; add `WORKSPACE_GET_FAILED` and `WORKSPACE_RENAME_FAILED`.
   - Done when both ops answer with the design's envelopes on each runtime.
