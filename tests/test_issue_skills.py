@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shlex
 import subprocess
 import tempfile
@@ -376,6 +377,115 @@ exit 1''')
         )
         self.assertNotEqual(completed.returncode, 0)
         self.assertFalse(lookup["ok"])
+
+    # ------------------------------------------------------------------
+    # kp-issue-rename: SKILL.md contract and script wrapper
+    # ------------------------------------------------------------------
+
+    def test_kp_issue_rename_skill_document_contract(self) -> None:
+        text = (SKILLS / "kp-issue-rename" / "SKILL.md").read_text()
+        self.assertIn(
+            "Invocation: `/kp-issue-rename --from <old-key> --to <new-key> [--spec <folder>] [--repo <main-checkout>]`",
+            text,
+        )
+        self.assertIn("--spec <folder>", text)
+        self.assertIn("--repo <path>", text)
+        self.assertIn("bash <skill-directory>/lib/host-runtime", text)
+        self.assertIn("## Pre-flight verification", text)
+        self.assertIn("## Spec folder location", text)
+        self.assertIn("## Verification checklist", text)
+        self.assertIn("## Report", text)
+        self.assertIn("## Rename report — <old-key> -> <new-key>", text)
+        self.assertIn("| Check | Result | Evidence |", text)
+        self.assertIn("python3 -m unittest discover -s tests -p 'test_*.py'", text)
+        self.assertTrue((SKILLS / "kp-issue-rename" / "lib" / "host-runtime").is_file())
+        self.assertTrue((SKILLS / "kp-issue-rename" / "lib" / "host-runtime.sh").is_file())
+
+    def test_kp_issue_rename_skill_document_stop_conditions(self) -> None:
+        text = (SKILLS / "kp-issue-rename" / "SKILL.md").read_text()
+        # Missing --from/--to key must never be guessed.
+        self.assertIn("stop immediately with a report naming the missing argument", text)
+        # New key must exist in Kanpal before any mutation.
+        self.assertIn("kanpal_get_issue", text)
+        self.assertIn("When the issue is not found or the call fails, stop with a report naming `<new-key>`", text)
+        # Local old-key artifacts missing or disagreeing with Kanpal.
+        self.assertIn("At least one of these MUST be true", text)
+        self.assertIn("Kanpal and the local artifacts disagree", text)
+        # Missing vendored adapter and unknown runtime.
+        self.assertIn("STOP: missing adapter", text)
+        self.assertIn("a missing adapter is a stop condition", text)
+        self.assertIn('runtime: "unknown"', text)
+        self.assertIn("DETECT_FAILED", text)
+        # Spec folder ambiguity stops and asks the operator.
+        self.assertIn("Zero matches: stop and ask the operator", text)
+        self.assertIn("Multiple matches: stop and ask the operator", text)
+
+    def test_kp_issue_rename_skill_document_non_goals(self) -> None:
+        text = (SKILLS / "kp-issue-rename" / "SKILL.md").read_text()
+        self.assertIn("NEVER rewrite commit messages or git history", text)
+        self.assertIn("NEVER renumber other stale issue keys repo-wide", text)
+        self.assertIn(
+            "NEVER edit Kanpal issue descriptions unless the operator explicitly asks for that edit",
+            text,
+        )
+
+    def test_kp_issue_rename_skill_document_has_no_direct_host_invocations(self) -> None:
+        text = (SKILLS / "kp-issue-rename" / "SKILL.md").read_text()
+        self.assertIsNone(re.search(r"herdr (workspace|pane|tab|worktree|agent)\b", text))
+        self.assertIsNone(re.search(r"hc (ls|run|server|kill)\b", text))
+
+    def test_kp_issue_rename_wrapper_accepts_new_ops(self) -> None:
+        repo = self.fixture_repo()
+        rejection = "use ../../lib/host-runtime for host lifecycle operations"
+        completed, result = self.script_result(
+            "kp-issue-rename", "workspace-get", "--workspace-id", "w1", cwd=str(repo),
+        )
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(result["runtime"], "outside")
+        self.assertEqual(result["op"], "workspace-get")
+        self.assertEqual(result["data"]["state"], "unsupported")
+        completed, result = self.script_result(
+            "kp-issue-rename", "workspace-rename", "--workspace-id", "w1",
+            "--label", "ASK-30", cwd=str(repo),
+        )
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(result["op"], "workspace-rename")
+        self.assertEqual(result["data"]["renamed"], 0)
+        # The wrapper must hand worktree-rename to the adapter; the adapter's
+        # own missing-argument error proves it was not rejected by the wrapper.
+        completed, result = self.script_result("kp-issue-rename", "worktree-rename", cwd=str(repo))
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["op"], "worktree-rename")
+        self.assertEqual(result["error"]["code"], "INVALID_ARGS")
+        self.assertIn("missing required arguments", result["error"]["message"])
+        self.assertNotIn(rejection, result["error"]["message"])
+
+    def test_kp_issue_rename_wrapper_rejects_unknown_op(self) -> None:
+        completed, result = self.script_result("kp-issue-rename", "bogus")
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["op"], "bogus")
+        self.assertEqual(result["error"]["code"], "INVALID_ARGS")
+        message = result["error"]["message"]
+        self.assertIn("use ../../lib/host-runtime for host lifecycle operations", message)
+        for op in (
+            "detect",
+            "worktree-lookup",
+            "worktree-rename",
+            "workspace-get",
+            "workspace-rename",
+            "workspace-close",
+            "workspace-lookup",
+        ):
+            self.assertIn(op, message)
+
+    def test_kp_issue_rename_wrapper_still_accepts_existing_ops(self) -> None:
+        repo = self.fixture_repo()
+        completed, detected = self.script_result("kp-issue-rename", "detect", cwd=str(repo))
+        self.assertEqual(completed.returncode, 0)
+        self.assertTrue(detected["ok"])
+        self.assertEqual(detected["runtime"], "outside")
+        self.assertEqual(detected["op"], "detect")
 
 
 if __name__ == "__main__":
