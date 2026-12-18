@@ -1005,6 +1005,666 @@ exit 1''')
                 self.assertIn("launch denied", result["error"]["message"])
                 self.assertNotIn("vendored-secret", result["error"]["message"])
 
+    # ------------------------------------------------------------------
+    # worktree-rename contract (ASK-30)
+    # ------------------------------------------------------------------
+
+    def rename_fixture(self, old_key: str = "ASK-7", new_key: str = "ASK-28") -> tuple[Path, Path, Path, Path]:
+        """Fixture repo plus a real worktree on ``old_key``, created via CLI."""
+        repo = self.fixture_repo()
+        _, created = self.result(
+            "worktree-create", "--issue", old_key, "--base", "main",
+            "--repo", str(repo), cwd=str(repo),
+        )
+        assert created["ok"], created
+        old_path = Path(os.path.realpath(created["data"]["worktree_path"]))
+        new_path = old_path.parent / new_key
+        root = Path(os.path.realpath(repo))
+        return repo, old_path, new_path, root
+
+    def log_git(self, log: Path, prelude: str = "") -> None:
+        """Wrap git so adapter git calls land in the shared call log."""
+        real_git = shutil.which("git")
+        assert real_git, "git must be available to run contract tests"
+        self.stub("git", f'''printf "git %s\\n" "$*" >> "{log}"
+{prelude}
+exec "{real_git}" "$@"''')
+
+    def rename_tui_stub(
+        self,
+        log: Path,
+        repo: Path,
+        old_path: Path,
+        *,
+        old_workspace: str | None = "wold",
+        parent_workspace: str | None = "wpar",
+        panes: tuple[str, ...] = ("wold:p1", "wold:p2"),
+        new_workspace: str = "wnew",
+        stub_tab: str | None = "wnew:t1",
+        prelude: str = "",
+    ) -> None:
+        """Herdr stub for the worktree-rename command sequence and call log."""
+        workspaces = []
+        if parent_workspace:
+            workspaces.append({
+                "workspace_id": parent_workspace,
+                "worktree": {
+                    "checkout_path": str(repo),
+                    "repo_root": str(repo),
+                    "is_linked_worktree": False,
+                },
+            })
+        if old_workspace:
+            workspaces.append({
+                "workspace_id": old_workspace,
+                "worktree": {"checkout_path": str(old_path), "is_linked_worktree": True},
+            })
+        workspace_list = json.dumps({"result": {"workspaces": workspaces}})
+        pane_list = json.dumps({"result": {"panes": [{"pane_id": pane} for pane in panes]}})
+        open_response = json.dumps({"result": {"workspace": {"workspace_id": new_workspace}}})
+        workspace_get = {"result": {"workspace": {"workspace_id": new_workspace}}}
+        if stub_tab:
+            workspace_get["result"]["workspace"]["active_tab_id"] = stub_tab
+        workspace_get_json = json.dumps(workspace_get)
+        self.stub("herdr", f'''printf '%s\\n' "$*" >> "{log}"
+{prelude}
+if test "$1 $2" = "workspace list"; then
+  printf '%s\\n' '{workspace_list}'
+  exit 0
+fi
+if test "$1 $2" = "pane list"; then
+  printf '%s\\n' '{pane_list}'
+  exit 0
+fi
+if test "$1 $2" = "worktree open"; then
+  printf '%s\\n' '{open_response}'
+  exit 0
+fi
+if test "$1 $2" = "workspace get"; then
+  printf '%s\\n' '{workspace_get_json}'
+  exit 0
+fi
+if test "$1 $2" = "pane move" || test "$1 $2" = "tab close" || test "$1 $2" = "workspace close"; then
+  exit 0
+fi
+exit 1''')
+
+    def rename_calls(self, log: Path) -> list[str]:
+        """Mutating git/host calls from the shared log, in call order."""
+        if not log.exists():
+            return []
+        return [
+            line for line in log.read_text().splitlines()
+            if not line.endswith("--git-common-dir")
+            and not line.endswith("worktree list --porcelain")
+        ]
+
+    def test_tui_worktree_rename_moves_branch_worktree_panes_and_closes_stub(self) -> None:
+        log = Path(self.temp.name) / "calls.log"
+        repo, old_path, new_path, root = self.rename_fixture()
+        self.log_git(log)
+        self.rename_tui_stub(log, repo, old_path)
+        completed, result = self.result(
+            "worktree-rename", "--from", "ASK-7", "--to", "ASK-28",
+            "--repo", str(repo), env=self.base_env | {"HERDR_ENV": "1"},
+        )
+        self.assertEqual(completed.returncode, 0, result)
+        self.assertEqual(result, {
+            "ok": True,
+            "runtime": "herdr-tui",
+            "op": "worktree-rename",
+            "data": {
+                "worktree_path": str(new_path),
+                "branch": "ASK-28",
+                "previous_worktree_path": str(old_path),
+                "previous_branch": "ASK-7",
+                "workspace_id": "wnew",
+                "previous_workspace_id": "wold",
+                "parent_workspace_id": "wpar",
+                "panes_moved": 2,
+                "stub_tab_closed": True,
+                "host_relink": "done",
+            },
+        })
+        self.assertEqual(self.rename_calls(log), [
+            "workspace list",
+            "pane list --workspace wold",
+            f"git -C {root} branch -m ASK-7 ASK-28",
+            f"git -C {root} worktree move {old_path} {new_path}",
+            f"worktree open --workspace wpar --path {new_path} --label ASK-28 --no-focus",
+            "workspace get wnew",
+            "pane move wold:p1 --new-tab --workspace wnew",
+            "pane move wold:p2 --new-tab --workspace wnew",
+            "tab close wnew:t1",
+            "workspace close wold",
+        ])
+        self.assertTrue(new_path.is_dir())
+        self.assertFalse(old_path.exists())
+        branch = subprocess.run(
+            ["git", "-C", str(new_path), "branch", "--show-current"],
+            capture_output=True, text=True, check=True,
+        ).stdout.strip()
+        self.assertEqual(branch, "ASK-28")
+        old_branches = subprocess.run(
+            ["git", "-C", str(repo), "branch", "--list", "ASK-7"],
+            capture_output=True, text=True, check=True,
+        ).stdout.strip()
+        self.assertEqual(old_branches, "")
+        worktrees = subprocess.run(
+            ["git", "-C", str(repo), "worktree", "list", "--porcelain"],
+            capture_output=True, text=True, check=True,
+        ).stdout
+        self.assertIn(f"worktree {new_path}", worktrees)
+        self.assertEqual(worktrees.count("branch refs/heads/ASK-28"), 1)
+
+    def test_tui_worktree_rename_focus_true_omits_no_focus_flag(self) -> None:
+        log = Path(self.temp.name) / "calls.log"
+        repo, old_path, new_path, _ = self.rename_fixture()
+        self.log_git(log)
+        self.rename_tui_stub(log, repo, old_path)
+        completed, result = self.result(
+            "worktree-rename", "--from", "ASK-7", "--to", "ASK-28",
+            "--repo", str(repo), "--focus", "true",
+            env=self.base_env | {"HERDR_ENV": "1"},
+        )
+        self.assertEqual(completed.returncode, 0, result)
+        self.assertTrue(result["ok"])
+        self.assertIn(
+            f"worktree open --workspace wpar --path {new_path} --label ASK-28",
+            self.rename_calls(log),
+        )
+        self.assertNotIn("--no-focus", log.read_text())
+
+    def test_tui_worktree_rename_refuses_existing_destination_before_mutation(self) -> None:
+        log = Path(self.temp.name) / "calls.log"
+        repo, old_path, new_path, _ = self.rename_fixture()
+        new_path.mkdir(parents=True)
+        self.log_git(log)
+        self.rename_tui_stub(log, repo, old_path)
+        completed, result = self.result(
+            "worktree-rename", "--from", "ASK-7", "--to", "ASK-28",
+            "--repo", str(repo), env=self.base_env | {"HERDR_ENV": "1"},
+        )
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["error"]["code"], "WORKTREE_RENAME_FAILED")
+        self.assertIn("stage=destination-exists", result["error"]["message"])
+        self.assertEqual(self.rename_calls(log), [])
+        branch = subprocess.run(
+            ["git", "-C", str(old_path), "branch", "--show-current"],
+            capture_output=True, text=True, check=True,
+        ).stdout.strip()
+        self.assertEqual(branch, "ASK-7")
+        new_branches = subprocess.run(
+            ["git", "-C", str(repo), "branch", "--list", "ASK-28"],
+            capture_output=True, text=True, check=True,
+        ).stdout.strip()
+        self.assertEqual(new_branches, "")
+
+    def test_tui_worktree_rename_requires_existing_worktree(self) -> None:
+        log = Path(self.temp.name) / "calls.log"
+        repo = self.fixture_repo()
+        self.log_git(log)
+        self.stub("herdr", f'printf "%s\\n" "$*" >> "{log}"\nexit 1')
+        completed, result = self.result(
+            "worktree-rename", "--from", "ASK-7", "--to", "ASK-28",
+            "--repo", str(repo), env=self.base_env | {"HERDR_ENV": "1"},
+        )
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["runtime"], "herdr-tui")
+        self.assertEqual(result["error"]["code"], "WORKTREE_NOT_FOUND")
+        self.assertIn("no worktree on branch ASK-7", result["error"]["message"])
+        self.assertEqual(self.rename_calls(log), [])
+
+    def test_tui_worktree_rename_requires_parent_repo_workspace(self) -> None:
+        log = Path(self.temp.name) / "calls.log"
+        repo, old_path, new_path, _ = self.rename_fixture()
+        self.log_git(log)
+        self.rename_tui_stub(log, repo, old_path, parent_workspace=None)
+        completed, result = self.result(
+            "worktree-rename", "--from", "ASK-7", "--to", "ASK-28",
+            "--repo", str(repo), env=self.base_env | {"HERDR_ENV": "1"},
+        )
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["error"]["code"], "REPO_WORKSPACE_NOT_FOUND")
+        self.assertIn("no Herdr workspace hosts repository", result["error"]["message"])
+        self.assertEqual(self.rename_calls(log), ["workspace list"])
+        self.assertTrue(old_path.is_dir())
+        self.assertFalse(new_path.exists())
+
+    def test_tui_worktree_rename_reports_workspace_list_failure(self) -> None:
+        log = Path(self.temp.name) / "calls.log"
+        repo, old_path, _, _ = self.rename_fixture()
+        self.log_git(log)
+        self.rename_tui_stub(
+            log, repo, old_path,
+            prelude='''if test "$1 $2" = "workspace list"; then
+  printf 'workspace list denied\\n' >&2
+  exit 7
+fi''',
+        )
+        completed, result = self.result(
+            "worktree-rename", "--from", "ASK-7", "--to", "ASK-28",
+            "--repo", str(repo), env=self.base_env | {"HERDR_ENV": "1"},
+        )
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["error"]["code"], "WORKSPACE_LIST_FAILED")
+        self.assertIn("workspace list denied", result["error"]["message"])
+        self.assertEqual(self.rename_calls(log), ["workspace list"])
+
+    def test_tui_worktree_rename_reports_malformed_workspace_list(self) -> None:
+        log = Path(self.temp.name) / "calls.log"
+        repo, old_path, _, _ = self.rename_fixture()
+        self.log_git(log)
+        self.rename_tui_stub(
+            log, repo, old_path,
+            prelude='''if test "$1 $2" = "workspace list"; then
+  printf 'not json\\n'
+  exit 0
+fi''',
+        )
+        completed, result = self.result(
+            "worktree-rename", "--from", "ASK-7", "--to", "ASK-28",
+            "--repo", str(repo), env=self.base_env | {"HERDR_ENV": "1"},
+        )
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["error"]["code"], "WORKSPACE_LIST_PARSE_FAILED")
+        self.assertIn("could not parse herdr workspace list output", result["error"]["message"])
+        self.assertEqual(self.rename_calls(log), ["workspace list"])
+
+    def test_tui_worktree_rename_reports_git_branch_stage_failure(self) -> None:
+        log = Path(self.temp.name) / "calls.log"
+        repo, old_path, new_path, root = self.rename_fixture()
+        self.log_git(log, prelude='''if test "$3" = "branch" && test "$4" = "-m"; then
+  printf 'branch rename denied\\n' >&2
+  exit 1
+fi''')
+        self.rename_tui_stub(log, repo, old_path)
+        completed, result = self.result(
+            "worktree-rename", "--from", "ASK-7", "--to", "ASK-28",
+            "--repo", str(repo), env=self.base_env | {"HERDR_ENV": "1"},
+        )
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["error"]["code"], "WORKTREE_RENAME_FAILED")
+        self.assertIn("stage=git-branch", result["error"]["message"])
+        self.assertIn("branch rename denied", result["error"]["message"])
+        self.assertEqual(self.rename_calls(log), [
+            "workspace list",
+            "pane list --workspace wold",
+            f"git -C {root} branch -m ASK-7 ASK-28",
+        ])
+        self.assertTrue(old_path.is_dir())
+        self.assertFalse(new_path.exists())
+
+    def test_tui_worktree_rename_reports_git_move_stage_failure(self) -> None:
+        log = Path(self.temp.name) / "calls.log"
+        repo, old_path, new_path, root = self.rename_fixture()
+        self.log_git(log, prelude='''if test "$3" = "worktree" && test "$4" = "move"; then
+  printf 'worktree move denied\\n' >&2
+  exit 1
+fi''')
+        self.rename_tui_stub(log, repo, old_path)
+        completed, result = self.result(
+            "worktree-rename", "--from", "ASK-7", "--to", "ASK-28",
+            "--repo", str(repo), env=self.base_env | {"HERDR_ENV": "1"},
+        )
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["error"]["code"], "WORKTREE_RENAME_FAILED")
+        self.assertIn("stage=git-move", result["error"]["message"])
+        self.assertIn("worktree move denied", result["error"]["message"])
+        self.assertEqual(self.rename_calls(log), [
+            "workspace list",
+            "pane list --workspace wold",
+            f"git -C {root} branch -m ASK-7 ASK-28",
+            f"git -C {root} worktree move {old_path} {new_path}",
+        ])
+        self.assertTrue(old_path.is_dir())
+        self.assertFalse(new_path.exists())
+        branch = subprocess.run(
+            ["git", "-C", str(old_path), "branch", "--show-current"],
+            capture_output=True, text=True, check=True,
+        ).stdout.strip()
+        self.assertEqual(branch, "ASK-28")
+
+    def test_tui_worktree_rename_reports_workspace_open_stage_failure(self) -> None:
+        log = Path(self.temp.name) / "calls.log"
+        repo, old_path, new_path, _ = self.rename_fixture()
+        self.log_git(log)
+        self.rename_tui_stub(
+            log, repo, old_path,
+            prelude='''if test "$1 $2" = "worktree open"; then
+  printf 'worktree open denied\\n' >&2
+  exit 7
+fi''',
+        )
+        completed, result = self.result(
+            "worktree-rename", "--from", "ASK-7", "--to", "ASK-28",
+            "--repo", str(repo), env=self.base_env | {"HERDR_ENV": "1"},
+        )
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["error"]["code"], "WORKTREE_RENAME_FAILED")
+        self.assertIn("stage=workspace-open", result["error"]["message"])
+        self.assertIn("worktree open denied", result["error"]["message"])
+        calls = self.rename_calls(log)
+        self.assertEqual(
+            calls[-1],
+            f"worktree open --workspace wpar --path {new_path} --label ASK-28 --no-focus",
+        )
+        text = log.read_text()
+        self.assertNotIn("pane move", text)
+        self.assertNotIn("tab close", text)
+        self.assertNotIn("workspace close", text)
+
+    def test_tui_worktree_rename_reports_workspace_get_stage_failure(self) -> None:
+        log = Path(self.temp.name) / "calls.log"
+        repo, old_path, _, _ = self.rename_fixture()
+        self.log_git(log)
+        self.rename_tui_stub(
+            log, repo, old_path,
+            prelude='''if test "$1 $2" = "workspace get"; then
+  printf 'workspace get denied\\n' >&2
+  exit 7
+fi''',
+        )
+        completed, result = self.result(
+            "worktree-rename", "--from", "ASK-7", "--to", "ASK-28",
+            "--repo", str(repo), env=self.base_env | {"HERDR_ENV": "1"},
+        )
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["error"]["code"], "WORKTREE_RENAME_FAILED")
+        self.assertIn("stage=workspace-open", result["error"]["message"])
+        self.assertIn("herdr workspace get wnew failed", result["error"]["message"])
+        self.assertIn("workspace get denied", result["error"]["message"])
+        text = log.read_text()
+        self.assertNotIn("pane move", text)
+        self.assertNotIn("tab close", text)
+        self.assertNotIn("workspace close", text)
+
+    def test_tui_worktree_rename_reports_pane_move_stage_failure(self) -> None:
+        log = Path(self.temp.name) / "calls.log"
+        repo, old_path, _, _ = self.rename_fixture()
+        self.log_git(log)
+        self.rename_tui_stub(
+            log, repo, old_path,
+            prelude='''if test "$1 $2" = "pane move" && test "$3" = "wold:p2"; then
+  printf 'pane move denied\\n' >&2
+  exit 7
+fi''',
+        )
+        completed, result = self.result(
+            "worktree-rename", "--from", "ASK-7", "--to", "ASK-28",
+            "--repo", str(repo), env=self.base_env | {"HERDR_ENV": "1"},
+        )
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["error"]["code"], "WORKTREE_RENAME_FAILED")
+        self.assertIn("stage=pane-move", result["error"]["message"])
+        self.assertIn("wold:p2", result["error"]["message"])
+        self.assertIn("pane move denied", result["error"]["message"])
+        text = log.read_text()
+        self.assertIn("pane move wold:p1 --new-tab --workspace wnew", text)
+        self.assertIn("pane move wold:p2 --new-tab --workspace wnew", text)
+        self.assertNotIn("tab close", text)
+        self.assertNotIn("workspace close", text)
+
+    def test_tui_worktree_rename_reports_stub_tab_close_stage_failure(self) -> None:
+        log = Path(self.temp.name) / "calls.log"
+        repo, old_path, _, _ = self.rename_fixture()
+        self.log_git(log)
+        self.rename_tui_stub(
+            log, repo, old_path,
+            prelude='''if test "$1 $2" = "tab close"; then
+  printf 'tab close denied\\n' >&2
+  exit 7
+fi''',
+        )
+        completed, result = self.result(
+            "worktree-rename", "--from", "ASK-7", "--to", "ASK-28",
+            "--repo", str(repo), env=self.base_env | {"HERDR_ENV": "1"},
+        )
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["error"]["code"], "WORKTREE_RENAME_FAILED")
+        self.assertIn("stage=stub-tab-close", result["error"]["message"])
+        self.assertIn("wnew:t1", result["error"]["message"])
+        self.assertIn("tab close denied", result["error"]["message"])
+        self.assertNotIn("workspace close", log.read_text())
+
+    def test_tui_worktree_rename_reports_old_workspace_close_stage_failure(self) -> None:
+        log = Path(self.temp.name) / "calls.log"
+        repo, old_path, _, _ = self.rename_fixture()
+        self.log_git(log)
+        self.rename_tui_stub(
+            log, repo, old_path,
+            prelude='''if test "$1 $2" = "workspace close"; then
+  printf 'workspace close denied\\n' >&2
+  exit 7
+fi''',
+        )
+        completed, result = self.result(
+            "worktree-rename", "--from", "ASK-7", "--to", "ASK-28",
+            "--repo", str(repo), env=self.base_env | {"HERDR_ENV": "1"},
+        )
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["runtime"], "herdr-tui")
+        self.assertEqual(result["error"]["code"], "CLOSE_FAILED")
+        self.assertIn("stage=old-workspace-close", result["error"]["message"])
+        self.assertIn("workspace close denied", result["error"]["message"])
+        self.assertIn("tab close wnew:t1", log.read_text())
+
+    def test_tui_worktree_rename_reports_pane_list_stage_failure(self) -> None:
+        log = Path(self.temp.name) / "calls.log"
+        repo, old_path, _, _ = self.rename_fixture()
+        self.log_git(log)
+        self.rename_tui_stub(
+            log, repo, old_path,
+            prelude='''if test "$1 $2" = "pane list"; then
+  printf 'pane list denied\\n' >&2
+  exit 7
+fi''',
+        )
+        completed, result = self.result(
+            "worktree-rename", "--from", "ASK-7", "--to", "ASK-28",
+            "--repo", str(repo), env=self.base_env | {"HERDR_ENV": "1"},
+        )
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["error"]["code"], "WORKTREE_RENAME_FAILED")
+        self.assertIn("stage=pane-list", result["error"]["message"])
+        self.assertIn("pane list denied", result["error"]["message"])
+        self.assertEqual(self.rename_calls(log), ["workspace list", "pane list --workspace wold"])
+
+    def test_tui_worktree_rename_reports_malformed_pane_list(self) -> None:
+        log = Path(self.temp.name) / "calls.log"
+        repo, old_path, _, _ = self.rename_fixture()
+        self.log_git(log)
+        self.rename_tui_stub(
+            log, repo, old_path,
+            prelude='''if test "$1 $2" = "pane list"; then
+  printf 'not json\\n'
+  exit 0
+fi''',
+        )
+        completed, result = self.result(
+            "worktree-rename", "--from", "ASK-7", "--to", "ASK-28",
+            "--repo", str(repo), env=self.base_env | {"HERDR_ENV": "1"},
+        )
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["error"]["code"], "WORKTREE_RENAME_FAILED")
+        self.assertIn("stage=pane-list", result["error"]["message"])
+        self.assertIn("could not parse herdr pane list output", result["error"]["message"])
+        self.assertEqual(self.rename_calls(log), ["workspace list", "pane list --workspace wold"])
+
+    def test_tui_worktree_rename_skips_stub_close_when_tab_not_determinable(self) -> None:
+        log = Path(self.temp.name) / "calls.log"
+        repo, old_path, _, _ = self.rename_fixture()
+        self.log_git(log)
+        self.rename_tui_stub(log, repo, old_path, stub_tab=None)
+        completed, result = self.result(
+            "worktree-rename", "--from", "ASK-7", "--to", "ASK-28",
+            "--repo", str(repo), env=self.base_env | {"HERDR_ENV": "1"},
+        )
+        self.assertEqual(completed.returncode, 0, result)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["data"]["panes_moved"], 2)
+        self.assertFalse(result["data"]["stub_tab_closed"])
+        self.assertEqual(result["data"]["previous_workspace_id"], "wold")
+        calls = self.rename_calls(log)
+        self.assertIn("workspace get wnew", calls)
+        self.assertNotIn("tab close", log.read_text())
+        self.assertEqual(calls[-1], "workspace close wold")
+
+    def test_tui_worktree_rename_allows_zero_panes(self) -> None:
+        log = Path(self.temp.name) / "calls.log"
+        repo, old_path, _, _ = self.rename_fixture()
+        self.log_git(log)
+        self.rename_tui_stub(log, repo, old_path, panes=())
+        completed, result = self.result(
+            "worktree-rename", "--from", "ASK-7", "--to", "ASK-28",
+            "--repo", str(repo), env=self.base_env | {"HERDR_ENV": "1"},
+        )
+        self.assertEqual(completed.returncode, 0, result)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["data"]["panes_moved"], 0)
+        self.assertFalse(result["data"]["stub_tab_closed"])
+        self.assertEqual(result["data"]["previous_workspace_id"], "wold")
+        calls = self.rename_calls(log)
+        self.assertIn("pane list --workspace wold", calls)
+        self.assertEqual(calls[-1], "workspace close wold")
+        text = log.read_text()
+        self.assertNotIn("pane move", text)
+        self.assertNotIn("tab close", text)
+
+    def test_tui_worktree_rename_allows_absent_old_workspace(self) -> None:
+        log = Path(self.temp.name) / "calls.log"
+        repo, old_path, new_path, root = self.rename_fixture()
+        self.log_git(log)
+        self.rename_tui_stub(log, repo, old_path, old_workspace=None)
+        completed, result = self.result(
+            "worktree-rename", "--from", "ASK-7", "--to", "ASK-28",
+            "--repo", str(repo), env=self.base_env | {"HERDR_ENV": "1"},
+        )
+        self.assertEqual(completed.returncode, 0, result)
+        self.assertTrue(result["ok"])
+        self.assertIsNone(result["data"]["previous_workspace_id"])
+        self.assertEqual(result["data"]["workspace_id"], "wnew")
+        self.assertEqual(result["data"]["parent_workspace_id"], "wpar")
+        self.assertEqual(result["data"]["panes_moved"], 0)
+        self.assertFalse(result["data"]["stub_tab_closed"])
+        self.assertEqual(self.rename_calls(log), [
+            "workspace list",
+            f"git -C {root} branch -m ASK-7 ASK-28",
+            f"git -C {root} worktree move {old_path} {new_path}",
+            f"worktree open --workspace wpar --path {new_path} --label ASK-28 --no-focus",
+            "workspace get wnew",
+        ])
+        text = log.read_text()
+        for forbidden in ("pane list", "pane move", "tab close", "workspace close"):
+            self.assertNotIn(forbidden, text)
+
+    def test_outside_worktree_rename_moves_branch_and_worktree_without_host(self) -> None:
+        repo, old_path, new_path, _ = self.rename_fixture()
+        completed, result = self.result(
+            "worktree-rename", "--from", "ASK-7", "--to", "ASK-28",
+            "--repo", str(repo), env=self.base_env,
+        )
+        self.assertEqual(completed.returncode, 0, result)
+        self.assertEqual(result, {
+            "ok": True,
+            "runtime": "outside",
+            "op": "worktree-rename",
+            "data": {
+                "worktree_path": str(new_path),
+                "branch": "ASK-28",
+                "previous_worktree_path": str(old_path),
+                "previous_branch": "ASK-7",
+                "workspace_id": None,
+                "previous_workspace_id": None,
+                "panes_moved": 0,
+                "host_relink": "unsupported",
+            },
+        })
+        self.assertTrue(new_path.is_dir())
+        self.assertFalse(old_path.exists())
+        branch = subprocess.run(
+            ["git", "-C", str(new_path), "branch", "--show-current"],
+            capture_output=True, text=True, check=True,
+        ).stdout.strip()
+        self.assertEqual(branch, "ASK-28")
+        old_branches = subprocess.run(
+            ["git", "-C", str(repo), "branch", "--list", "ASK-7"],
+            capture_output=True, text=True, check=True,
+        ).stdout.strip()
+        self.assertEqual(old_branches, "")
+        worktrees = subprocess.run(
+            ["git", "-C", str(repo), "worktree", "list", "--porcelain"],
+            capture_output=True, text=True, check=True,
+        ).stdout
+        self.assertIn(f"worktree {new_path}", worktrees)
+        self.assertEqual(worktrees.count("branch refs/heads/ASK-28"), 1)
+
+    def test_outside_worktree_rename_requires_existing_worktree(self) -> None:
+        repo = self.fixture_repo()
+        completed, result = self.result(
+            "worktree-rename", "--from", "ASK-7", "--to", "ASK-28",
+            "--repo", str(repo), env=self.base_env,
+        )
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["runtime"], "outside")
+        self.assertEqual(result["error"]["code"], "WORKTREE_NOT_FOUND")
+
+    def test_outside_worktree_rename_refuses_existing_destination(self) -> None:
+        repo, old_path, new_path, _ = self.rename_fixture()
+        new_path.mkdir(parents=True)
+        completed, result = self.result(
+            "worktree-rename", "--from", "ASK-7", "--to", "ASK-28",
+            "--repo", str(repo), env=self.base_env,
+        )
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["runtime"], "outside")
+        self.assertEqual(result["error"]["code"], "WORKTREE_RENAME_FAILED")
+        self.assertIn("stage=destination-exists", result["error"]["message"])
+        branch = subprocess.run(
+            ["git", "-C", str(old_path), "branch", "--show-current"],
+            capture_output=True, text=True, check=True,
+        ).stdout.strip()
+        self.assertEqual(branch, "ASK-7")
+
+    def test_desktop_worktree_rename_is_refused_before_any_mutation(self) -> None:
+        repo, old_path, new_path, _ = self.rename_fixture()
+        git_log = Path(self.temp.name) / "git.log"
+        hc_log = Path(self.temp.name) / "hc.log"
+        self.log_git(git_log)
+        self.stub("herdr-app", "exit 0")
+        self.stub("hc", f'''printf '%s\\n' "$*" >> "{hc_log}"
+test "$1 $2" = "server status"; exit $?''')
+        completed, result = self.result(
+            "worktree-rename", "--from", "ASK-7", "--to", "ASK-28",
+            "--repo", str(repo), env=self.base_env,
+        )
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["runtime"], "herdr-desktop")
+        self.assertEqual(result["op"], "worktree-rename")
+        self.assertEqual(result["error"]["code"], "RUNTIME_UNSUPPORTED")
+        self.assertIn("git branch -m", result["error"]["message"])
+        self.assertIn("git worktree move", result["error"]["message"])
+        self.assertEqual(hc_log.read_text().splitlines(), ["server status"])
+        self.assertFalse(git_log.exists(), "refusal must not invoke git")
+        self.assertTrue(old_path.is_dir())
+        self.assertFalse(new_path.exists())
+
+    def test_tui_worktree_rename_requires_from_and_to_before_host_commands(self) -> None:
+        log = Path(self.temp.name) / "calls.log"
+        self.stub("herdr", f'printf "%s\\n" "$*" >> "{log}"')
+        env = self.base_env | {"HERDR_ENV": "1"}
+        for args, missing in (
+            (("worktree-rename", "--from", "ASK-7"), "--to"),
+            (("worktree-rename", "--to", "ASK-28"), "--from"),
+            (("worktree-rename",), "--from"),
+        ):
+            with self.subTest(args=args):
+                completed, result = self.result(*args, env=env)
+                self.assertNotEqual(completed.returncode, 0)
+                self.assertEqual(result["error"]["code"], "INVALID_ARGS")
+                self.assertIn(missing, result["error"]["message"])
+                self.assertFalse(log.exists(), "validation must not invoke herdr")
+
 
 if __name__ == "__main__":
     unittest.main()
