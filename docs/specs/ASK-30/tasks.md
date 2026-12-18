@@ -51,7 +51,7 @@ Spec: `docs/specs/ASK-30/` — `brief.md`, `requirements.md`, `design.md`,
   - _Boundary: vendored adapter copies_
   - _Requirements: 6.6_
 
-- [ ] 1.5 Document the new operations in `docs/host-runtime.md`
+- [x] 1.5 Document the new operations in `docs/host-runtime.md`
   - Add operation rows for `worktree-rename`, `workspace-get`, and `workspace-rename`, matching capabilities rows, the three new error codes, and a stage-named-failures safety-invariant bullet.
   - Done when the tables list all three ops for every runtime and the error-code table contains the three new codes.
   - _Boundary: docs/host-runtime.md contract_

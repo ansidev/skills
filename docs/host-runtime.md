@@ -68,6 +68,9 @@ template wins), falling back to plain git when wt fails.
 | `planning-context --issue K --repo R --workspace W` (TUI) / `--repo R` (desktop) | classify the caller: verified issue-worktree checkout + `HERDR_PANE_ID` matched to an agent in workspace W → `current`; checkout verifiably outside the issue worktree (other path, other repo, wrong branch) → `external`; matching checkout without provable caller identity (no pane id, or pane not confirmed in W) → `unknown` | matching checkout always classifies `unknown` (Desktop exposes no proven caller identity); any other checkout → `external` | `external` (outside host has no managed planning context) |
 | `agent-prompt --issue K --text "..."` | `herdr agent prompt issue-<lowercased K> "<text>"` | `hc send <terminal> <text>`; terminal resolved via `hc ls --label herdr.issue=K` | refused (`NO_HOST_AGENT`) |
 | `workspace-close --issue K [--worktree-path P]` | resolve workspace id (same lookup as `worktree-lookup`), then `herdr workspace close <id>` | `hc kill` every live terminal labeled `herdr.issue=K`, plus every live terminal whose cwd is `P` (or inside it) — desktop-app terminals carry no `herdr.issue` label, so `--worktree-path` (resolved at pre-flight, before the worktree is removed) is the reliable match | no-op success (`closed: 0`) |
+| `worktree-rename --from <old-key> --to <new-key> [--repo R] [--focus true\|false]` | resolve `<old-path>` for branch `<old-key>` (missing → `WORKTREE_NOT_FOUND`), refuse an existing `<dirname(old-path)>/<new-key>` (`WORKTREE_RENAME_FAILED`, `stage=destination-exists`) and a missing parent repo workspace (`REPO_WORKSPACE_NOT_FOUND`) before any mutation; snapshot the old workspace's panes (`herdr pane list --workspace <old-ws>`); `git branch -m <old> <new>` then `git worktree move <old-path> <new-path>` from the repo root; `herdr worktree open --workspace <parent> --path <new-path> --label <new-key> [--no-focus]`; `herdr pane move <pane-id> --new-tab --workspace <new-ws>` per old pane; `herdr tab close <stub-tab>`; `herdr workspace close <old-ws>` | **refused** (`RUNTIME_UNSUPPORTED`) before any mutation — rename the branch and move the worktree by hand with `git branch -m` / `git worktree move` | git-only: resolve `<old-path>` (missing → `WORKTREE_NOT_FOUND`), refuse an existing destination (`stage=destination-exists`), then `git branch -m <old> <new>` and `git worktree move <old-path> <new-path>`; reports `host_relink: "unsupported"` |
+| `workspace-get --workspace-id <W>` | `herdr workspace get <W>`: parse `result.workspace.{workspace_id,label,worktree.checkout_path}` → `{state:"found", workspace_id, label, checkout_path}`; an absent workspace is a successful `{state:"not_found", workspace_id}`; any other command or parse failure → `WORKSPACE_GET_FAILED` | **refused** (`RUNTIME_UNSUPPORTED`) — inspect workspaces in the Herdr app | `{state:"unsupported", reason:"outside host"}` |
+| `workspace-rename --workspace-id <W> --label <L>` | `herdr workspace rename <W> <L>` → `{renamed:1, workspace_id, label}`; failure → `WORKSPACE_RENAME_FAILED` | **refused** (`RUNTIME_UNSUPPORTED`) — rename the workspace in the Herdr app | no-op success (`renamed: 0`, nothing to rename) |
 
 `<root>` is `$HR_WORKTREE_ROOT` (default `~/projects/worktrees`). `<repo>` is
 the leaf name of `--repo` when given, otherwise the parent of the git common
@@ -100,6 +103,9 @@ the single-attempt path; they never create a second pane.
 | agent-prompt | ✅ | ✅ | ❌ `NO_HOST_AGENT` |
 | workspace-close | ✅ | ✅ | ✅ no-op |
 | planning-context | ✅ | ✅ | ✅ (`external`) |
+| worktree-rename | ✅ | ❌ `RUNTIME_UNSUPPORTED` | ✅ |
+| workspace-get | ✅ | ❌ `RUNTIME_UNSUPPORTED` | ✅ no-op |
+| workspace-rename | ✅ | ❌ `RUNTIME_UNSUPPORTED` | ✅ no-op |
 
 Explicit refusals are part of the contract, not gaps: a caller that cannot do
 something gets a typed error envelope it can report, instead of a silent skip
@@ -121,6 +127,9 @@ or a wrong-host command.
 | `AGENT_PROMPT_FAILED` | prompt delivery failed | report; do not retry blindly |
 | `AGENT_LIST_FAILED` | `herdr agent list` failed during a `planning-context` lookup | report; do not guess the caller context |
 | `CLOSE_FAILED` | workspace close failed | report; git cleanup continues |
+| `WORKTREE_RENAME_FAILED` | worktree-only rename failed at a named stage (`git branch -m`, `git worktree move`, or a host relink step) | report the embedded stage and diagnostic; nothing is rolled back, so inspect the current branch and worktree state before retrying |
+| `WORKSPACE_GET_FAILED` | `herdr workspace get` failed or returned an unparseable payload | report; never mistake this for an absent workspace |
+| `WORKSPACE_RENAME_FAILED` | `herdr workspace rename` failed | report; re-read the label instead of retrying blindly |
 
 ## Safety invariants
 
@@ -158,6 +167,14 @@ or a wrong-host command.
   workspace id; the adapter never falls back to `herdr workspace create`,
   which would detach the worktree from its repo group. Response ids are
   parsed from Herdr's documented shape (`.result.workspace.workspace_id`).
+- **Stage-named failures.** A compound rename that fails mid-sequence reports
+  the failure stage in `error.message` as `stage=<name>:` followed by the
+  redacted diagnostic, and never retries automatically; nothing is rolled
+  back. The emitted stages are `destination-exists` and `pane-list` (both
+  decided before any mutation), `git-branch`, `git-move`, `workspace-open`,
+  `pane-move`, `stub-tab-close` (all under `WORKTREE_RENAME_FAILED`), and
+  `old-workspace-close` (carries code `CLOSE_FAILED`, because the git rename
+  has already landed at that point).
 
 ## Adding a new host runtime
 
