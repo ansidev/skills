@@ -119,7 +119,7 @@ Spec: `docs/specs/ASK-30/` — `brief.md`, `requirements.md`, `design.md`,
   - _Depends: 2.1, 2.2, 2.3_
   - _Requirements: 7.3, 7.4, 7.5, 6.1, 2.1, 6.2_
 
-- [ ] 5. Acceptance verification: run the suite, the dry-run, and the scope checks
+- [x] 5. Acceptance verification: run the suite, the dry-run, and the scope checks
   - Run `python3 -m unittest discover -s tests -p 'test_*.py'` and `skill-manager-cli apply --dry-run`.
   - Verify one checksum across all five `host-runtime.sh` copies (shared + plan, start, finish, rename), all five `lib/host-runtime` wrappers byte-identical, `ls skills/` shows 14 skill directories plus `lib/`, `docs/skill-dependencies.md` states 14 in every inventory mention and lists `kp-issue-rename` in each Required-by list, and `git status` shows only the planned files.
   - Done when both commands pass and each check has a recorded result.
