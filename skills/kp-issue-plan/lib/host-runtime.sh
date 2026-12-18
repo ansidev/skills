@@ -2,6 +2,9 @@
 # Shared runtime detection and lifecycle adapters for kp-issue skills.
 
 hr_json_string() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/$/\\n/' | tr -d '\n'; }
+# JSON string literal for data fields: quoted and escaped, no trailing newline
+# escape (hr_json_string appends one for error messages).
+hr_json_value() { python3 -c 'import json, sys; print(json.dumps(sys.argv[1]))' "$1"; }
 
 hr_ok() { printf '{"ok":true,"runtime":"%s","op":"%s","data":%s}\n' "$1" "$2" "$3"; }
 hr_error() {
@@ -120,7 +123,7 @@ hr_wt_worktree_create() {
   fi
   path=$(printf '%s\n' "$out" | sed -n 's/.*"path"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1)
   if [[ -z "$path" ]]; then
-    hr_fail "$HR_RUNTIME" worktree-create WORKTREE_CREATE_FAILED "wt switch returned no path: $out"; return
+    hr_fail "$HR_RUNTIME" worktree-create WORKTREE_CREATE_FAILED "wt switch returned no path: $(hr_diagnostic "$out")"; return
   fi
   hr_ok "$HR_RUNTIME" worktree-create "{\"worktree_path\":\"$path\",\"branch\":\"$issue\",\"base\":\"$base\"}"
 }
@@ -454,16 +457,40 @@ for payload in payloads:
         if isinstance(workspace_id, str) and isinstance(worktree, dict) and worktree.get("checkout_path") == path:
             print(workspace_id)
             sys.exit(0)
+sys.exit(0)
 ' "$worktree_path"
 }
 
 hr_worktree_lookup_tui() {
-  local issue="$1" repo="${2:-}" wt_path workspace_id=null workspaces wid
+  local issue="$1" repo="${2:-}" wt_path workspace_id=null workspaces wid parser_output parser_status
   wt_path=$(hr_git_worktree_path_tui "$issue" "$repo") || { hr_fail herdr-tui worktree-lookup WORKTREE_NOT_FOUND "no worktree on branch $issue"; return; }
   workspaces=$(herdr workspace list 2>&1) || { hr_fail herdr-tui worktree-lookup WORKSPACE_LIST_FAILED "herdr workspace list failed: $(hr_diagnostic "$workspaces")"; return; }
-  wid=$(printf '%s' "$workspaces" | hr_herdr_workspace_id_for_path "$wt_path") || { hr_fail herdr-tui worktree-lookup WORKSPACE_LIST_PARSE_FAILED "could not parse herdr workspace list output"; return; }
-  [[ -n "$wid" ]] && workspace_id="\"$wid\""
+  parser_output=$(printf '%s' "$workspaces" | hr_herdr_workspace_id_for_path "$wt_path" 2>&1)
+  parser_status=$?
+  case "$parser_status" in
+    0) wid="$parser_output"; workspace_id="\"$wid\"" ;;
+    1) ;;
+    *) hr_fail herdr-tui worktree-lookup WORKSPACE_LIST_PARSE_FAILED "could not parse herdr workspace list output: $parser_output"; return ;;
+  esac
   hr_ok herdr-tui worktree-lookup "{\"worktree_path\":\"$wt_path\",\"workspace_id\":$workspace_id}"
+}
+
+# Host workspace lookup is deliberately separate from Git worktree lookup.
+# `not_found` is a successful lifecycle state; host query/parsing failures use
+# the normal typed error envelope so callers cannot mistake them for absence.
+hr_workspace_lookup_tui() {
+  local issue="$1" worktree_path="${2:-}" workspaces wid
+  if [[ -z "$worktree_path" ]]; then
+    worktree_path=$(hr_git_worktree_path "$issue" 2>/dev/null || true)
+  fi
+  [[ -n "$worktree_path" ]] || { hr_ok herdr-tui workspace-lookup '{"state":"not_found","worktree_path":null}'; return; }
+  workspaces=$(herdr workspace list 2>&1) || { hr_fail herdr-tui workspace-lookup WORKSPACE_LIST_FAILED "herdr workspace list failed: $(hr_diagnostic "$workspaces")"; return; }
+  wid=$(printf '%s' "$workspaces" | hr_herdr_workspace_id_for_path "$worktree_path") || { hr_fail herdr-tui workspace-lookup WORKSPACE_LIST_PARSE_FAILED "could not parse herdr workspace list output"; return; }
+  if [[ -n "$wid" ]]; then
+    hr_ok herdr-tui workspace-lookup "{\"state\":\"found\",\"worktree_path\":\"$worktree_path\",\"workspace_id\":\"$wid\"}"
+  else
+    hr_ok herdr-tui workspace-lookup "{\"state\":\"not_found\",\"worktree_path\":\"$worktree_path\"}"
+  fi
 }
 
 hr_git_worktree_path() {
@@ -499,25 +526,16 @@ hr_worktree_lookup_desktop() { hr_git_worktree_lookup "$@"; }
 hr_worktree_lookup_outside() { hr_git_worktree_lookup "$@"; }
 
 hr_workspace_close_tui() {
-  local issue="$1" worktree_path="${2:-}" wid="" workspaces
-  if [[ -z "$worktree_path" ]]; then
-    worktree_path=$(hr_git_worktree_path "$issue" 2>/dev/null || true)
-  fi
-  if [[ -n "$worktree_path" ]]; then
-    workspaces=$(herdr workspace list 2>&1) || { hr_fail herdr-tui workspace-close WORKSPACE_LIST_FAILED "herdr workspace list failed: $(hr_diagnostic "$workspaces")"; return; }
-    wid=$(printf '%s' "$workspaces" | hr_herdr_workspace_id_for_path "$worktree_path") || { hr_fail herdr-tui workspace-close WORKSPACE_LIST_PARSE_FAILED "could not parse herdr workspace list output"; return; }
-  fi
-  if [[ -z "$wid" ]]; then
-    hr_ok herdr-tui workspace-close '{"closed":0,"note":"no Herdr workspace found for this issue"}'
+  local workspace_id="$1"
+  [[ -n "$workspace_id" ]] || { hr_fail herdr-tui workspace-close INVALID_ARGS "--workspace-id is required after a found workspace-lookup"; return; }
+  if ! herdr workspace close "$workspace_id" >/dev/null 2>&1; then
+    hr_fail herdr-tui workspace-close CLOSE_FAILED "herdr workspace close $workspace_id failed"
     return
   fi
-  if ! herdr workspace close "$wid" >/dev/null 2>&1; then
-    hr_fail herdr-tui workspace-close CLOSE_FAILED "herdr workspace close $wid failed"
-    return
-  fi
-  hr_ok herdr-tui workspace-close "{\"closed\":1,\"workspace_id\":\"$wid\"}"
+  hr_ok herdr-tui workspace-close "{\"closed\":1,\"workspace_id\":\"$workspace_id\"}"
 }
 
+# Recognises host diagnostics that mean the target pane cannot accept an agent.
 hr_pane_busy_diagnostic() {
   printf '%s' "$1" | grep -Eqi 'agent_pane_busy|not an available shell|pane[_ -]?busy|not available shell'
 }
@@ -800,18 +818,59 @@ for t in d.get("terminals", []):
 ' "$issue" "$wt_path" 2>/dev/null
 }
 
+hr_hc_addresses() {
+  python3 -c '
+import json, sys
+try:
+    payload = json.load(sys.stdin)
+except Exception:
+    sys.exit(1)
+for terminal in payload.get("terminals", []):
+    address = terminal.get("address")
+    if isinstance(address, str) and address:
+        print(address)
+'
+}
+
+hr_workspace_lookup_desktop() {
+  local issue="$1" worktree_path="${2:-}" labeled all addresses cwd_addresses
+  if [[ -z "$worktree_path" ]]; then
+    worktree_path=$(hr_git_worktree_path "$issue" 2>/dev/null || true)
+  fi
+  labeled=$(hc ls --label "herdr.issue=$issue" 2>&1) || { hr_fail herdr-desktop workspace-lookup TERMINAL_LIST_FAILED "hc ls --label failed: $(hr_diagnostic "$labeled")"; return; }
+  addresses=$(printf '%s' "$labeled" | hr_hc_addresses) || { hr_fail herdr-desktop workspace-lookup TERMINAL_LIST_PARSE_FAILED "could not parse labeled hc ls output"; return; }
+  if [[ -n "$worktree_path" ]]; then
+    all=$(hc ls 2>&1) || { hr_fail herdr-desktop workspace-lookup TERMINAL_LIST_FAILED "hc ls failed: $(hr_diagnostic "$all")"; return; }
+    cwd_addresses=$(printf '%s' "$all" | python3 -c '
+import json, os, sys
+path = sys.argv[1]
+try:
+    payload = json.load(sys.stdin)
+except Exception:
+    sys.exit(1)
+for terminal in payload.get("terminals", []):
+    address, cwd = terminal.get("address"), terminal.get("cwd", "")
+    if isinstance(address, str) and (cwd == path or cwd.startswith(path + os.sep)):
+        print(address)
+' "$worktree_path") || { hr_fail herdr-desktop workspace-lookup TERMINAL_LIST_PARSE_FAILED "could not parse hc ls output"; return; }
+    addresses=$(printf '%s\n%s\n' "$addresses" "$cwd_addresses" | awk 'NF && !seen[$0]++')
+  fi
+  if [[ -n "$addresses" ]]; then
+    local terminals_json
+    terminals_json=$(printf '%s\n' "$addresses" | python3 -c 'import json, sys; print(json.dumps([line.strip() for line in sys.stdin if line.strip()]))')
+    hr_ok herdr-desktop workspace-lookup "{\"state\":\"found\",\"worktree_path\":$( [[ -n "$worktree_path" ]] && printf '\"%s\"' "$worktree_path" || printf null ),\"terminals\":$terminals_json}"
+  else
+    hr_ok herdr-desktop workspace-lookup "{\"state\":\"not_found\",\"worktree_path\":$( [[ -n "$worktree_path" ]] && printf '\"%s\"' "$worktree_path" || printf null )}"
+  fi
+}
+
 hr_workspace_close_desktop() {
-  local issue="$1" out address closed=0 addresses
-  # 1) Terminals the skills started themselves carry the herdr.issue label.
-  out=$(hc ls --label "herdr.issue=$issue" 2>&1)
-  address=$(printf '%s\n' "$out" | hr_address)
-  if [[ -n "$address" ]] && hc kill "$address" >/dev/null 2>&1; then closed=1; fi
-  # 2) Terminals opened inside the desktop app on the issue worktree: no label,
-  #    match by cwd. Kill every remaining live one.
-  for address in $(hr_hc_addresses_by_cwd "$issue"); do
-    if hc kill "$address" >/dev/null 2>&1; then closed=$((closed + 1)); fi
+  local address closed=0
+  (($# > 0)) || { hr_fail herdr-desktop workspace-close INVALID_ARGS "--terminal is required after a found workspace-lookup"; return; }
+  for address in "$@"; do
+    if hc kill "$address" >/dev/null 2>&1; then closed=$((closed + 1)); else hr_fail herdr-desktop workspace-close CLOSE_FAILED "hc kill $address failed"; return; fi
   done
-  hr_ok herdr-desktop workspace-close "{\"closed\":$closed,\"label\":\"herdr.issue=$issue\"}"
+  hr_ok herdr-desktop workspace-close "{\"closed\":$closed}"
 }
 
 # Worktree/branch cleanup: worktrunk when available (it reaps background
@@ -849,12 +908,324 @@ hr_git_worktree_remove() {
   hr_ok "$HR_RUNTIME" worktree-remove "{\"removed\":1,\"worktree_path\":\"$path\"}"
 }
 
+# Prints the pane ids from `herdr pane list` output, one per line, in payload
+# order. Exits 1 when the payload cannot be parsed so callers fail typed instead
+# of mistaking a broken payload for an empty workspace.
+hr_herdr_pane_ids() {
+  python3 -c '
+import json, sys
+
+raw = sys.stdin.read().strip()
+if not raw:
+    sys.exit(0)
+try:
+    payloads = [json.loads(raw)]
+except json.JSONDecodeError:
+    try:
+        payloads = [json.loads(line) for line in raw.splitlines() if line.strip()]
+    except json.JSONDecodeError:
+        sys.exit(1)
+
+seen = set()
+
+def collect(value):
+    if isinstance(value, list):
+        for item in value:
+            collect(item)
+    elif isinstance(value, dict):
+        pane_id = value.get("pane_id")
+        if isinstance(pane_id, str) and pane_id:
+            if pane_id not in seen:
+                seen.add(pane_id)
+                print(pane_id)
+            return
+        for item in value.values():
+            collect(item)
+
+for payload in payloads:
+    collect(payload)
+'
+}
+
+# Extracts the stub tab id from `herdr workspace get` output. The documented
+# response shape nests it at .result.workspace.active_tab_id; a flat
+# "active_tab_id" field is accepted as a fallback. Empty output means the tab id
+# could not be determined and the caller skips the stub-tab close.
+hr_herdr_active_tab_id_from_response() {
+  printf '%s' "$1" | python3 -c '
+import json, sys
+
+raw = sys.stdin.read().strip()
+if not raw:
+    sys.exit(0)
+try:
+    payload = json.loads(raw)
+except json.JSONDecodeError:
+    try:
+        payload = json.loads(raw.splitlines()[0])
+    except Exception:
+        sys.exit(0)
+
+for path in (("result", "workspace", "active_tab_id"), ("result", "active_tab_id"), ("workspace", "active_tab_id"), ("active_tab_id",)):
+    value = payload
+    for key in path:
+        if isinstance(value, dict) and key in value:
+            value = value[key]
+        else:
+            value = None
+            break
+    if isinstance(value, str) and value:
+        print(value)
+        sys.exit(0)
+
+def search(value):
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if key == "active_tab_id" and isinstance(item, str) and item:
+                print(item)
+                sys.exit(0)
+            search(item)
+    elif isinstance(value, list):
+        for item in value:
+            search(item)
+
+search(payload)
+'
+}
+
+# Git half of a worktree rename: branch rename then worktree move, both from the
+# repository root. Nothing is rolled back; every failure names its stage in
+# error.message and reports the redacted diagnostic.
+hr_git_worktree_rename() {
+  local runtime="$1" root="$2" old_key="$3" new_key="$4" old_path="$5" new_path="$6" out
+  if ! out=$(git -C "$root" branch -m "$old_key" "$new_key" 2>&1); then
+    hr_fail "$runtime" worktree-rename WORKTREE_RENAME_FAILED "stage=git-branch: git branch -m $old_key $new_key failed: $(hr_diagnostic "$out")"
+    return 1
+  fi
+  if ! out=$(git -C "$root" worktree move "$old_path" "$new_path" 2>&1); then
+    hr_fail "$runtime" worktree-rename WORKTREE_RENAME_FAILED "stage=git-move: git worktree move $old_path $new_path failed: $(hr_diagnostic "$out")"
+    return 1
+  fi
+}
+
+hr_worktree_rename_tui() {
+  local old_key="$1" new_key="$2" repo_arg="${3:-}" focus="${4:-false}"
+  local root old_path new_path workspaces parent old_workspace parser_output parser_status
+  local panes pane_output pane_id out new_workspace stub_tab panes_moved=0 stub_tab_closed=false previous_workspace=null
+  local -a pane_ids=() open_args=()
+  root=$(hr_repo_root "$repo_arg" 2>/dev/null) || { hr_fail herdr-tui worktree-rename WORKTREE_RENAME_FAILED "cannot resolve repo root; pass --repo"; return; }
+  old_path=$(hr_git_worktree_path "$old_key" "$repo_arg" 2>/dev/null) || { hr_fail herdr-tui worktree-rename WORKTREE_NOT_FOUND "no worktree on branch $old_key"; return; }
+  new_path="$(dirname "$old_path")/$new_key"
+  if [[ -e "$new_path" ]]; then
+    hr_fail herdr-tui worktree-rename WORKTREE_RENAME_FAILED "stage=destination-exists: destination worktree path $new_path already exists"
+    return
+  fi
+
+  # Both identity lookups happen before any mutation. The workspace list is
+  # parsed once; an unparseable list is a typed failure, not an absent workspace.
+  workspaces=$(herdr workspace list 2>&1) || { hr_fail herdr-tui worktree-rename WORKSPACE_LIST_FAILED "herdr workspace list failed: $(hr_diagnostic "$workspaces")"; return; }
+  parser_output=$(printf '%s' "$workspaces" | hr_herdr_workspace_id_for_path "$old_path" 2>&1)
+  parser_status=$?
+  if (( parser_status != 0 )); then
+    hr_fail herdr-tui worktree-rename WORKSPACE_LIST_PARSE_FAILED "could not parse herdr workspace list output: $(hr_diagnostic "$parser_output")"
+    return
+  fi
+  old_workspace="$parser_output"
+  parent=$(printf '%s' "$workspaces" | hr_herdr_repo_workspace_id_for_root "$root")
+  if [[ -z "$parent" ]]; then
+    hr_fail herdr-tui worktree-rename REPO_WORKSPACE_NOT_FOUND "no Herdr workspace hosts repository $root; open the repository workspace in Herdr first so the renamed worktree can be grouped under it"
+    return
+  fi
+
+  if [[ -n "$old_workspace" ]]; then
+    panes=$(herdr pane list --workspace "$old_workspace" 2>&1) || { hr_fail herdr-tui worktree-rename WORKTREE_RENAME_FAILED "stage=pane-list: herdr pane list failed: $(hr_diagnostic "$panes")"; return; }
+    if ! pane_output=$(printf '%s' "$panes" | hr_herdr_pane_ids 2>&1); then
+      hr_fail herdr-tui worktree-rename WORKTREE_RENAME_FAILED "stage=pane-list: could not parse herdr pane list output: $(hr_diagnostic "$pane_output")"
+      return
+    fi
+    while IFS= read -r pane_id; do
+      [[ -n "$pane_id" ]] && pane_ids+=("$pane_id")
+    done <<<"$pane_output"
+  fi
+
+  hr_git_worktree_rename herdr-tui "$root" "$old_key" "$new_key" "$old_path" "$new_path" || return
+
+  open_args=(worktree open --workspace "$parent" --path "$new_path" --label "$new_key")
+  [[ "$focus" == false ]] && open_args+=(--no-focus)
+  if ! out=$(herdr "${open_args[@]}" 2>&1); then
+    hr_fail herdr-tui worktree-rename WORKTREE_RENAME_FAILED "stage=workspace-open: herdr worktree open failed: $(hr_diagnostic "$out")"
+    return
+  fi
+  new_workspace=$(hr_herdr_workspace_id_from_response "$out")
+  if [[ -z "$new_workspace" ]]; then
+    hr_fail herdr-tui worktree-rename WORKTREE_RENAME_FAILED "stage=workspace-open: herdr worktree response contained no workspace id: $(hr_diagnostic "$out")"
+    return
+  fi
+  if ! out=$(herdr workspace get "$new_workspace" 2>&1); then
+    hr_fail herdr-tui worktree-rename WORKTREE_RENAME_FAILED "stage=workspace-open: herdr workspace get $new_workspace failed: $(hr_diagnostic "$out")"
+    return
+  fi
+  stub_tab=$(hr_herdr_active_tab_id_from_response "$out")
+
+  if (( ${#pane_ids[@]} > 0 )); then
+    for pane_id in "${pane_ids[@]}"; do
+      if ! out=$(herdr pane move "$pane_id" --new-tab --workspace "$new_workspace" 2>&1); then
+        hr_fail herdr-tui worktree-rename WORKTREE_RENAME_FAILED "stage=pane-move: herdr pane move $pane_id failed: $(hr_diagnostic "$out")"
+        return
+      fi
+      panes_moved=$((panes_moved + 1))
+    done
+  fi
+
+  if [[ -n "$stub_tab" ]] && (( panes_moved > 0 )); then
+    if ! out=$(herdr tab close "$stub_tab" 2>&1); then
+      hr_fail herdr-tui worktree-rename WORKTREE_RENAME_FAILED "stage=stub-tab-close: herdr tab close $stub_tab failed: $(hr_diagnostic "$out")"
+      return
+    fi
+    stub_tab_closed=true
+  fi
+
+  if [[ -n "$old_workspace" ]]; then
+    if ! out=$(herdr workspace close "$old_workspace" 2>&1); then
+      hr_fail herdr-tui worktree-rename CLOSE_FAILED "stage=old-workspace-close: herdr workspace close $old_workspace failed: $(hr_diagnostic "$out")"
+      return
+    fi
+    previous_workspace="\"$old_workspace\""
+  fi
+
+  hr_ok herdr-tui worktree-rename "{\"worktree_path\":\"$new_path\",\"branch\":\"$new_key\",\"previous_worktree_path\":\"$old_path\",\"previous_branch\":\"$old_key\",\"workspace_id\":\"$new_workspace\",\"previous_workspace_id\":$previous_workspace,\"parent_workspace_id\":\"$parent\",\"panes_moved\":$panes_moved,\"stub_tab_closed\":$stub_tab_closed,\"host_relink\":\"done\"}"
+}
+
+hr_worktree_rename_outside() {
+  local old_key="$1" new_key="$2" repo_arg="${3:-}" root old_path new_path
+  root=$(hr_repo_root "$repo_arg" 2>/dev/null) || { hr_fail outside worktree-rename WORKTREE_RENAME_FAILED "cannot resolve repo root; pass --repo"; return; }
+  old_path=$(hr_git_worktree_path "$old_key" "$repo_arg" 2>/dev/null) || { hr_fail outside worktree-rename WORKTREE_NOT_FOUND "no worktree on branch $old_key"; return; }
+  new_path="$(dirname "$old_path")/$new_key"
+  if [[ -e "$new_path" ]]; then
+    hr_fail outside worktree-rename WORKTREE_RENAME_FAILED "stage=destination-exists: destination worktree path $new_path already exists"
+    return
+  fi
+  hr_git_worktree_rename outside "$root" "$old_key" "$new_key" "$old_path" "$new_path" || return
+  hr_ok outside worktree-rename "{\"worktree_path\":\"$new_path\",\"branch\":\"$new_key\",\"previous_worktree_path\":\"$old_path\",\"previous_branch\":\"$old_key\",\"workspace_id\":null,\"previous_workspace_id\":null,\"panes_moved\":0,\"host_relink\":\"unsupported\"}"
+}
+
+hr_worktree_rename_desktop() {
+  hr_fail herdr-desktop worktree-rename RUNTIME_UNSUPPORTED "renaming a worktree is not supported on herdr-desktop; rename the branch and move the worktree by hand with git branch -m and git worktree move"
+}
+
+# Recognises host diagnostics that mean the requested workspace does not exist.
+hr_workspace_not_found_diagnostic() {
+  printf '%s' "$1" | grep -Eqi 'not[ _-]?found|unknown workspace|no such workspace'
+}
+
+# Prints the `found` data envelope for `herdr workspace get` output, or nothing
+# when the payload carries no workspace record. Exits 1 on unparseable output so
+# callers fail typed instead of mistaking a broken payload for an absent
+# workspace.
+hr_herdr_workspace_get_data() {
+  python3 -c '
+import json, sys
+
+raw = sys.stdin.read().strip()
+if not raw:
+    sys.exit(1)
+try:
+    payload = json.loads(raw)
+except json.JSONDecodeError:
+    try:
+        payload = json.loads(raw.splitlines()[0])
+    except Exception:
+        sys.exit(1)
+
+workspace = None
+for path in (("result", "workspace"), ("workspace",), ("result",), ()):
+    value = payload
+    for key in path:
+        if isinstance(value, dict) and key in value:
+            value = value[key]
+        else:
+            value = None
+            break
+    if isinstance(value, dict) and isinstance(value.get("workspace_id"), str) and value["workspace_id"]:
+        workspace = value
+        break
+
+if workspace is None:
+    sys.exit(0)
+
+worktree = workspace.get("worktree")
+if not isinstance(worktree, dict):
+    worktree = {}
+label = workspace.get("label")
+if not isinstance(label, str):
+    label = ""
+checkout_path = worktree.get("checkout_path")
+if not isinstance(checkout_path, str):
+    checkout_path = workspace.get("checkout_path")
+if not isinstance(checkout_path, str):
+    checkout_path = None
+
+print(json.dumps({
+    "state": "found",
+    "workspace_id": workspace["workspace_id"],
+    "label": label,
+    "checkout_path": checkout_path,
+}, separators=(",", ":")))
+'
+}
+
+# Host workspace read. `not_found` is a successful lifecycle state; any other
+# command or parse failure is a typed error envelope so callers cannot mistake
+# it for absence. The stored label is not trusted: it is read back from Herdr.
+hr_workspace_get_tui() {
+  local workspace_id="$1" out data parser_status
+  if ! out=$(herdr workspace get "$workspace_id" 2>&1); then
+    if hr_workspace_not_found_diagnostic "$out"; then
+      hr_ok herdr-tui workspace-get "{\"state\":\"not_found\",\"workspace_id\":$(hr_json_value "$workspace_id")}"
+      return
+    fi
+    hr_fail herdr-tui workspace-get WORKSPACE_GET_FAILED "herdr workspace get $workspace_id failed: $(hr_diagnostic "$out")"
+    return
+  fi
+  data=$(printf '%s' "$out" | hr_herdr_workspace_get_data 2>/dev/null)
+  parser_status=$?
+  if (( parser_status != 0 )); then
+    if hr_workspace_not_found_diagnostic "$out"; then
+      hr_ok herdr-tui workspace-get "{\"state\":\"not_found\",\"workspace_id\":$(hr_json_value "$workspace_id")}"
+      return
+    fi
+    hr_fail herdr-tui workspace-get WORKSPACE_GET_FAILED "could not parse herdr workspace get output: $(hr_diagnostic "$out")"
+    return
+  fi
+  if [[ -z "$data" ]]; then
+    if hr_workspace_not_found_diagnostic "$out"; then
+      hr_ok herdr-tui workspace-get "{\"state\":\"not_found\",\"workspace_id\":$(hr_json_value "$workspace_id")}"
+      return
+    fi
+    hr_fail herdr-tui workspace-get WORKSPACE_GET_FAILED "herdr workspace get returned no workspace record: $(hr_diagnostic "$out")"
+    return
+  fi
+  hr_ok herdr-tui workspace-get "$data"
+}
+
+hr_workspace_rename_tui() {
+  local workspace_id="$1" label="$2" out
+  if ! out=$(herdr workspace rename "$workspace_id" "$label" 2>&1); then
+    hr_fail herdr-tui workspace-rename WORKSPACE_RENAME_FAILED "herdr workspace rename $workspace_id failed: $(hr_diagnostic "$out")"
+    return
+  fi
+  hr_ok herdr-tui workspace-rename "{\"renamed\":1,\"workspace_id\":$(hr_json_value "$workspace_id"),\"label\":$(hr_json_value "$label")}"
+}
+
 hr_run() {
   local op="$1"; shift
-  local issue="" text="" args="" workspace="" base="" repo="" focus="" force="" worktree_path="" no_reuse=false
+  local issue="" text="" args="" workspace="" base="" repo="" focus="" force="" worktree_path="" no_reuse=false workspace_id="" label="" from_key="" to_key=""
+  local -a terminals=()
   while (($#)); do
     case "$1" in
       --issue) issue="$2"; shift 2 ;;
+      --from) from_key="$2"; shift 2 ;;
+      --to) to_key="$2"; shift 2 ;;
       --text) text="$2"; shift 2 ;;
       --args) args="$2"; shift 2 ;;
       --workspace) workspace="$2"; shift 2 ;;
@@ -862,6 +1233,9 @@ hr_run() {
       --repo) repo="$2"; shift 2 ;;
       --focus) focus="$2"; shift 2 ;;
       --worktree-path) worktree_path="$2"; shift 2 ;;
+      --workspace-id) workspace_id="$2"; shift 2 ;;
+      --label) label="$2"; shift 2 ;;
+      --terminal) terminals+=("$2"); shift 2 ;;
       --force) force=true; shift ;;
       --no-reuse) no_reuse=true; shift ;;
       *) hr_fail unknown "$op" INVALID_ARGS "unknown option $1"; return ;;
@@ -875,8 +1249,12 @@ hr_run() {
   case "$op" in
     detect) hr_ok "$runtime" detect "{\"runtime\":\"$runtime\"}" ;;
     agent-start)
-      [[ -n "$issue" ]] || { hr_fail "$runtime" "$op" INVALID_ARGS "--issue is required"; return; }
-      case "$runtime" in herdr-desktop) hr_agent_start_desktop "$issue" "$args" ;; herdr-tui) [[ -n "$workspace" ]] || { hr_fail herdr-tui agent-start INVALID_ARGS "--workspace is required for Herdr TUI"; return; }; hr_agent_start_tui "$issue" "$workspace" "$args" "$no_reuse" ;; outside) hr_fail outside agent-start NO_HOST_AGENT "no managed host detected; agents cannot be launched outside Herdr" ;; esac ;;
+      local -a missing=()
+      [[ -n "$issue" ]] || missing+=(--issue)
+      [[ -n "$args" ]] || missing+=(--args)
+      [[ "$runtime" != herdr-tui || -n "$workspace" ]] || missing+=(--workspace)
+      ((${#missing[@]} == 0)) || { hr_fail "$runtime" "$op" INVALID_ARGS "missing required arguments: ${missing[*]}"; return; }
+      case "$runtime" in herdr-desktop) hr_agent_start_desktop "$issue" "$args" ;; herdr-tui) hr_agent_start_tui "$issue" "$workspace" "$args" "$no_reuse" ;; outside) hr_fail outside agent-start NO_HOST_AGENT "no managed host detected; agents cannot be launched outside Herdr" ;; esac ;;
     agent-prompt)
       [[ -n "$issue" && -n "$text" ]] || { hr_fail "$runtime" "$op" INVALID_ARGS "--issue and --text are required"; return; }
       case "$runtime" in herdr-desktop) hr_agent_prompt_desktop "$issue" "$text" ;; herdr-tui) hr_agent_prompt_tui "$issue" "$text" ;; outside) hr_fail outside agent-prompt NO_HOST_AGENT "no managed host detected; there is no agent to prompt" ;; esac ;;
@@ -886,6 +1264,16 @@ hr_run() {
     worktree-lookup)
       [[ -n "$issue" ]] || { hr_fail "$runtime" "$op" INVALID_ARGS "--issue is required"; return; }
       case "$runtime" in herdr-tui) hr_worktree_lookup_tui "$issue" "$repo" ;; herdr-desktop|outside) hr_git_worktree_lookup "$issue" "$repo" ;; esac ;;
+    worktree-rename)
+      local -a wr_missing=()
+      [[ -n "$from_key" ]] || wr_missing+=(--from)
+      [[ -n "$to_key" ]] || wr_missing+=(--to)
+      ((${#wr_missing[@]} == 0)) || { hr_fail "$runtime" "$op" INVALID_ARGS "missing required arguments: ${wr_missing[*]}"; return; }
+      case "$runtime" in
+        herdr-tui) hr_worktree_rename_tui "$from_key" "$to_key" "$repo" "${focus:-false}" ;;
+        herdr-desktop) hr_worktree_rename_desktop ;;
+        outside) hr_worktree_rename_outside "$from_key" "$to_key" "$repo" ;;
+      esac ;;
     worktree-remove)
       [[ -n "$issue" ]] || { hr_fail "$runtime" "$op" INVALID_ARGS "--issue is required"; return; }
       case "$runtime" in
@@ -895,15 +1283,12 @@ hr_run() {
           export HR_LAST_WORKTREE_PATH
           hr_git_worktree_remove "$issue" "${force:-false}" "$repo" ;;
       esac ;;
-    workspace-close)
+    workspace-lookup)
       [[ -n "$issue" ]] || { hr_fail "$runtime" "$op" INVALID_ARGS "--issue is required"; return; }
       case "$runtime" in
-        herdr-desktop)
-          HR_LAST_WORKTREE_PATH="${worktree_path:-$(hr_git_worktree_path "$issue" 2>/dev/null || true)}"
-          export HR_LAST_WORKTREE_PATH
-          hr_workspace_close_desktop "$issue" ;;
-        outside) hr_ok outside workspace-close '{"closed":0,"note":"outside host: nothing to close"}' ;;
-        herdr-tui) hr_workspace_close_tui "$issue" "$worktree_path" ;;
+        herdr-tui) hr_workspace_lookup_tui "$issue" "$worktree_path" ;;
+        herdr-desktop) hr_workspace_lookup_desktop "$issue" "$worktree_path" ;;
+        outside) hr_ok outside workspace-lookup '{"state":"unsupported","reason":"outside host"}' ;;
       esac ;;
     planning-context)
       local -a pc_missing=()
@@ -916,6 +1301,30 @@ hr_run() {
         herdr-desktop) hr_planning_context_desktop "$issue" "$repo" ;;
         outside) hr_ok outside planning-context '{"context":"external","reason":"outside host has no managed planning context"}' ;;
         *) hr_fail "$runtime" "$op" INVALID_ARGS "planning-context requires a managed host" ;;
+      esac ;;
+    workspace-close)
+      [[ -n "$issue" ]] || { hr_fail "$runtime" "$op" INVALID_ARGS "--issue is required"; return; }
+      case "$runtime" in
+        herdr-desktop) hr_workspace_close_desktop "${terminals[@]}" ;;
+        outside) hr_ok outside workspace-close '{"closed":0,"note":"outside host: nothing to close"}' ;;
+        herdr-tui) hr_workspace_close_tui "$workspace_id" ;;
+      esac ;;
+    workspace-get)
+      [[ -n "$workspace_id" ]] || { hr_fail "$runtime" "$op" INVALID_ARGS "--workspace-id is required"; return; }
+      case "$runtime" in
+        herdr-tui) hr_workspace_get_tui "$workspace_id" ;;
+        herdr-desktop) hr_fail herdr-desktop workspace-get RUNTIME_UNSUPPORTED "reading a host workspace is not supported on herdr-desktop; inspect workspaces in the Herdr app" ;;
+        outside) hr_ok outside workspace-get '{"state":"unsupported","reason":"outside host"}' ;;
+      esac ;;
+    workspace-rename)
+      local -a ws_missing=()
+      [[ -n "$workspace_id" ]] || ws_missing+=(--workspace-id)
+      [[ -n "$label" ]] || ws_missing+=(--label)
+      ((${#ws_missing[@]} == 0)) || { hr_fail "$runtime" "$op" INVALID_ARGS "missing required arguments: ${ws_missing[*]}"; return; }
+      case "$runtime" in
+        herdr-tui) hr_workspace_rename_tui "$workspace_id" "$label" ;;
+        herdr-desktop) hr_fail herdr-desktop workspace-rename RUNTIME_UNSUPPORTED "renaming a host workspace is not supported on herdr-desktop; rename the workspace in the Herdr app" ;;
+        outside) hr_ok outside workspace-rename '{"renamed":0,"note":"outside host: nothing to rename"}' ;;
       esac ;;
     *) hr_fail "$runtime" "$op" INVALID_ARGS "unknown operation '$op'" ;;
   esac

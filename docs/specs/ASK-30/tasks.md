@@ -45,7 +45,7 @@ Spec: `docs/specs/ASK-30/` — `brief.md`, `requirements.md`, `design.md`,
   - _Boundary: shared host-runtime adapter_
   - _Requirements: 2.2, 2.3, 2.5, 3.2, 7.1_
 
-- [ ] 1.4 Sync the reconciled adapter to the three existing vendored copies
+- [x] 1.4 Sync the reconciled adapter to the three existing vendored copies
   - Copy the final `skills/lib/host-runtime.sh` to `skills/kp-issue-plan/lib/`, `skills/kp-issue-start/lib/`, and `skills/kp-issue-finish/lib/`, leaving `skills/kp-issue-finish/lib/workspace-id-for-path.sh` untouched.
   - Done when the shared adapter and these three vendored copies are byte-identical (one checksum across those four files).
   - _Boundary: vendored adapter copies_
