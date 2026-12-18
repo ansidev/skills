@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -86,6 +87,7 @@ class HostRuntimeContractTests(unittest.TestCase):
             CLI,
             ROOT / "skills" / "kp-issue-start" / "lib" / "host-runtime",
             ROOT / "skills" / "kp-issue-finish" / "lib" / "host-runtime",
+            ROOT / "skills" / "kp-issue-rename" / "lib" / "host-runtime",
         )
         for adapter in adapters:
             with self.subTest(adapter=adapter):
@@ -979,7 +981,7 @@ exit 1''')
         self.assertFalse(result["data"]["reused"])
 
     def test_vendored_adapters_define_diagnostics_and_redact_launch_failures(self) -> None:
-        for skill in ("kp-issue-plan", "kp-issue-start", "kp-issue-finish"):
+        for skill in ("kp-issue-plan", "kp-issue-start", "kp-issue-finish", "kp-issue-rename"):
             adapter = ROOT / "skills" / skill / "lib" / "host-runtime"
             with self.subTest(skill=skill):
                 self.assertIn(
@@ -1664,6 +1666,282 @@ test "$1 $2" = "server status"; exit $?''')
                 self.assertEqual(result["error"]["code"], "INVALID_ARGS")
                 self.assertIn(missing, result["error"]["message"])
                 self.assertFalse(log.exists(), "validation must not invoke herdr")
+
+    # ------------------------------------------------------------------
+    # workspace-get contract (ASK-30)
+    # ------------------------------------------------------------------
+
+    def stub_workspace_get(self, log: Path | None, body: str) -> None:
+        """Herdr stub answering `workspace get <W>` from ``body``."""
+        tail = f'printf \'%s\\n\' "$*" >> "{log}"\n' if log else ""
+        self.stub("herdr", f'''{tail}if test "$1 $2" = "workspace get"; then
+  {body}
+fi
+exit 1''')
+
+    def test_tui_workspace_get_reports_found_from_nested_payload(self) -> None:
+        log = Path(self.temp.name) / "herdr.log"
+        payload = json.dumps({"result": {"workspace": {
+            "workspace_id": "w1",
+            "label": "ASK-30",
+            "worktree": {"checkout_path": "/worktrees/repo/ASK-30"},
+        }}})
+        self.stub_workspace_get(log, f"printf '%s\\n' '{payload}'\n  exit 0")
+        completed, result = self.result(
+            "workspace-get", "--workspace-id", "w1",
+            env=self.base_env | {"HERDR_ENV": "1"},
+        )
+        self.assertEqual(completed.returncode, 0, result)
+        self.assertEqual(result, {
+            "ok": True,
+            "runtime": "herdr-tui",
+            "op": "workspace-get",
+            "data": {
+                "state": "found",
+                "workspace_id": "w1",
+                "label": "ASK-30",
+                "checkout_path": "/worktrees/repo/ASK-30",
+            },
+        })
+        self.assertEqual(log.read_text().splitlines(), ["workspace get w1"])
+
+    def test_tui_workspace_get_reports_found_from_flat_payload(self) -> None:
+        log = Path(self.temp.name) / "herdr.log"
+        payload = json.dumps({
+            "workspace_id": "w2",
+            "label": "ASK-30",
+            "checkout_path": "/worktrees/repo/ASK-30",
+        })
+        self.stub_workspace_get(log, f"printf '%s\\n' '{payload}'\n  exit 0")
+        completed, result = self.result(
+            "workspace-get", "--workspace-id", "w2",
+            env=self.base_env | {"HERDR_ENV": "1"},
+        )
+        self.assertEqual(completed.returncode, 0, result)
+        self.assertEqual(result, {
+            "ok": True,
+            "runtime": "herdr-tui",
+            "op": "workspace-get",
+            "data": {
+                "state": "found",
+                "workspace_id": "w2",
+                "label": "ASK-30",
+                "checkout_path": "/worktrees/repo/ASK-30",
+            },
+        })
+        self.assertEqual(log.read_text().splitlines(), ["workspace get w2"])
+
+    def test_tui_workspace_get_reports_not_found_for_failing_absent_lookup(self) -> None:
+        log = Path(self.temp.name) / "herdr.log"
+        self.stub_workspace_get(
+            log,
+            "printf 'workspace w9 not found\\n' >&2\n  exit 7",
+        )
+        completed, result = self.result(
+            "workspace-get", "--workspace-id", "w9",
+            env=self.base_env | {"HERDR_ENV": "1"},
+        )
+        self.assertEqual(completed.returncode, 0, result)
+        self.assertEqual(result, {
+            "ok": True,
+            "runtime": "herdr-tui",
+            "op": "workspace-get",
+            "data": {"state": "not_found", "workspace_id": "w9"},
+        })
+        self.assertEqual(log.read_text().splitlines(), ["workspace get w9"])
+
+    def test_tui_workspace_get_reports_not_found_for_exit_zero_absent_text(self) -> None:
+        self.stub_workspace_get(
+            None,
+            "printf 'unknown workspace w9\\n'\n  exit 0",
+        )
+        completed, result = self.result(
+            "workspace-get", "--workspace-id", "w9",
+            env=self.base_env | {"HERDR_ENV": "1"},
+        )
+        self.assertEqual(completed.returncode, 0, result)
+        self.assertEqual(result, {
+            "ok": True,
+            "runtime": "herdr-tui",
+            "op": "workspace-get",
+            "data": {"state": "not_found", "workspace_id": "w9"},
+        })
+
+    def test_tui_workspace_get_failure_redacts_credentials(self) -> None:
+        self.stub_workspace_get(
+            None,
+            "printf 'API_TOKEN=private-value\\nlookup denied\\n' >&2\n  exit 7",
+        )
+        completed, result = self.result(
+            "workspace-get", "--workspace-id", "w1",
+            env=self.base_env | {"HERDR_ENV": "1"},
+        )
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["runtime"], "herdr-tui")
+        self.assertEqual(result["op"], "workspace-get")
+        self.assertEqual(result["error"]["code"], "WORKSPACE_GET_FAILED")
+        self.assertIn("lookup denied", result["error"]["message"])
+        self.assertIn("[REDACTED SENSITIVE DIAGNOSTIC]", result["error"]["message"])
+        self.assertNotIn("private-value", result["error"]["message"])
+
+    def test_tui_workspace_get_unparseable_output_fails_typed(self) -> None:
+        self.stub_workspace_get(None, "printf 'garbage payload\\n'\n  exit 0")
+        completed, result = self.result(
+            "workspace-get", "--workspace-id", "w1",
+            env=self.base_env | {"HERDR_ENV": "1"},
+        )
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["runtime"], "herdr-tui")
+        self.assertEqual(result["op"], "workspace-get")
+        self.assertEqual(result["error"]["code"], "WORKSPACE_GET_FAILED")
+        self.assertIn("could not parse", result["error"]["message"])
+
+    def test_tui_workspace_get_requires_workspace_id_before_host_command(self) -> None:
+        log = Path(self.temp.name) / "herdr.log"
+        self.stub("herdr", f'printf "%s\\n" "$*" >> "{log}"')
+        completed, result = self.result(
+            "workspace-get",
+            env=self.base_env | {"HERDR_ENV": "1"},
+        )
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["op"], "workspace-get")
+        self.assertEqual(result["error"]["code"], "INVALID_ARGS")
+        self.assertIn("--workspace-id", result["error"]["message"])
+        self.assertFalse(log.exists(), "validation must not invoke herdr")
+
+    def test_outside_workspace_get_reports_unsupported(self) -> None:
+        completed, result = self.result("workspace-get", "--workspace-id", "w1")
+        self.assertEqual(completed.returncode, 0, result)
+        self.assertEqual(result, {
+            "ok": True,
+            "runtime": "outside",
+            "op": "workspace-get",
+            "data": {"state": "unsupported", "reason": "outside host"},
+        })
+
+    def test_desktop_workspace_get_is_refused(self) -> None:
+        self.stub("herdr-app", "exit 0")
+        self.stub("hc", 'test "$1 $2" = "server status"; exit $?')
+        completed, result = self.result("workspace-get", "--workspace-id", "w1")
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["runtime"], "herdr-desktop")
+        self.assertEqual(result["op"], "workspace-get")
+        self.assertEqual(result["error"]["code"], "RUNTIME_UNSUPPORTED")
+
+    # ------------------------------------------------------------------
+    # workspace-rename contract (ASK-30)
+    # ------------------------------------------------------------------
+
+    def test_tui_workspace_rename_calls_host_and_escapes_label(self) -> None:
+        log = Path(self.temp.name) / "herdr.log"
+        self.stub("herdr", f'''printf '%s\\n' "$*" >> "{log}"
+if test "$1 $2" = "workspace rename"; then exit 0; fi
+exit 1''')
+        label = 'Renamed "ASK-30"'
+        completed, result = self.result(
+            "workspace-rename", "--workspace-id", "w1", "--label", label,
+            env=self.base_env | {"HERDR_ENV": "1"},
+        )
+        self.assertEqual(completed.returncode, 0, result)
+        self.assertEqual(result, {
+            "ok": True,
+            "runtime": "herdr-tui",
+            "op": "workspace-rename",
+            "data": {"renamed": 1, "workspace_id": "w1", "label": label},
+        })
+        self.assertEqual(log.read_text().splitlines(), [f"workspace rename w1 {label}"])
+        self.assertIn('"label":"Renamed \\"ASK-30\\""', completed.stdout)
+
+    def test_tui_workspace_rename_failure_redacts_credentials(self) -> None:
+        self.stub("herdr", '''if test "$1 $2" = "workspace rename"; then
+  printf 'Authorization: Bearer private-bearer\\nrename denied\\n' >&2
+  exit 7
+fi
+exit 1''')
+        completed, result = self.result(
+            "workspace-rename", "--workspace-id", "w1", "--label", "ASK-30",
+            env=self.base_env | {"HERDR_ENV": "1"},
+        )
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["runtime"], "herdr-tui")
+        self.assertEqual(result["op"], "workspace-rename")
+        self.assertEqual(result["error"]["code"], "WORKSPACE_RENAME_FAILED")
+        self.assertIn("rename denied", result["error"]["message"])
+        self.assertIn("[REDACTED SENSITIVE DIAGNOSTIC]", result["error"]["message"])
+        self.assertNotIn("private-bearer", result["error"]["message"])
+
+    def test_tui_workspace_rename_requires_workspace_id_and_label_before_host_command(self) -> None:
+        log = Path(self.temp.name) / "herdr.log"
+        self.stub("herdr", f'printf "%s\\n" "$*" >> "{log}"')
+        env = self.base_env | {"HERDR_ENV": "1"}
+        for args, missing in (
+            (("workspace-rename", "--workspace-id", "w1"), "--label"),
+            (("workspace-rename", "--label", "ASK-30"), "--workspace-id"),
+        ):
+            with self.subTest(args=args):
+                completed, result = self.result(*args, env=env)
+                self.assertNotEqual(completed.returncode, 0)
+                self.assertEqual(result["op"], "workspace-rename")
+                self.assertEqual(result["error"]["code"], "INVALID_ARGS")
+                self.assertIn(missing, result["error"]["message"])
+                self.assertFalse(log.exists(), "validation must not invoke herdr")
+
+    def test_outside_workspace_rename_is_a_noop_success(self) -> None:
+        completed, result = self.result(
+            "workspace-rename", "--workspace-id", "w1", "--label", "ASK-30",
+        )
+        self.assertEqual(completed.returncode, 0, result)
+        self.assertEqual(result, {
+            "ok": True,
+            "runtime": "outside",
+            "op": "workspace-rename",
+            "data": {"renamed": 0, "note": "outside host: nothing to rename"},
+        })
+
+    def test_desktop_workspace_rename_is_refused(self) -> None:
+        self.stub("herdr-app", "exit 0")
+        self.stub("hc", 'test "$1 $2" = "server status"; exit $?')
+        completed, result = self.result(
+            "workspace-rename", "--workspace-id", "w1", "--label", "ASK-30",
+        )
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["runtime"], "herdr-desktop")
+        self.assertEqual(result["op"], "workspace-rename")
+        self.assertEqual(result["error"]["code"], "RUNTIME_UNSUPPORTED")
+
+    # ------------------------------------------------------------------
+    # Vendored adapter parity (ASK-30)
+    # ------------------------------------------------------------------
+
+    def test_all_vendored_host_runtime_copies_are_byte_identical_and_define_rename_ops(self) -> None:
+        copies = (
+            ROOT / "skills" / "lib" / "host-runtime.sh",
+            ROOT / "skills" / "kp-issue-plan" / "lib" / "host-runtime.sh",
+            ROOT / "skills" / "kp-issue-start" / "lib" / "host-runtime.sh",
+            ROOT / "skills" / "kp-issue-finish" / "lib" / "host-runtime.sh",
+            ROOT / "skills" / "kp-issue-rename" / "lib" / "host-runtime.sh",
+        )
+        canonical = hashlib.sha256(copies[0].read_bytes()).hexdigest()
+        for copy in copies:
+            with self.subTest(copy=str(copy.relative_to(ROOT))):
+                self.assertTrue(copy.is_file(), f"missing {copy}")
+                self.assertEqual(
+                    hashlib.sha256(copy.read_bytes()).hexdigest(),
+                    canonical,
+                    f"{copy.relative_to(ROOT)} differs from skills/lib/host-runtime.sh",
+                )
+                text = copy.read_text()
+                for marker in (
+                    "worktree-rename)",
+                    "workspace-get)",
+                    "workspace-rename)",
+                    "hr_diagnostic() {",
+                ):
+                    self.assertIn(
+                        marker,
+                        text,
+                        f"{copy.relative_to(ROOT)} must define {marker}",
+                    )
 
 
 if __name__ == "__main__":
