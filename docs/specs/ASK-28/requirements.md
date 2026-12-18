@@ -1,4 +1,4 @@
-# Requirements: retired-spec-dependency-cleanup
+# Requirements: ASK-28
 
 ## Project Description
 
@@ -219,7 +219,7 @@ only, so that it can be reviewed cheaply and cannot change runtime behavior.
    and `.git/`, shall return no match after the change.
 2. The change shall modify only `skills/kp-issue-start/SKILL.md` and
    `docs/skill-dependencies.md`, plus new files under
-   `docs/specs/retired-spec-dependency-cleanup/`.
+   `docs/specs/ASK-28/`.
 3. The change shall not modify `config.yaml`, any other `skills/**/SKILL.md`, any
    script under `skills/**/lib/` or `skills/**/scripts/`, or
    `docs/host-runtime.md`.

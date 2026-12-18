@@ -1,4 +1,4 @@
-# Brief: retired-spec-dependency-cleanup
+# Brief: ASK-28
 
 ## Problem
 
@@ -28,7 +28,7 @@ approved.
 
 ## Current State
 
-Verified on branch `ASK-7` at `f81e268`.
+Verified on branch `ASK-28` at `f81e268`.
 
 **`spec-driven-development` is retired.** `config.yaml` declares no repository
 that publishes it and no entry for it; it is absent from `~/.agents/skills` and
@@ -66,10 +66,10 @@ inclusion):
    worktree rule applies even when it is unset". `kp-issue-start` has 12 Rules;
    the worktree rule is Rule 8. The sentence sits inside the section being
    rewritten.
-2. The ASK-7 issue text names `skills/skills/kp-issue-start/SKILL.md` and an
+2. The ASK-28 issue text names `skills/skills/kp-issue-start/SKILL.md` and an
    acceptance grep over `skills/skills docs/skill-dependencies.md`. The real
    layout is `skills/<name>/SKILL.md` at the repository root (this checkout is
-   `/…/worktrees/skills/ASK-7`, whose root already ends in `skills/`), so the
+   `/…/worktrees/skills/ASK-28`, whose root already ends in `skills/`), so the
    literal path and grep in the issue match nothing.
 
 ## Desired Outcome
@@ -171,7 +171,7 @@ implementation would give `/kp-issue-start` no approved specification to consume
 ## Existing Spec Touchpoints
 
 - **Extends**: none. `docs/specs/skill-dependencies/**` is the specification that
-  authored `docs/skill-dependencies.md`, but ASK-7 excludes it as a frozen
+  authored `docs/skill-dependencies.md`, but ASK-28 excludes it as a frozen
   historical record, so this issue is a new boundary rather than an extension.
 - **Adjacent**: `docs/specs/issue-planning-recursion/**` (owns the planning
   workflow and its recursion/launch rules), `docs/host-runtime.md` (owns the
