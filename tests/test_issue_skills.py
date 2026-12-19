@@ -946,7 +946,7 @@ exit 1''')
 
     def test_wt_github_pr_dependency_doc_shared_binaries_and_counts_parity(self) -> None:
         doc = self.dependency_doc()
-        self.assertEqual(len(self.skill_inventory_order()), 14)
+        self.assertEqual(len(self.skill_inventory_order()), 15)
 
         shared = self.md_subsection(doc, "Shared binaries")
         git_row = next((line for line in shared.splitlines() if line.startswith("| `git` |")), None)
@@ -960,11 +960,11 @@ exit 1''')
         )
 
         for statement in (
-            "prerequisites of the 14 local skills",
-            "`ls skills/` yields 14 skill directories plus `lib/`",
-            "| `./` (this repository, `provider.type: local`) | the 14 local skills |",
-            "ten of the fourteen local skills are installed",
-            "14 headings and 14 matrix rows against `ls skills/`",
+            "prerequisites of the 15 local skills",
+            "`ls skills/` yields 15 skill directories plus `lib/`",
+            "| `./` (this repository, `provider.type: local`) | the 15 local skills |",
+            "eleven of the fifteen local skills are installed",
+            "15 headings and 15 matrix rows against `ls skills/`",
         ):
             self.assertIn(statement, doc)
 
