@@ -41,7 +41,7 @@
   - Done when `config.yaml` lists `wt-github-pr` between `wt-commit` and `wt-rebase` with `state: installed` and `skills/wt-github-pr/` exists.
   - _Requirements: 7.1_
 
-- [ ] 3. Document the skill in the dependency reference
+- [x] 3. Document the skill in the dependency reference
   - _Boundary: docs/skill-dependencies.md entries_
   - _Depends: 1, 2_
   - Update every local-skill count statement to 14: the scope sentence ("the 13 local skills"), the directory-count sentence ("`ls skills/` yields 13 skill directories plus `lib/`"), the `./` local-skills row, the Known-gaps row ("nine of the thirteen local skills are installed" → "ten of the fourteen"), and the maintenance parity statement ("13 headings and 13 matrix rows against `ls skills/`").

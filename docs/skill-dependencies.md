@@ -48,7 +48,7 @@ nowhere in any other form:
 `name` is always the identifier the skill itself uses: the MCP tool name, the
 sibling skill name, the CLI binary, or the environment variable.
 
-Verified against base commit `7798faa` on 2026-12-18 (UTC) — inventory reproduced with `ls skills/`.
+Verified against base commit `af9948f` on 2026-12-19 (UTC) — inventory reproduced with `ls skills/`.
 
 `ls skills/` yields 14 skill directories plus `lib/`. `lib/` is the shared
 adapter source used by the `kp-issue-*` skills, it is not a skill, and it has
@@ -69,10 +69,10 @@ claim marked unverifiable; at this verification point no such skill exists.
 | `kp-issue-finish` | `kanpal` (required) | `wt-rebase` (required), `add-knowledge` (required) | `bash` (required), `git` (required), `wt` (optional) | — none | vendored lib/host-runtime (required) |
 | `kp-issue-new` | `kanpal` (required), `ask_user_question` (required) | `kiro-spec-tasks` (required), `kp-issue-plan` (required), `kp-issue-start` (required) | — none | — none | described in prose (required) |
 | `kp-issue-plan` | `kanpal` (required), `ask_user_question` (required) | `kiro-discovery` (required), `kiro-spec-init` (required), `kiro-spec-requirements` (required), `kiro-spec-design` (required), `kiro-spec-tasks` (required), `kp-issue-start` (required) | `bash` (required), `git` (required), `pi` (required), `zoxide` (required) | — none | vendored lib/host-runtime (required) |
-| `kp-issue-rename` | `kanpal` (required) | — none | `bash` (required), `git` (required), `python3` (required) | — none | vendored lib/host-runtime (required) |
 | `kp-issue-start` | `kanpal` (required) | `kiro-impl` (required) | `bash` (required), `git` (required), `pi` (required) | — none | vendored lib/host-runtime (required) |
 | `kp-project-new` | `kanpal` (required), `ask_user_question` (required) | — none | — none | — none | — none |
 | `wt-commit` | — none | — none | `git` (required) | — none | — none |
+| `wt-github-pr` | — none | `wt-commit` (required) | `git` (required), `gh` (required) | — none | — none |
 | `wt-rebase` | — none | — none | `git` (required) | — none | — none |
 
 A dependency obtained only through another skill shows `— none` in its own row;
@@ -116,7 +116,7 @@ skill-manager-cli uninstall --repo owner/repository --skill skill-name
 ### Kanpal MCP server
 
 Required by: `kp-issue-new`, `kp-issue-plan`, `kp-issue-start`, `kp-issue-finish`,
-`kp-issue-rename`, `kp-project-new`.
+`kp-project-new`.
 
 The server is registered in the agent's own MCP configuration — in this
 environment, `~/.pi/agent/mcp.json` inside that file's `mcpServers` map — and
@@ -162,8 +162,7 @@ to obtain, and they stop instead of guessing.
 
 ### Host runtime
 
-Required by: `kp-issue-finish`, `kp-issue-new`, `kp-issue-plan`,
-`kp-issue-rename`, `kp-issue-start`.
+Required by: `kp-issue-finish`, `kp-issue-new`, `kp-issue-plan`, `kp-issue-start`.
 
 The `kp-issue-*` skills route every host detection, worktree, workspace, and
 agent-launch operation through the adapter CLI at `<skill-directory>/lib/host-runtime`.
@@ -182,9 +181,10 @@ sections below.
 
 | Binary | Required by | Why |
 |---|---|---|
-| `git` | `ad-review-pr`, `kp-issue-finish`, `kp-issue-plan`, `kp-issue-rename`, `kp-issue-start`, `wt-commit`, `wt-rebase` | branch and worktree inspection, rebase, commit, and cleanup |
-| `bash` | `kp-issue-finish`, `kp-issue-plan`, `kp-issue-rename`, `kp-issue-start` | every adapter invocation is `bash <skill-directory>/lib/host-runtime …` |
-| `python3` | `agent-read-session`, `kp-issue-rename` | both bundled session parsers are Python scripts |
+| `git` | `ad-review-pr`, `kp-issue-finish`, `kp-issue-plan`, `kp-issue-start`, `wt-commit`, `wt-github-pr`, `wt-rebase` | branch and worktree inspection, rebase, commit, cleanup, and head-branch sync and push |
+| `gh` | `wt-github-pr` | syncing the head branch and creating the PR |
+| `bash` | `kp-issue-finish`, `kp-issue-plan`, `kp-issue-start` | every adapter invocation is `bash <skill-directory>/lib/host-runtime …` |
+| `python3` | `agent-read-session` | both bundled session parsers are Python scripts |
 | `zoxide` | `kp-issue-plan` | `scripts/zx-import.sh` exits 1 when `zoxide` is missing, before the planning agent launches |
 | `pi` | `agent-read-session` (session store), `kp-issue-plan` and `kp-issue-start` (desktop launch path) | reads Pi sessions; launches the planning/implementation agent on `herdr-desktop` |
 | `opencode` | `agent-read-session` (`-a opencode`) | the adapter shells out to `opencode session export` |
@@ -441,42 +441,6 @@ missing adapter or `runtime: "unknown"` is a stop condition, and `outside` can
 create the worktree but cannot launch an agent (`NO_HOST_AGENT`), so the run
 stops there. The contract is [`docs/host-runtime.md`](host-runtime.md).
 
-### kp-issue-rename
-
-Renames an existing Kanpal issue key: branch, worktree, host workspace,
-specification folder, and tracked references.
-
-Required:
-
-- `kanpal` MCP server — Pre-flight verification step 3 calls
-  `kanpal_get_issue` to confirm `<new-key>` exists in Kanpal; without the server
-  the run stops before any artifact is renamed.
-- `bash` and `git` — every adapter invocation is a
-  `bash <skill-directory>/lib/host-runtime …` call, and the pre-flight checks,
-  spec-folder move, and tracked reference sweep are git and shell commands.
-- `python3` — the vendored adapter shells out to `python3` for its JSON
-  handling.
-- the vendored `lib/host-runtime` adapter — Rules 2 and the pre-flight and
-  rename steps route every host detection, lookup, rename, and workspace read
-  through the adapter. A missing adapter is a stop condition reported before any
-  mutation.
-
-Optional: none.
-
-Setup: see [Kanpal MCP server](#kanpal-mcp-server); `bash`, `git`, and `python3`
-are shared binaries (see [Shared binaries](#shared-binaries)). Nothing needs
-installing for the adapter: the skill vendors its own copy at `lib/host-runtime`
-together with `lib/host-runtime.sh`.
-
-Host runtime: vendored `lib/host-runtime` (required) — operations `detect`,
-`worktree-lookup`, `worktree-rename`, `workspace-get`, and `workspace-rename`
-(`worktree-rename` resolves the existing workspace and closes the old one
-internally, so `workspace-lookup` and `workspace-close` reach the host through
-it). A missing adapter or `runtime: "unknown"` is a stop condition;
-`host_relink: "unsupported"` on `outside` is reported as the runtime result,
-not a failure, while the branch and worktree rename still run with plain git.
-The contract is [`docs/host-runtime.md`](host-runtime.md).
-
 ### kp-issue-start
 
 Implements an issue inside its existing worktree, from specification through
@@ -546,6 +510,33 @@ Setup: install `git` (see [Shared binaries](#shared-binaries)).
 
 Host runtime: none / no vendored adapter.
 
+### wt-github-pr
+
+Syncs the current branch with a remote head branch and opens a GitHub pull
+request non-interactively.
+
+Required:
+
+- `git` — Workflow step 2 cannot resolve the base ref, step 3 cannot count the
+  commits in `<base-ref>..HEAD` or read `git status --porcelain`, step 4 cannot
+  probe the remote head branch, fetch, rebase, or push, and step 5 cannot read
+  the commit subjects or the diff stat for the title and body.
+- `gh` — Workflow step 1 checks `command -v gh` first and stops immediately when
+  the CLI is missing, and Workflow step 5's `gh pr create` cannot open the pull
+  request, so no PR is created.
+- `wt-commit` — the commit gate in Workflow step 3 cannot commit an empty
+  worktree when the user answers `"Yes"` to the auto-commit question, so the
+  commit count stays at `0` and the skill stops before syncing or opening a pull
+  request.
+
+Optional: none.
+
+Setup: install `gh` from `https://cli.github.com/` and `git` (see
+[Shared binaries](#shared-binaries)); the sibling `wt-commit` skill is installed
+from the `./` block of `config.yaml`.
+
+Host runtime: none / no vendored adapter.
+
 ### wt-rebase
 
 Rebases the current branch onto a base branch, resolves code conflicts, and
@@ -580,7 +571,7 @@ and would mean changing `config.yaml` or files under `skills/`.
 | Required dependency installed as `uninstalled` | `finishing-a-development-branch` | `ad-implement` | `state: uninstalled` under `obra/superpowers` | the branch is never verified, merged, or cleaned up | `skill-manager-cli install --repo obra/superpowers --skill finishing-a-development-branch` |
 | Required dependency installed as `uninstalled` | `systematic-debugging` | `ad-investigate` | `state: uninstalled` under `obra/superpowers` | the `REQUIRED SUB-SKILL` gate cannot be satisfied, so no fix may be proposed | `skill-manager-cli install --repo obra/superpowers --skill systematic-debugging` |
 | Optional dependency unavailable as configured | `gh-axi` | `ad-review-pr` | `state: uninstalled` under `kunchenguid/gh-axi` | the GitHub review path is unavailable; the `git`-only path remains | `skill-manager-cli install --repo kunchenguid/gh-axi --skill gh-axi` |
-| Local skill itself `uninstalled` | `ad-implement`, `ad-investigate`, `ad-research`, `ad-review-pr` | — | `state: uninstalled` under the local `./` block | nine of the thirteen local skills are installed; an uninstalled one is not linked into any agent skill directory, so invoking it by name fails until it is installed | `skill-manager-cli install --repo ./ --skill <name>` for each |
+| Local skill itself `uninstalled` | `ad-implement`, `ad-investigate`, `ad-research`, `ad-review-pr` | — | `state: uninstalled` under the local `./` block | ten of the fourteen local skills are installed; an uninstalled one is not linked into any agent skill directory, so invoking it by name fails until it is installed | `skill-manager-cli install --repo ./ --skill <name>` for each |
 | Observed defect, not fixed | — | `ad-review-pr` | `skills/ad-review-output-format.md` does not exist; the file is at the repository root as `ad-review-output-format.md` | the documented output-format path cannot be read from an installed skill directory | — (a `skills/` fix, which this document does not make) |
 
 ## 5. Troubleshooting
