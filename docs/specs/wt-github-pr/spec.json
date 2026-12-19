@@ -1,0 +1,21 @@
+{
+  "name": "wt-github-pr",
+  "created_at": "2026-12-18T17:32:17Z",
+  "updated_at": "2026-12-19T03:39:07Z",
+  "language": "en",
+  "phase": "tasks-generated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true
+    },
+    "design": {
+      "generated": true,
+      "approved": true
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true
+    }
+  }
+}
