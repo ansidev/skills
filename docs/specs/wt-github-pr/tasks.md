@@ -17,7 +17,7 @@
     - Done when the workflow names the clean-worktree stop, the exact gate question shape, the `wt-commit` invocation, the stop-and-report when `wt-commit` fails, and the post-`wt-commit` re-check stop when the count is still 0.
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7_
 
-  - [ ] 1.3 Encode branch sync and the push paths
+  - [x] 1.3 Encode branch sync and the push paths
     - _Boundary: skills/wt-github-pr/SKILL.md_
     - Probe the remote head with `git ls-remote --heads origin <head-branch>`; absent → plain `git push origin HEAD:refs/heads/<head-branch>`.
     - Present → `git fetch origin <head-branch>`; plain push when `git merge-base --is-ancestor origin/<head-branch> HEAD` holds, else `git rebase origin/<head-branch>` then `git push --force-with-lease origin HEAD:refs/heads/<head-branch>`.

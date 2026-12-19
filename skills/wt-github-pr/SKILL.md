@@ -84,3 +84,53 @@ After `wt-commit`:
 - **The `wt-commit` invocation fails** → report the failure and stop without syncing or opening a pull request.
 - **Re-check: `git rev-list --count <base-ref>..HEAD` is still 0** (the count is still `0` after `wt-commit` returned) → report that no commit was created and stop without syncing or opening a pull request.
 - **The re-check shows a count greater than 0** → continue to step 4.
+
+### 4. Sync with the remote head branch
+
+Probe the remote head branch first, then choose the integration and push path. `<head-branch>` is the remote branch name from step 2; the local branch may differ, so every push names the refspec explicitly as `HEAD:refs/heads/<head-branch>`.
+
+```sh
+# 4a. Probe the remote head branch
+git ls-remote --heads origin <head-branch>
+```
+
+- **Output empty — the remote does not have `<head-branch>` → creation push.** Push the current branch's HEAD to the remote head branch, creating it:
+
+  ```sh
+  git push origin HEAD:refs/heads/<head-branch>
+  ```
+
+- **Output non-empty — the remote head branch exists → fetch, integrate, then push.** Fetch the remote head branch:
+
+  ```sh
+  git fetch origin <head-branch>
+  ```
+
+  Then test whether `origin/<head-branch>` is already an ancestor of `HEAD`:
+
+  ```sh
+  git merge-base --is-ancestor origin/<head-branch> HEAD
+  ```
+
+  - **Exit status 0** (`origin/<head-branch>` is already contained in `HEAD`, so the push fast-forwards) → plain push, with no history rewrite:
+
+    ```sh
+    git push origin HEAD:refs/heads/<head-branch>
+    ```
+
+  - **Non-zero exit status** (`HEAD` does not yet contain `origin/<head-branch>`) → rebase the current branch onto the remote head branch, then publish the rewritten history with a lease-guarded push:
+
+    ```sh
+    git rebase origin/<head-branch>
+    git push --force-with-lease origin HEAD:refs/heads/<head-branch>
+    ```
+
+  The lease-guarded push (`--force-with-lease`) belongs to this rebase path only: it is never the creation push, and it never runs when `git merge-base --is-ancestor` already succeeded.
+
+**Failure stop.** If the fetch, the rebase, or the push fails, stop and report the failing operation together with the repository state:
+
+- **`git fetch origin <head-branch>` fails** → report the failing fetch, show `git status`, and stop without rebasing, pushing, or opening a pull request.
+- **`git rebase origin/<head-branch>` conflicts or fails** → show `git status`, report the conflict and the repository state, and stop without aborting the conflicted rebase, without resetting the branch, without pushing, and without opening a pull request.
+- **The push fails** → report the failing push and its error output, show `git status`, and stop without retrying, resetting, or opening a pull request.
+
+In every failure case the sync step stops: show `git status`, report the failing operation, and stop without aborting a conflicted rebase, without resetting anything, and without opening a pull request.
