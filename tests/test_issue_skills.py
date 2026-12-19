@@ -8,6 +8,7 @@ order, or hard-coded IDs.
 
 from __future__ import annotations
 
+import datetime
 import json
 import os
 import re
@@ -532,6 +533,44 @@ exit 1''')
         next_step = re.search(r"^### \d+\. ", rest, re.M)
         return rest[: next_step.start()] if next_step else rest
 
+    def md_subsection(self, text: str, heading: str) -> str:
+        match = re.search(rf"^### {re.escape(heading)}[ \t]*$", text, re.M)
+        self.assertIsNotNone(match, f"missing subsection heading: {heading}")
+        rest = text[match.end():]
+        next_heading = re.search(r"^#{2,3} ", rest, re.M)
+        return rest[: next_heading.start()] if next_heading else rest
+
+    def dependency_doc(self) -> str:
+        path = ROOT / "docs" / "skill-dependencies.md"
+        self.assertTrue(path.is_file(), f"missing dependency document: {path}")
+        return path.read_text()
+
+    def skill_inventory_order(self) -> list[str]:
+        # `ls skills/` order, excluding the shared non-skill `lib/` directory.
+        return sorted(path.name for path in SKILLS.iterdir() if path.is_dir() and path.name != "lib")
+
+    def local_config_skills(self) -> list[tuple[str, str | None]]:
+        config = (ROOT / "config.yaml").read_text()
+        lines = config.splitlines()
+        try:
+            start = lines.index("  - repo: ./") + 1
+        except ValueError:
+            self.fail("missing local repository block: '  - repo: ./'")
+        entries: list[list[str | None]] = []
+        current: list[str | None] | None = None
+        for line in lines[start:]:
+            if line.startswith("  - ") or (line and not line.startswith(" ")):
+                break
+            name_match = re.match(r"^      - name: (\S+)$", line)
+            if name_match:
+                current = [name_match.group(1), None]
+                entries.append(current)
+                continue
+            state_match = re.match(r"^        state: (\S+)$", line)
+            if state_match and current is not None:
+                current[1] = state_match.group(1)
+        return [(name, state) for name, state in entries if name is not None]
+
     def test_wt_github_pr_frontmatter_arguments_and_validation_stops(self) -> None:
         text = self.wt_github_pr_text()
         frontmatter = self.frontmatter_block(text)
@@ -868,6 +907,81 @@ exit 1''')
             ),
         )
         self.assertIsNone(re.search(r"skills/wt-(?:commit|rebase)", outside))
+
+    # ------------------------------------------------------------------
+    # wt-github-pr: registration and dependency documentation parity
+    # ------------------------------------------------------------------
+
+    def test_wt_github_pr_config_registers_local_skill_in_order(self) -> None:
+        entries = self.local_config_skills()
+        names = [name for name, _ in entries]
+        self.assertIn("wt-github-pr", names, "wt-github-pr missing from the local repo block")
+        index = names.index("wt-github-pr")
+        self.assertEqual(dict(entries)["wt-github-pr"], "installed")
+        self.assertGreater(index, 0, "wt-github-pr has no preceding wt-commit entry")
+        self.assertLess(index, len(names) - 1, "wt-github-pr has no following wt-rebase entry")
+        self.assertEqual(names[index - 1], "wt-commit")
+        self.assertEqual(names[index + 1], "wt-rebase")
+
+    def test_wt_github_pr_dependency_doc_inventory_order_parity(self) -> None:
+        doc = self.dependency_doc()
+        expected = self.skill_inventory_order()
+
+        matrix = self.md_section(doc, "1. Summary matrix")
+        matrix_rows = re.findall(r"^\| `([^`]+)` \|", matrix, re.M)
+        self.assertEqual(matrix_rows, expected)
+        self.assertIn(
+            "| `wt-github-pr` | — none | `wt-commit` (required) | `git` (required), `gh` (required) | — none | — none |",
+            matrix.splitlines(),
+        )
+
+        reference = self.md_section(doc, "3. Per-skill reference")
+        headings = re.findall(r"^### (.+?)\s*$", reference, re.M)
+        self.assertEqual(headings, expected)
+
+        section = self.md_subsection(doc, "wt-github-pr")
+        self.assertIn("`git`", section)
+        self.assertIn("`gh`", section)
+        self.assertIn("`wt-commit`", section)
+
+    def test_wt_github_pr_dependency_doc_shared_binaries_and_counts_parity(self) -> None:
+        doc = self.dependency_doc()
+        self.assertEqual(len(self.skill_inventory_order()), 14)
+
+        shared = self.md_subsection(doc, "Shared binaries")
+        git_row = next((line for line in shared.splitlines() if line.startswith("| `git` |")), None)
+        self.assertIsNotNone(git_row, "missing git shared-binaries row")
+        self.assertIn("`wt-github-pr`", git_row.split("|")[2])
+        gh_row = next((line for line in shared.splitlines() if line.startswith("| `gh` |")), None)
+        self.assertIsNotNone(gh_row, "missing gh shared-binaries row")
+        self.assertEqual(
+            gh_row,
+            "| `gh` | `wt-github-pr` | syncing the head branch and creating the PR |",
+        )
+
+        for statement in (
+            "prerequisites of the 14 local skills",
+            "`ls skills/` yields 14 skill directories plus `lib/`",
+            "| `./` (this repository, `provider.type: local`) | the 14 local skills |",
+            "ten of the fourteen local skills are installed",
+            "14 headings and 14 matrix rows against `ls skills/`",
+        ):
+            self.assertIn(statement, doc)
+
+        self.assertNotRegex(doc, r"(?i)\bthirteen\b")
+        self.assertNotRegex(doc, r"\b13 (?:local skills|skill directories|headings|matrix rows)\b")
+
+    def test_wt_github_pr_dependency_doc_stamp_is_current(self) -> None:
+        doc = self.dependency_doc()
+        match = re.search(
+            r"^Verified against base commit `([0-9a-f]{7,})` on (\d{4}-\d{2}-\d{2}) \(UTC\) — inventory reproduced with `ls skills/`\.$",
+            doc,
+            re.M,
+        )
+        self.assertIsNotNone(match, "missing or malformed verification stamp line")
+        _, stamp_date = match.groups()
+        datetime.date.fromisoformat(stamp_date)
+        self.assertNotEqual(stamp_date, "2026-12-15", "verification stamp date is stale")
 
 
 if __name__ == "__main__":

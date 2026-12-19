@@ -61,7 +61,7 @@
   - Done when the new tests pass against `skills/wt-github-pr/SKILL.md` and fail if a required token, ordering, prohibition, or non-interactive statement is violated or removed.
   - _Requirements: 7.3, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 2.1, 2.2, 2.3, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 6.1, 6.2, 6.3, 6.4_
 
-- [ ] 5. Add parity tests for registration and dependency documentation
+- [x] 5. Add parity tests for registration and dependency documentation
   - _Boundary: tests/test_issue_skills.py registration and docs parity assertions_
   - _Depends: 2, 3, 4_
   - Must run after task 4: tasks 4 and 5 both edit `tests/test_issue_skills.py` (`IssueSkillBehaviorTests`), so they never run concurrently.
