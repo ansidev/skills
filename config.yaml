@@ -285,5 +285,7 @@ skills:
         state: installed
       - name: wt-commit
         state: installed
+      - name: wt-github-pr
+        state: installed
       - name: wt-rebase
         state: installed

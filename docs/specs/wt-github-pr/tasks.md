@@ -34,7 +34,7 @@
     - Done when the PR step names the explicit flags, the stdin body path, the title/body derivation rules, the URL report, the verbatim-error/no-retry rule, and the non-interactive statement, and the Safety rules block states every prohibition above without any workflow step invoking them.
     - _Requirements: 4.4, 4.6, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 6.1, 6.2, 6.3, 6.4_
 
-- [ ] 2. Register the skill in the local installer configuration
+- [x] 2. Register the skill in the local installer configuration
   - _Boundary: config.yaml local registration_
   - _Depends: 1_
   - Add `- name: wt-github-pr` with `state: installed` to the `repo: ./` local block, alphabetically between `wt-commit` and `wt-rebase`.
