@@ -50,3 +50,37 @@ Apply the validation rules in [Arguments](#arguments):
 - Missing or empty `--head-branch` or `--base-branch` → report the missing input with the usage `/wt-github-pr --head-branch <head-branch> --base-branch <base-branch>` and abort before any state-changing `git` or `gh` operation.
 - `head-branch` equal to `base-branch` → report the conflict and stop.
 - Resolve the base ref: local `<base-branch>` if it resolves, else `origin/<base-branch>`; if neither resolves → report it and stop.
+
+### 3. Commit gate
+
+A commit belongs to the current local worktree when the current branch has at least one commit unique to it compared with the base branch. Define "no commit belongs to the worktree" as the commit count being `0`:
+
+```sh
+git rev-list --count <base-ref>..HEAD
+git status --porcelain
+```
+
+Use the resolved `<base-ref>` from step 2. Evaluate the count and branch on it:
+
+- **Count greater than 0** (commits are present in `<base-ref>..HEAD`) → skip the gate and continue to step 4. Do not ask the auto-commit question.
+- **Count equal to 0 and `git status --porcelain` is empty** (clean worktree, nothing to commit) → report that the worktree has no commit and no uncommitted changes, and stop immediately without syncing or opening a pull request.
+- **Count equal to 0 and `git status --porcelain` is non-empty** (uncommitted changes exist) → ask the user whether to commit the changes automatically, using exactly one `ask_user_question` question of type `radio`:
+
+  ```json
+  {
+    "type": "radio",
+    "question": "This branch has no commits compared with <base-branch> yet, but the worktree has uncommitted changes. Commit them automatically with `wt-commit`?",
+    "options": ["Yes", "No"],
+    "allowOther": false
+  }
+  ```
+
+  - The question offers exactly two options, `"Yes"` and `"No"`, sets `allowOther: false`, and omits `default` (no default option). Ask it once.
+  - **`"Yes"`** → invoke the sibling skill `wt-commit` to commit the worktree changes, then re-evaluate the commit gate as described under "After `wt-commit`" below.
+  - **`"No"`, cancelled, unanswered, invalid, or failed question** → abort immediately with no side effects: no commit, no push, and no pull request. Report the outcome and stop; do not sync and do not ask again.
+
+After `wt-commit`:
+
+- **The `wt-commit` invocation fails** → report the failure and stop without syncing or opening a pull request.
+- **Re-check: `git rev-list --count <base-ref>..HEAD` is still 0** (the count is still `0` after `wt-commit` returned) → report that no commit was created and stop without syncing or opening a pull request.
+- **The re-check shows a count greater than 0** → continue to step 4.

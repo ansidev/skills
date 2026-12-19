@@ -9,7 +9,7 @@
     - Done when the file exists with the three frontmatter keys in order and its workflow opens with the `gh` check before the arguments section, naming both flags, the usage abort, the equal-branch stop, and the base-ref stop.
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 2.1, 2.2, 2.3_
 
-  - [ ] 1.2 Encode the commit gate
+  - [x] 1.2 Encode the commit gate
     - _Boundary: skills/wt-github-pr/SKILL.md_
     - Define "no commit belongs to the worktree" as `git rev-list --count <base-ref>..HEAD` equal to 0.
     - Clean worktree (`git status --porcelain` empty) stops with a report; dirty worktree asks one `ask_user_question` `radio` with exactly `"Yes"`/`"No"`, `allowOther: false`, no default; `"Yes"` invokes skill `wt-commit`; `"No"`, cancelled, unanswered, invalid, or failed question aborts with no side effects; commits present skip the gate.
