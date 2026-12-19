@@ -488,5 +488,387 @@ exit 1''')
         self.assertEqual(detected["op"], "detect")
 
 
+    # ------------------------------------------------------------------
+    # wt-github-pr: static contract of the skill instructions
+    # ------------------------------------------------------------------
+
+    def wt_github_pr_text(self) -> str:
+        path = SKILLS / "wt-github-pr" / "SKILL.md"
+        self.assertTrue(path.is_file(), f"missing skill file: {path}")
+        return path.read_text()
+
+    def frontmatter_block(self, text: str) -> str:
+        self.assertTrue(text.startswith("---\n"), "missing frontmatter opener")
+        closing = text.find("\n---\n", 4)
+        self.assertNotEqual(closing, -1, "missing frontmatter closer")
+        return text[4:closing]
+
+    def frontmatter_keys(self, text: str) -> list[str]:
+        return [
+            line.split(":", 1)[0]
+            for line in self.frontmatter_block(text).splitlines()
+            if line and not line[0].isspace()
+        ]
+
+    def md_section(self, text: str, heading: str) -> str:
+        match = re.search(rf"^## {re.escape(heading)}[ \t]*$", text, re.M)
+        self.assertIsNotNone(match, f"missing section heading: {heading}")
+        rest = text[match.end():]
+        next_section = re.search(r"^## ", rest, re.M)
+        return rest[: next_section.start()] if next_section else rest
+
+    def md_without_section(self, text: str, heading: str) -> str:
+        match = re.search(rf"^## {re.escape(heading)}[ \t]*$", text, re.M)
+        self.assertIsNotNone(match, f"missing section heading: {heading}")
+        rest = text[match.end():]
+        next_section = re.search(r"^## ", rest, re.M)
+        end = match.end() + next_section.start() if next_section else len(text)
+        return text[: match.start()] + text[end:]
+
+    def workflow_step(self, workflow: str, number: int) -> str:
+        match = re.search(rf"^### {number}\. .+$", workflow, re.M)
+        self.assertIsNotNone(match, f"missing workflow step {number}")
+        rest = workflow[match.end():]
+        next_step = re.search(r"^### \d+\. ", rest, re.M)
+        return rest[: next_step.start()] if next_step else rest
+
+    def test_wt_github_pr_frontmatter_arguments_and_validation_stops(self) -> None:
+        text = self.wt_github_pr_text()
+        frontmatter = self.frontmatter_block(text)
+
+        # 1.1 presence, frontmatter identity, and key order parity with siblings
+        keys = self.frontmatter_keys(text)
+        self.assertEqual(keys, ["name", "description", "license"])
+        for sibling in ("wt-commit", "wt-rebase"):
+            sibling_text = (SKILLS / sibling / "SKILL.md").read_text()
+            self.assertEqual(keys, self.frontmatter_keys(sibling_text))
+        self.assertIn("name: wt-github-pr", frontmatter)
+        self.assertIn("license: MIT", frontmatter)
+        description_match = re.search(r"^description: .+$", frontmatter, re.M)
+        self.assertIsNotNone(description_match)
+        description = description_match.group(0)
+        self.assertIn(
+            "/wt-github-pr --head-branch <head-branch> --base-branch <base-branch>",
+            description,
+        )
+        self.assertIn("invoked as", description.lower())
+        self.assertIn("sync a branch", description)
+        self.assertIn("GitHub pull request", description)
+
+        # 1.2 argument tokens, both flag forms
+        arguments = self.md_section(text, "Arguments")
+        for token in (
+            "`--head-branch`",
+            "`-h <head-branch>`",
+            "`--head-branch=<head-branch>`",
+            "`--base-branch`",
+            "`-b <base-branch>`",
+            "`--base-branch=<base-branch>`",
+            "`--flag value`",
+            "`--flag=value`",
+        ):
+            self.assertIn(token, arguments)
+
+        # 1.3 input meanings
+        self.assertIn("the remote branch name of the pull request", arguments)
+        self.assertIn("the base branch of the pull request", arguments)
+        self.assertIn("The current local branch may differ from `head-branch`", arguments)
+
+        # 1.4 missing/empty input reports usage and aborts without state changes
+        self.assertIn(
+            "Missing `--head-branch` or `--base-branch`, or a flag with no value (empty)",
+            arguments,
+        )
+        self.assertIn("report the missing input with usage guidance", arguments)
+        self.assertIn(
+            "/wt-github-pr --head-branch <head-branch> --base-branch <base-branch>",
+            arguments,
+        )
+        self.assertIn(
+            "abort without running any `git` or `gh` operation that changes state",
+            arguments,
+        )
+
+        # 1.5 equal head/base stops before sync or PR
+        self.assertIn("`head-branch` equal to `base-branch`", arguments)
+        self.assertIn(
+            "report the conflict and stop before syncing or opening a pull request",
+            arguments,
+        )
+
+        # 1.6 base-ref resolution stops when unresolvable
+        self.assertIn("`git rev-parse --verify --quiet <base-branch>^{commit}`", arguments)
+        self.assertIn(
+            "`git rev-parse --verify --quiet origin/<base-branch>^{commit}`",
+            arguments,
+        )
+        self.assertIn(
+            "if neither resolves → report it and stop before syncing or opening a pull request",
+            arguments,
+        )
+
+        # The same validation stops are applied as workflow step 2
+        workflow = self.md_section(text, "Workflow")
+        step_two = self.workflow_step(workflow, 2)
+        self.assertIn("Missing or empty `--head-branch` or `--base-branch`", step_two)
+        self.assertIn("abort before any state-changing `git` or `gh` operation", step_two)
+        self.assertIn("`head-branch` equal to `base-branch` → report the conflict and stop", step_two)
+        self.assertIn("if neither resolves → report it and stop", step_two)
+
+    def test_wt_github_pr_checks_gh_prerequisite_before_arguments(self) -> None:
+        text = self.wt_github_pr_text()
+        prerequisite = self.md_section(text, "Prerequisite")
+        workflow = self.md_section(text, "Workflow")
+
+        # 2.1 gh CLI documented as a prerequisite
+        self.assertIn("`gh` CLI (`https://cli.github.com/`)", prerequisite)
+        self.assertIn("`command -v gh`", prerequisite)
+
+        # 2.3 missing gh reports, asks for a manual install, and stops immediately
+        self.assertIn("ask the user to install `gh` manually", prerequisite)
+        self.assertIn("stop immediately", prerequisite)
+        self.assertIn("Run no other workflow step", prerequisite)
+        self.assertIn(
+            "no argument validation, no commit gate, no sync, and no pull request creation",
+            prerequisite,
+        )
+
+        # 2.2 the gh check is workflow step 1, before argument validation.
+        # Index order is scoped to the workflow body: the frontmatter
+        # description also contains the invocation string with both flags.
+        headings = re.findall(r"^### \d+\. (.+)$", workflow, re.M)
+        self.assertGreaterEqual(len(headings), 2)
+        self.assertIn("gh", headings[0])
+        self.assertIn("arguments", headings[1].lower())
+        gh_check = workflow.index("command -v gh")
+        step_two = workflow.index("### 2.")
+        argument_token = workflow.index("--head-branch")
+        self.assertLess(workflow.index("### 1."), gh_check)
+        self.assertLess(gh_check, step_two)
+        self.assertLess(gh_check, argument_token)
+
+        step_one = self.workflow_step(workflow, 1)
+        self.assertIn("command -v gh", step_one)
+        self.assertIn("ask the user to install `gh` manually", step_one)
+        self.assertIn("stop immediately", step_one)
+        self.assertIn("Do not run step 2 or any later step", step_one)
+        self.assertIn(
+            "no argument validation, no commit gate, no sync, and no pull request",
+            step_one,
+        )
+
+    def test_wt_github_pr_commit_gate_contract(self) -> None:
+        text = self.wt_github_pr_text()
+        workflow = self.md_section(text, "Workflow")
+        gate = self.workflow_step(workflow, 3)
+
+        # 3.1 definition of an empty branch
+        self.assertIn('"no commit belongs to the worktree"', gate)
+        self.assertIn("commit count being `0`", gate)
+        self.assertIn("git rev-list --count <base-ref>..HEAD", gate)
+        self.assertIn("git status --porcelain", gate)
+
+        # 3.2 clean empty worktree stops
+        self.assertIn("clean worktree, nothing to commit", gate)
+        self.assertIn("report that the worktree has no commit and no uncommitted changes", gate)
+        self.assertIn("stop immediately without syncing or opening a pull request", gate)
+
+        # 3.3 one radio ask_user_question with the exact question shape
+        self.assertIn("exactly one `ask_user_question` question of type `radio`", gate)
+        question_match = re.search(r"```json\n(.*?)```", gate, re.S)
+        self.assertIsNotNone(question_match, "missing ask_user_question JSON block")
+        question = json.loads(question_match.group(1))
+        self.assertEqual(question.get("type"), "radio")
+        self.assertEqual(question.get("options"), ["Yes", "No"])
+        self.assertIs(question.get("allowOther"), False)
+        self.assertNotIn("default", question)
+        self.assertIn("wt-commit", question.get("question", ""))
+        self.assertIn('exactly two options, `"Yes"` and `"No"`', gate)
+        self.assertIn("sets `allowOther: false`", gate)
+        self.assertIn("omits `default`", gate)
+        self.assertIn("Ask it once", gate)
+
+        # 3.4 "Yes" invokes wt-commit and re-evaluates the gate
+        self.assertIn('**`"Yes"`** → invoke the sibling skill `wt-commit`', gate)
+        self.assertIn("re-evaluate the commit gate", gate)
+
+        # 3.5 "No" / cancelled / unanswered / invalid / failed aborts with no side effects
+        self.assertIn('**`"No"`, cancelled, unanswered, invalid, or failed question**', gate)
+        self.assertIn("abort immediately with no side effects", gate)
+        self.assertIn("no commit, no push, and no pull request", gate)
+        self.assertIn("do not sync and do not ask again", gate)
+
+        # 3.6 commits present skip the gate
+        self.assertIn("Count greater than 0", gate)
+        self.assertIn("skip the gate and continue to step 4", gate)
+        self.assertIn("Do not ask the auto-commit question", gate)
+
+        # 3.7 wt-commit failure and post-wt-commit re-check stop
+        self.assertIn("**The `wt-commit` invocation fails**", gate)
+        self.assertIn(
+            "report the failure and stop without syncing or opening a pull request",
+            gate,
+        )
+        self.assertIn("**Re-check: `git rev-list --count <base-ref>..HEAD` is still 0**", gate)
+        self.assertIn("the count is still `0` after `wt-commit` returned", gate)
+        self.assertIn(
+            "report that no commit was created and stop without syncing or opening a pull request",
+            gate,
+        )
+
+    def test_wt_github_pr_sync_and_push_paths(self) -> None:
+        text = self.wt_github_pr_text()
+        workflow = self.md_section(text, "Workflow")
+        sync = self.workflow_step(workflow, 4)
+
+        # 4.1 remote head absent -> creation push
+        self.assertIn("git ls-remote --heads origin <head-branch>", sync)
+        self.assertIn("creation push", sync)
+        self.assertIn("git push origin HEAD:refs/heads/<head-branch>", sync)
+
+        # 4.2 remote head present -> fetch, integrate, push
+        self.assertIn("git fetch origin <head-branch>", sync)
+        self.assertIn("git merge-base --is-ancestor origin/<head-branch> HEAD", sync)
+        self.assertIn("git rebase origin/<head-branch>", sync)
+        self.assertIn("git push --force-with-lease origin HEAD:refs/heads/<head-branch>", sync)
+        self.assertLess(
+            sync.index("git ls-remote --heads origin <head-branch>"),
+            sync.index("git push origin HEAD:refs/heads/<head-branch>"),
+        )
+        self.assertLess(
+            sync.index("git fetch origin <head-branch>"),
+            sync.index("git merge-base --is-ancestor origin/<head-branch> HEAD"),
+        )
+        self.assertLess(
+            sync.index("git merge-base --is-ancestor origin/<head-branch> HEAD"),
+            sync.index("git rebase origin/<head-branch>"),
+        )
+        self.assertLess(
+            sync.index("git rebase origin/<head-branch>"),
+            sync.index("git push --force-with-lease origin HEAD:refs/heads/<head-branch>"),
+        )
+
+        # 4.3 plain push on fast-forward, lease-guarded only on the rebase path
+        self.assertIn("so the push fast-forwards", sync)
+        self.assertIn("plain push, with no history rewrite", sync)
+        self.assertIn("lease-guarded push", sync)
+        self.assertIn("belongs to this rebase path only", sync)
+        self.assertIn("never the creation push", sync)
+        self.assertIn("never runs when `git merge-base --is-ancestor` already succeeded", sync)
+
+        # 4.5 fetch, rebase, or push failure stops and reports
+        self.assertIn("**Failure stop.**", sync)
+        self.assertIn("`git fetch origin <head-branch>` fails", sync)
+        self.assertIn("`git rebase origin/<head-branch>` conflicts or fails", sync)
+        self.assertIn("**The push fails**", sync)
+        self.assertIn("show `git status`", sync)
+        self.assertIn("report the failing operation", sync)
+        self.assertIn("without aborting the conflicted rebase", sync)
+        self.assertIn("without resetting", sync)
+        self.assertIn("without opening a pull request", sync)
+
+    def test_wt_github_pr_creates_pull_request_non_interactively(self) -> None:
+        text = self.wt_github_pr_text()
+        workflow = self.md_section(text, "Workflow")
+        pr = self.workflow_step(workflow, 5)
+
+        # 5.1 gh pr create with explicit head/base/title/body flags
+        self.assertIn(
+            'gh pr create --head <head-branch> --base <base-branch> --title "<title>" --body-file - <<\'EOF\'',
+            pr,
+        )
+        for flag in ("--head", "--base", "--title", "--body-file -"):
+            self.assertIn(flag, pr)
+
+        # 5.2 title derivation from the branch commits
+        self.assertIn("git log --format=%s <base-ref>..HEAD", pr)
+        self.assertIn("Exactly one commit", pr)
+        self.assertIn("subject as-is", pr)
+        self.assertIn("Multiple commits", pr)
+        self.assertIn("Conventional Commits title", pr)
+        self.assertIn("`<type>(<scope>): <summary>`", pr)
+
+        # 5.3 body derivation: commit subjects plus changed-files summary
+        self.assertIn("bullet list of the commit subjects", pr)
+        self.assertIn("changed-files summary", pr)
+        self.assertIn("git diff --stat <base-ref>..HEAD", pr)
+
+        # 5.4 non-interactive guarantee
+        self.assertIn("pipe the body through stdin with a heredoc", pr)
+        self.assertIn("never opens an editor or prompts", pr)
+        self.assertIn("**Non-interactive guarantee.**", pr)
+        self.assertIn("No workflow step may leave `gh` or `git` waiting on interactive input", pr)
+        self.assertIn("explicit non-interactive arguments", pr)
+        self.assertIn("no prompt, editor, template chooser, or confirmation can appear", pr)
+
+        # 5.5 report the resulting pull request URL
+        self.assertIn("**Report the URL.**", pr)
+        self.assertIn("report the pull request URL printed by `gh`", pr)
+
+        # 5.6 failure is reported verbatim, with no blind retry and no success claim
+        self.assertIn("If `gh pr create` fails, report the error output verbatim and stop.", pr)
+        self.assertIn("Do not retry blindly", pr)
+        self.assertIn("do not claim that the pull request was created", pr)
+
+    def test_wt_github_pr_safety_rules_and_prohibition_scope(self) -> None:
+        text = self.wt_github_pr_text()
+        safety = self.md_section(text, "Safety rules")
+        outside = self.md_without_section(text, "Safety rules")
+
+        # Safety rules block states every prohibition and scope boundary
+        self.assertIn(
+            "No workflow step may present any prohibited command below as an allowed invocation.",
+            safety,
+        )
+        self.assertIn("Never run a bare `git push --force` or `-f`", safety)
+        self.assertIn("`git push --force-with-lease origin HEAD:refs/heads/<head-branch>`", safety)
+        self.assertIn("Never push to, or otherwise modify, the base branch", safety)
+        self.assertIn("Never run `git reset --hard`", safety)
+        self.assertIn("Use the `gh` CLI only. Never invoke the `gh-axi` skill.", safety)
+        self.assertIn("GitHub hosting only", safety)
+        self.assertIn("GitLab or Bitbucket", safety)
+        self.assertIn("Never perform automatic pull request review, merge, or issue linking.", safety)
+        self.assertIn("No edits to other local skills", safety)
+        self.assertIn("never edit `wt-commit`, `wt-rebase`", safety)
+        self.assertIn("it is never modified", safety)
+
+        # 4.4 no workflow step allows an unguarded force push (lease form is allowed)
+        self.assertIsNone(
+            re.search(r"git\s+push[^\n]*--force(?!-with-lease)", outside),
+            "unguarded --force push is allowed outside the Safety rules block",
+        )
+        self.assertIsNone(
+            re.search(r"git\s+push\s+-f\b", outside),
+            "unguarded -f push is allowed outside the Safety rules block",
+        )
+        self.assertIn("git push --force-with-lease origin HEAD:refs/heads/<head-branch>", outside)
+
+        # 4.6 no workflow step pushes to the base branch
+        push_lines = [line for line in outside.splitlines() if re.search(r"\bgit\s+push\b", line)]
+        self.assertTrue(push_lines, "expected push commands in the workflow body")
+        for line in push_lines:
+            self.assertIn("HEAD:refs/heads/<head-branch>", line)
+            self.assertNotIn("<base-branch>", line)
+        self.assertIn("no step pushes to or modifies `base-branch`", outside)
+
+        # No workflow step allows git reset --hard
+        self.assertIsNone(re.search(r"git\s+reset\s+--hard", outside))
+
+        # 6.2 no workflow step invokes gh-axi
+        self.assertIsNone(re.search(r"gh-axi", outside))
+
+        # 6.3 no workflow step handles non-GitHub hosts
+        self.assertIsNone(re.search(r"(?i)gitlab|bitbucket", outside))
+
+        # 6.1 no workflow step edits another local skill
+        self.assertIsNone(
+            re.search(
+                r"(?i)\b(?:edit|modify|write|patch)\b[^\n]*\bwt-(?:commit|rebase)\b",
+                outside,
+            ),
+        )
+        self.assertIsNone(re.search(r"skills/wt-(?:commit|rebase)", outside))
+
+
 if __name__ == "__main__":
     unittest.main()

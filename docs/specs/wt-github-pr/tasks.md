@@ -51,7 +51,7 @@
   - Done when `docs/skill-dependencies.md` has the matrix row and `### wt-github-pr` heading in `ls skills/` order, the `gh` shared-binaries row, all five count statements read 14 (including Known-gaps "ten of the fourteen"), no stale "thirteen" local-skill statement remains, and the stamp shows the authoring-time base commit and UTC date in that exact punctuation.
   - _Requirements: 7.2_
 
-- [ ] 4. Add contract tests for the skill instructions
+- [x] 4. Add contract tests for the skill instructions
   - _Boundary: tests/test_issue_skills.py skill-contract assertions_
   - _Depends: 1_
   - Add static assertions in `IssueSkillBehaviorTests` covering: frontmatter and presence (1.1); argument tokens and documentation (1.2, 1.3); validation stops (1.4, 1.5, 1.6); `gh` prerequisite tokens and index order before argument validation (2.1, 2.2, 2.3); commit gate tokens, question shape, failure stops, and re-check rule (3.1–3.7); sync/push paths and failure stop (4.1–4.3, 4.5); PR flags, `--body-file`, non-interactive literal, title/body derivation, URL report, and failure reporting (5.1–5.6).
