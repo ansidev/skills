@@ -1,6 +1,6 @@
 # wt-github-pr — Tasks
 
-- [ ] 1. Author the `wt-github-pr` skill document
+- [x] 1. Author the `wt-github-pr` skill document
   - [x] 1.1 Establish the skill frontmatter, arguments, and `gh` prerequisite
     - _Boundary: skills/wt-github-pr/SKILL.md_
     - Create `skills/wt-github-pr/SKILL.md` with frontmatter in order `name: wt-github-pr`, a `description` containing `/wt-github-pr --head-branch <head-branch> --base-branch <base-branch>` and trigger signals for syncing a branch and opening a GitHub pull request, and `license: MIT`.
@@ -25,7 +25,7 @@
     - Done when the sync step names the probe, both push paths, the lease-guarded push only on the rebase path, and the failure stop (including showing `git status` and not aborting a conflicted rebase).
     - _Requirements: 4.1, 4.2, 4.3, 4.5_
 
-  - [ ] 1.4 Encode pull request creation and the safety rules
+  - [x] 1.4 Encode pull request creation and the safety rules
     - _Boundary: skills/wt-github-pr/SKILL.md_
     - Derive the title (single commit subject as-is; multiple → Conventional Commits title) and body (commit subject bullets + `git diff --stat <base-ref>..HEAD` summary) from commits in `<base-ref>..HEAD`.
     - Run `gh pr create --head <head-branch> --base <base-branch> --title "<title>" --body-file -` with the body piped via stdin heredoc; report the printed PR URL; on failure report the error verbatim with no blind retry and no success claim.

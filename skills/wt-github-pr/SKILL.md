@@ -31,6 +31,18 @@ Validation rules (applied in workflow step 2, after the `gh` check):
 - `head-branch` equal to `base-branch` → report the conflict and stop before syncing or opening a pull request.
 - Base-ref resolution: use the local `<base-branch>` when `git rev-parse --verify --quiet <base-branch>^{commit}` resolves, otherwise `origin/<base-branch>` when `git rev-parse --verify --quiet origin/<base-branch>^{commit}` resolves; if neither resolves → report it and stop before syncing or opening a pull request.
 
+## Safety rules
+
+These prohibitions apply to every step of this skill. No workflow step may present any prohibited command below as an allowed invocation.
+
+- Never run a bare `git push --force` or `-f` (an unguarded force push), under any circumstance. The only force-shaped push this skill allows is `git push --force-with-lease origin HEAD:refs/heads/<head-branch>` on step 4's rebase path, and it is never the creation push.
+- Never push to, or otherwise modify, the base branch (`<base-branch>`). The base branch is read-only for this skill: every push targets the remote head branch through `HEAD:refs/heads/<head-branch>`.
+- Never run `git reset --hard`. On a fetch, rebase, or push failure, stop, show `git status`, and report the failing operation instead of resetting or aborting the rebase.
+- Use the `gh` CLI only. Never invoke the `gh-axi` skill.
+- GitHub hosting only: do not handle non-GitHub hosts such as GitLab or Bitbucket.
+- Never perform automatic pull request review, merge, or issue linking.
+- No edits to other local skills: never edit `wt-commit`, `wt-rebase`, or any other existing local skill. Sibling skill `wt-commit` is only invoked through the commit gate; it is never modified.
+
 ## Workflow
 
 ### 1. Check the `gh` prerequisite (always first)
@@ -134,3 +146,43 @@ git ls-remote --heads origin <head-branch>
 - **The push fails** → report the failing push and its error output, show `git status`, and stop without retrying, resetting, or opening a pull request.
 
 In every failure case the sync step stops: show `git status`, report the failing operation, and stop without aborting a conflicted rebase, without resetting anything, and without opening a pull request.
+
+### 5. Create the pull request
+
+Derive the title and the body from the commits unique to the current branch compared with the base branch — the `<base-ref>..HEAD` range, using the `<base-ref>` resolved in step 2 — then open the pull request with `gh pr create`.
+
+**Commit subjects.**
+
+```sh
+git log --format=%s <base-ref>..HEAD
+```
+
+**Title.** Follow Conventional Commits:
+
+- **Exactly one commit in `<base-ref>..HEAD`** → use that single commit's subject as-is; do not rewrite, re-prefix, or reformat it.
+- **Multiple commits in `<base-ref>..HEAD`** → synthesize a Conventional Commits title of the form `<type>(<scope>): <summary>` (for example `feat(wt-github-pr): open pull request non-interactively`), taking the dominant commit type and scope across the commit subjects and summarizing the change.
+
+**Body.** Build the Markdown body from the branch's commits and the diff against the base branch:
+
+- a bullet list of the commit subjects, one `- <subject>` bullet per commit returned by `git log --format=%s <base-ref>..HEAD`, and
+- a changed-files summary taken from the diff stat:
+
+```sh
+git diff --stat <base-ref>..HEAD
+```
+
+**Create the pull request non-interactively.** Pass every value explicitly and pipe the body through stdin with a heredoc so `gh` never opens an editor or prompts:
+
+```sh
+gh pr create --head <head-branch> --base <base-branch> --title "<title>" --body-file - <<'EOF'
+<body>
+EOF
+```
+
+**Non-interactive guarantee.** No workflow step may leave `gh` or `git` waiting on interactive input. `gh` is always invoked with explicit non-interactive arguments (`--head`, `--base`, `--title`, and `--body-file -`, with the body supplied through the stdin heredoc), so no prompt, editor, template chooser, or confirmation can appear.
+
+**Report the URL.** When `gh pr create` succeeds, report the pull request URL printed by `gh`.
+
+**Failure.** If `gh pr create` fails, report the error output verbatim and stop. Do not retry blindly — do not re-run `gh pr create` with the same or guessed arguments — and do not claim that the pull request was created.
+
+**Base branch untouched.** The pull request is opened with `--head <head-branch> --base <base-branch>`, and no step pushes to or modifies `base-branch`.
