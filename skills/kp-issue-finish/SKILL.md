@@ -13,14 +13,13 @@ Use this skill ONLY when the user explicitly asks to finish a kanpal issue, afte
 
 ## Arguments
 
-Invocation: `/kp-issue-finish --issue <issue-key> --base <base-branch> [--cancel] [--closeout-report] [-y]`
+Invocation: `/kp-issue-finish --issue <issue-key> --base <base-branch> [--cancel] [-y]`
 
 | Argument            | Required                          | Value                                                |
 | ------------------- | --------------------------------- | ---------------------------------------------------- |
 | `--issue`           | always                            | `<issue-key>`, e.g. `KAN-10`                         |
 | `--base`            | only when `--cancel` is NOT given | `<base-branch>`, e.g. `develop` or `origin/develop`  |
 | `--cancel`          | optional flag, takes no value     | when present, cancel the issue instead of merging it |
-| `--closeout-report` | optional flag, takes no value     | when present, enable `CLOSEOUT_REPORT.md` generation for this run |
 | `-y`                | optional flag, takes no value     | when present, proceed automatically without confirmation prompts, given all required inputs are provided |
 
 Parsing rules:
@@ -30,7 +29,6 @@ Parsing rules:
 - If `--issue` is missing or has no value, ask the user for the issue key (do not guess).
 - If `--cancel` is not given and `--base` is missing, ask the user for the base branch and get their confirmation (do not guess).
 - If `--cancel` is given, `--base` is ignored and not required.
-- `--closeout-report` is detected by its presence only. Resolve `CLOSEOUT_REPORT_ENABLED` in this order: the flag is present -> `true`; otherwise the repository settings file `<main-checkout>/.kp-issue-finish.json` key `closeout_report_enabled` when it is a boolean; otherwise `false` (disabled by default). `-y` never enables report generation; it uses the resolved setting.
 - `-y` is detected by its presence only. Set `AUTO_YES=true` when given, otherwise `false`.
 - When `AUTO_YES=true` and all required inputs (`--issue`, and `--base` unless `--cancel`) are provided, proceed automatically: skip the plan confirmation (Merge workflow step 1.1) and any other "confirm before continuing" prompt. Do not ask for approval, just run the workflow.
 - `-y` never bypasses the knowledge review gate (Rule 11) or the separate closure approval: those two confirmations are always asked.
@@ -49,7 +47,7 @@ Parsing rules:
 9. A completion report MUST list evidence or an explicit N/A result for every checklist item. It MUST NOT describe an incomplete checklist as completion.
 10. Knowledge MUST describe the issue's actual implementation (Rules: see Knowledge recording). NEVER derive the knowledge document from the closeout workflow itself (merge, rebase, commit, cleanup steps).
 11. NEVER set the issue status to `done` until the user has approved the generated knowledge (Knowledge review gate) and confirmed closure in a separate closure confirmation. `-y` never bypasses the knowledge review gate.
-12. NEVER create `CLOSEOUT_REPORT.md` unless report generation is enabled by `--closeout-report` or by the stored `closeout_report_enabled` preference.
+12. NEVER create any report file; all knowledge reports output to the terminal/window only. No file writing is performed as part of this skill.
 
 ## Closeout checklist
 
@@ -166,7 +164,7 @@ The skill may be started from ANY directory (main checkout, the worktree, or els
    2. Gather the implementation evidence from the branch and draft the knowledge document; then run the knowledge review gate (`ask_user_question` -> `Approve knowledge` / `Revise knowledge` / `Reject knowledge`) and the separate closure confirmation. On reject, stop without writing knowledge and without changing the status.
    3. On approval, use skill `add-knowledge` to write the draft into the OpenKnowledge base (via the `kb-okf` MCP), following its path and lint rules. Resolve the KB project slug from the current coding repository's basename, not from the issue-key prefix or tracker project. Issue notes live at the content-dir-relative path `projects/<repo-slug>/<issue-key-lowercase>-<slug>` (on disk `knowledge/projects/<repo-slug>/...`). NEVER write the path under `projects/kanpal/` unless the repository is actually kanpal, and never write it as `knowledge/projects/...` or `knowledge/knowledge/...`. If this step fails, warn, continue, and mention it in the report. Evidence to record: the knowledge document path (or update result) returned by the tool, the recorded review approval, or the explicit warning/N/A.
    4. Save the lessons learned to project memory and record the `memory_add`/`memory_search` outcome (or the warning fallback).
-   5. When `CLOSEOUT_REPORT_ENABLED=true` only: write `<main-checkout>/CLOSEOUT_REPORT.md` with the issue summary, timeline, outcomes, and the recorded approvals. When it is `false` (the default), NEVER create `CLOSEOUT_REPORT.md`; report it as N/A.
+   5. Report output: all knowledge reports output to the terminal/window only. No `CLOSEOUT_REPORT.md` file is written. Report this outcome as N/A (file writing not supported).
 6. Runtime cleanup and final verification item: run `bash <skill-directory>/lib/host-runtime workspace-lookup --issue <issue-key> --worktree-path <worktree-path>` for every managed runtime, regardless of who created the workspace. Only when the lookup result is `found`, run `workspace-close --issue <issue-key> --workspace-id <workspace-id>` (or `--terminal <address>` for each found terminal); it only closes the workspace in the runtime environment and does not touch git. When the lookup result is `not_found`, record "workspace not found" and do not call close. A lookup or close failure is incomplete: report it and do not claim completion. After cleanup, run `workspace-lookup` again as final verification: `not_found` confirms absence, `found` after a close attempt is incomplete. For `outside`, record runtime cleanup as N/A. Never touch workspaces belonging to other issues. Evidence to record: the cleanup lookup envelope, the close envelope when a close was attempted, and the final verification lookup envelope, or the `outside`/`unknown` classification.
 7. Git cleanup (only after merge is verified and runtime close is done; never gated on the Herdr check; use `git -C <main-checkout>` so the removal never targets a directory you are inside):
    1. Use `<worktree-path>` from step 1.2 (re-run `git -C <main-checkout> worktree list --porcelain` if unsure; if it is no longer listed, it was already removed).
@@ -196,10 +194,10 @@ Use this markdown template for every run so reports are comparable across runs:
 | 7 | Knowledge review gate | approved (decision logged) / REJECTED (closure halted) / MISSING (incomplete) | `ask_user_question` decision + separate closure confirmation evidence |
 | 8 | Lessons learned | saved (`memory_add` target project, tag `lessons-learned`) / warned (reason `<reason>`) / N/A | `memory_add` result and `memory_search` verification |
 | 9 | Runtime / host workspace | closed (workspace closed) / not found (workspace not found) / N/A (`outside`) / INCOMPLETE (lookup/close failed) | cleanup lookup + close (when attempted) + final verification lookup envelopes |
-| 10 | Closeout report | written (`<main-checkout>/CLOSEOUT_REPORT.md`) / N/A (disabled, `CLOSEOUT_REPORT_ENABLED=false`) | resolved `CLOSEOUT_REPORT_ENABLED` source (flag / `.kp-issue-finish.json` / default) |
-| 11 | Issue status (final) | done / unchanged (reason `<reason>`) | kanpal_update_issue result (when applicable) |
+| 10 | Issue status (final) | done / unchanged (reason `<reason>`) | kanpal_update_issue result (when applicable) |
 
 ### Evidence notes
 - <bullet per item, including the exact command or tool call and its key output>
 - Any incomplete or N/A items must be stated explicitly with the reason; do not paraphrase as completion.
+- Item 10 (Closeout report) is always N/A: no file writing is performed; all knowledge output goes to the terminal/window only. Do not create or reference `CLOSEOUT_REPORT.md`.
 ```
