@@ -380,6 +380,62 @@ exit 1''')
         self.assertFalse(lookup["ok"])
 
     # ------------------------------------------------------------------
+    # kp-issue-finish knowledge recording contract
+    # ------------------------------------------------------------------
+
+    def test_kp_issue_finish_knowledge_reflects_implementation(self) -> None:
+        text = (SKILLS / "kp-issue-finish" / "SKILL.md").read_text()
+        self.assertIn("## Knowledge recording", text)
+        self.assertIn("git -C <worktree-path> log --oneline", text)
+        self.assertIn("git -C <worktree-path> diff --stat", text)
+        self.assertIn("actual implementation", text)
+        self.assertIn("never describe the merge, rebase, commit, or cleanup", text)
+
+    def test_kp_issue_finish_knowledge_review_gate_blocks_closure(self) -> None:
+        text = (SKILLS / "kp-issue-finish" / "SKILL.md").read_text()
+        self.assertIn("## Knowledge review gate", text)
+        self.assertIn('ask_user_question', text)
+        self.assertIn("Approve knowledge", text)
+        self.assertIn("Revise knowledge", text)
+        self.assertIn("Reject knowledge", text)
+        self.assertIn("never bypasses the knowledge review gate", text)
+        self.assertIn("a separate closure confirmation", text)
+
+    def test_kp_issue_finish_closeout_report_is_opt_in(self) -> None:
+        text = (SKILLS / "kp-issue-finish" / "SKILL.md").read_text()
+        self.assertIn("--closeout-report", text)
+        self.assertIn("closeout_report_enabled", text)
+        self.assertIn(".kp-issue-finish.json", text)
+        self.assertIn("disabled by default", text)
+        self.assertIn("NEVER create `CLOSEOUT_REPORT.md`", text)
+
+    def test_kp_issue_finish_scope_detection_selects_template(self) -> None:
+        text = (SKILLS / "kp-issue-finish" / "SKILL.md").read_text()
+        self.assertIn("## Issue scope detection", text)
+        self.assertIn("keyword", text.lower())
+        self.assertIn("template", text)
+        self.assertIn("`generic` template", text)
+        self.assertIn("override", text)
+
+    def test_kp_issue_finish_lessons_learned_saved_to_project_memory(self) -> None:
+        text = (SKILLS / "kp-issue-finish" / "SKILL.md").read_text()
+        self.assertIn("## Lessons learned", text)
+        self.assertIn("memory_add", text)
+        self.assertIn('target: "project"', text)
+        self.assertIn("lessons-learned", text)
+        self.assertIn("append-only", text)
+        self.assertIn("warn", text.lower())
+
+    def test_kp_issue_finish_dependency_reference_lists_memory_tools(self) -> None:
+        text = (ROOT / "docs" / "skill-dependencies.md").read_text()
+        row = next(line for line in text.splitlines() if line.startswith("| `kp-issue-finish` |"))
+        self.assertIn("`memory_add`", row)
+        self.assertIn("`memory_search`", row)
+        section = text.split("### kp-issue-finish", 1)[1].split("### kp-issue-new", 1)[0]
+        self.assertIn("memory_add", section)
+        self.assertIn("lessons-learned", section)
+
+    # ------------------------------------------------------------------
     # kp-issue-rename: SKILL.md contract and script wrapper
     # ------------------------------------------------------------------
 

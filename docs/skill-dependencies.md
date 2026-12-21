@@ -66,7 +66,7 @@ claim marked unverifiable; at this verification point no such skill exists.
 | `ad-review-pr` | — none | `gh-axi` (optional) | `git` (required) | — none | — none |
 | `add-knowledge` | `kb-okf` (required) | `open-knowledge` (required) | — none | — none | — none |
 | `agent-read-session` | — none | — none | `find` (required), `python3` (required), `pi` (required), `opencode` (required) | — none | — none |
-| `kp-issue-finish` | `kanpal` (required) | `wt-rebase` (required), `add-knowledge` (required) | `bash` (required), `git` (required), `wt` (optional) | — none | vendored lib/host-runtime (required) |
+| `kp-issue-finish` | `kanpal` (required), `memory_add` (optional), `memory_search` (optional) | `wt-rebase` (required), `add-knowledge` (required) | `bash` (required), `git` (required), `wt` (optional) | — none | vendored lib/host-runtime (required) |
 | `kp-issue-new` | `kanpal` (required), `ask_user_question` (required) | `kiro-spec-tasks` (required), `kp-issue-plan` (required), `kp-issue-start` (required) | — none | — none | described in prose (required) |
 | `kp-issue-plan` | `kanpal` (required), `ask_user_question` (required) | `kiro-discovery` (required), `kiro-spec-init` (required), `kiro-spec-requirements` (required), `kiro-spec-design` (required), `kiro-spec-tasks` (required), `kp-issue-start` (required) | `bash` (required), `git` (required), `pi` (required), `zoxide` (required) | — none | vendored lib/host-runtime (required) |
 | `kp-issue-rename` | `kanpal` (required) | — none | `bash` (required), `git` (required), `python3` (required) | — none | vendored lib/host-runtime (required) |
@@ -354,6 +354,10 @@ Required:
 
 Optional:
 
+- `memory_add` and `memory_search` — Merge workflow step 5.4 saves the issue's
+  lessons learned to project memory (`target: "project"`, tagged
+  `lessons-learned`) and verifies they are retrievable; without them the skill
+  warns, continues, and records the warning instead of blocking the closure.
 - `wt` — the adapter uses `wt remove` when Worktrunk is present and plain
   `git worktree remove` plus `git branch -D` otherwise; cleanup succeeds either
   way with the same evidence.
