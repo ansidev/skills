@@ -21,7 +21,7 @@
   - _Boundary: ReferenceMigration_
   - _Depends: 1, 2_
   - _Requirements: 2.3, 4.1, 4.2, 4.3, 4.4_
-- [ ] 3.2 Migrate tests to exercise the shared assets
+- [x] 3.2 Migrate tests to exercise the shared assets
   - Point `test_host_runtime.py` at the canonical CLI and wrapper. Replace the test reading wrappers from the `new`, `start`, and `finish` directories with shared-wrapper behavioral coverage in 4.2. Collapse the detection precedence adapter tuple and the vendored diagnostics/redaction loop to one adapter, preserving behavioral assertions; replace the vendored-copy parity check with the uniqueness check in 4.2.
   - Update `test_issue_skills.py` helpers, callers, the exact planning `agent-start` prefix, rename adapter invocation and file existence checks for both adapter files, wrapper error expectations, and inventory fixtures. Change `skill_inventory_order()` to enumerate directories that contain `SKILL.md` instead of excluding a hard-coded `lib/` name, so it stays correct whether or not `skills/lib/` still exists at task 3.2; update the asserted inventory size to 16 and the five exact inventory text expectations to 16 local skills, 12 installed, no top-level `lib/`, and 16 headings/matrix rows. Point `test_kp_issue_plan_zoxide.py` at the shared importer and preserve its behavior checks.
   - Done when every affected behavioral test invokes or describes the shared asset, with legacy path fixtures ready to be removed at cutover.

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import shutil
@@ -12,7 +11,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-CLI = ROOT / "skills" / "lib" / "host-runtime"
+CLI = ROOT / "skills" / "kp-issue" / "lib" / "host-runtime"
 
 
 class HostRuntimeContractTests(unittest.TestCase):
@@ -83,25 +82,17 @@ class HostRuntimeContractTests(unittest.TestCase):
         self.stub("herdr-app", "exit 0")
         self.stub("hc", 'test "$1" = server && test "$2" = status')
 
-        adapters = (
-            CLI,
-            ROOT / "skills" / "kp-issue-start" / "lib" / "host-runtime",
-            ROOT / "skills" / "kp-issue-finish" / "lib" / "host-runtime",
-            ROOT / "skills" / "kp-issue-rename" / "lib" / "host-runtime",
+        completed = subprocess.run(
+            [str(CLI), "detect"],
+            text=True,
+            capture_output=True,
+            env=self.base_env | {"HERDR_ENV": "true"},
+            check=False,
         )
-        for adapter in adapters:
-            with self.subTest(adapter=adapter):
-                completed = subprocess.run(
-                    [str(adapter), "detect"],
-                    text=True,
-                    capture_output=True,
-                    env=self.base_env | {"HERDR_ENV": "true"},
-                    check=False,
-                )
-                result = json.loads(completed.stdout)
-                self.assertEqual(completed.returncode, 0)
-                self.assertEqual(result["runtime"], "herdr-tui")
-                self.assertTrue(result["ok"])
+        result = json.loads(completed.stdout)
+        self.assertEqual(completed.returncode, 0)
+        self.assertEqual(result["runtime"], "herdr-tui")
+        self.assertTrue(result["ok"])
 
     def test_tui_signal_without_herdr_is_an_actionable_error(self) -> None:
         completed, result = self.result("detect", env=self.base_env | {"HERDR_ENV": "1"})
@@ -786,12 +777,6 @@ exit 1''')
         self.assertIn("agent start issue-ask-3 --kind pi --pane w1:p2", calls)
         self.assertIn("agent prompt issue-ask-3 start", calls)
 
-    def test_each_issue_script_delegates_to_the_shared_runtime_boundary(self) -> None:
-        for skill in ("kp-issue-new", "kp-issue-start", "kp-issue-finish"):
-            script = (ROOT / "skills" / skill / "scripts" / "script.sh").read_text()
-            self.assertIn("host-runtime.sh", script, skill)
-            self.assertNotIn("function wt-switch()", script, skill)
-
     def test_no_skill_md_references_removed_host_functions(self) -> None:
         import re
         removed = re.compile(r"wt-switch|ws-id|wt-del|start-issue|herdr-workspace\.sh")
@@ -980,32 +965,29 @@ exit 1''')
         self.assertEqual(result["data"]["pane_id"], "w1:p9")
         self.assertFalse(result["data"]["reused"])
 
-    def test_vendored_adapters_define_diagnostics_and_redact_launch_failures(self) -> None:
-        for skill in ("kp-issue-plan", "kp-issue-start", "kp-issue-finish", "kp-issue-rename"):
-            adapter = ROOT / "skills" / skill / "lib" / "host-runtime"
-            with self.subTest(skill=skill):
-                self.assertIn(
-                    "hr_diagnostic() {",
-                    (ROOT / "skills" / skill / "lib" / "host-runtime.sh").read_text(),
-                    f"{skill} must define hr_diagnostic",
-                )
-                self.stub("herdr-app", "exit 0")
-                self.stub("hc", '''if test "$1 $2" = "server status"; then exit 0; fi
+    def test_canonical_adapter_defines_diagnostics_and_redacts_launch_failures(self) -> None:
+        self.assertIn(
+            "hr_diagnostic() {",
+            (ROOT / "skills" / "kp-issue" / "lib" / "host-runtime.sh").read_text(),
+            "shared adapter must define hr_diagnostic",
+        )
+        self.stub("herdr-app", "exit 0")
+        self.stub("hc", '''if test "$1 $2" = "server status"; then exit 0; fi
 if test "$1" = "run"; then
-  printf 'API_TOKEN=vendored-secret\\nlaunch denied\\n' >&2
+  printf 'API_TOKEN=adapter-secret\\nlaunch denied\\n' >&2
   exit 7
 fi
 exit 1''')
-                completed = subprocess.run(
-                    ["bash", str(adapter), "agent-start", "--issue", "ASK-3", "--args", "pi"],
-                    text=True, capture_output=True,
-                    env=self.base_env, check=False,
-                )
-                result = json.loads(completed.stdout)
-                self.assertNotEqual(completed.returncode, 0)
-                self.assertEqual(result["error"]["code"], "AGENT_START_FAILED")
-                self.assertIn("launch denied", result["error"]["message"])
-                self.assertNotIn("vendored-secret", result["error"]["message"])
+        completed = subprocess.run(
+            ["bash", str(CLI), "agent-start", "--issue", "ASK-3", "--args", "pi"],
+            text=True, capture_output=True,
+            env=self.base_env, check=False,
+        )
+        result = json.loads(completed.stdout)
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["error"]["code"], "AGENT_START_FAILED")
+        self.assertIn("launch denied", result["error"]["message"])
+        self.assertNotIn("adapter-secret", result["error"]["message"])
 
     # ------------------------------------------------------------------
     # worktree-rename contract (ASK-30)
@@ -1910,38 +1892,26 @@ exit 1''')
         self.assertEqual(result["error"]["code"], "RUNTIME_UNSUPPORTED")
 
     # ------------------------------------------------------------------
-    # Vendored adapter parity (ASK-30)
+    # Canonical shared adapter (ASK-33)
     # ------------------------------------------------------------------
 
-    def test_all_vendored_host_runtime_copies_are_byte_identical_and_define_rename_ops(self) -> None:
-        copies = (
-            ROOT / "skills" / "lib" / "host-runtime.sh",
-            ROOT / "skills" / "kp-issue-plan" / "lib" / "host-runtime.sh",
-            ROOT / "skills" / "kp-issue-start" / "lib" / "host-runtime.sh",
-            ROOT / "skills" / "kp-issue-finish" / "lib" / "host-runtime.sh",
-            ROOT / "skills" / "kp-issue-rename" / "lib" / "host-runtime.sh",
-        )
-        canonical = hashlib.sha256(copies[0].read_bytes()).hexdigest()
-        for copy in copies:
-            with self.subTest(copy=str(copy.relative_to(ROOT))):
-                self.assertTrue(copy.is_file(), f"missing {copy}")
-                self.assertEqual(
-                    hashlib.sha256(copy.read_bytes()).hexdigest(),
-                    canonical,
-                    f"{copy.relative_to(ROOT)} differs from skills/lib/host-runtime.sh",
-                )
-                text = copy.read_text()
-                for marker in (
-                    "worktree-rename)",
-                    "workspace-get)",
-                    "workspace-rename)",
-                    "hr_diagnostic() {",
-                ):
-                    self.assertIn(
-                        marker,
-                        text,
-                        f"{copy.relative_to(ROOT)} must define {marker}",
-                    )
+    def test_single_canonical_host_runtime_adapter_exists(self) -> None:
+        adapter = ROOT / "skills" / "kp-issue" / "lib" / "host-runtime"
+        runtime = ROOT / "skills" / "kp-issue" / "lib" / "host-runtime.sh"
+        self.assertTrue(adapter.is_file(), f"missing {adapter}")
+        self.assertTrue(runtime.is_file(), f"missing {runtime}")
+        text = runtime.read_text()
+        for marker in (
+            "worktree-rename)",
+            "workspace-get)",
+            "workspace-rename)",
+            "hr_diagnostic() {",
+        ):
+            self.assertIn(
+                marker,
+                text,
+                f"{runtime.relative_to(ROOT)} must define {marker}",
+            )
 
 
 if __name__ == "__main__":

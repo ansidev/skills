@@ -57,7 +57,8 @@ class IssueSkillBehaviorTests(unittest.TestCase):
         return repo
 
     def run_script(self, skill: str, *args: str, env: dict[str, str] | None = None, cwd: str | None = None) -> subprocess.CompletedProcess[str]:
-        script = SKILLS / skill / "scripts" / "script.sh"
+        # Every kp-issue-* subcommand uses the consolidated shared wrapper.
+        script = SKILLS / "kp-issue" / "scripts" / "script.sh"
         return subprocess.run(
             ["bash", str(script), *args],
             text=True,
@@ -72,7 +73,7 @@ class IssueSkillBehaviorTests(unittest.TestCase):
         return completed, json.loads(completed.stdout)
 
     def runtime_result(self, skill: str, *args: str, env: dict[str, str] | None = None, cwd: str | None = None) -> tuple[subprocess.CompletedProcess[str], dict]:
-        runtime = SKILLS / skill / "lib" / "host-runtime"
+        runtime = SKILLS / "kp-issue" / "lib" / "host-runtime"
         completed = subprocess.run(
             ["bash", str(runtime), *args],
             text=True,
@@ -182,7 +183,7 @@ exit 1''')
         self.assertTrue(created["ok"])
         workspace = created["data"]["workspace_id"]
         text = (SKILLS / "kp-issue-start" / "SKILL.md").read_text()
-        command = next(line.strip() for line in text.splitlines() if line.strip().startswith("bash <skill-directory>/lib/host-runtime agent-start"))
+        command = next(line.strip() for line in text.splitlines() if line.strip().startswith("bash <skill-directory>/../kp-issue/lib/host-runtime agent-start"))
         command = command.replace("<skill-directory>", str(SKILLS / "kp-issue-start"))
         command = command.replace("<issue-key>", "KP-7").replace("<workspace-id>", workspace)
         completed = subprocess.run(shlex.split(command), env=env, cwd=str(repo), text=True, capture_output=True)
@@ -401,13 +402,14 @@ exit 1''')
         self.assertIn("never bypasses the knowledge review gate", text)
         self.assertIn("a separate closure confirmation", text)
 
-    def test_kp_issue_finish_closeout_report_is_opt_in(self) -> None:
+    def test_kp_issue_finish_report_output_is_terminal_only(self) -> None:
         text = (SKILLS / "kp-issue-finish" / "SKILL.md").read_text()
-        self.assertIn("--closeout-report", text)
-        self.assertIn("closeout_report_enabled", text)
+        self.assertNotIn("--closeout-report", text)
+        self.assertNotIn("closeout_report_enabled", text)
         self.assertIn(".kp-issue-finish.json", text)
-        self.assertIn("disabled by default", text)
-        self.assertIn("NEVER create `CLOSEOUT_REPORT.md`", text)
+        self.assertIn("NEVER create any report file", text)
+        self.assertIn("No `CLOSEOUT_REPORT.md` file is written", text)
+        self.assertIn("Do not create or reference `CLOSEOUT_REPORT.md`", text)
 
     def test_kp_issue_finish_scope_detection_selects_template(self) -> None:
         text = (SKILLS / "kp-issue-finish" / "SKILL.md").read_text()
@@ -447,7 +449,7 @@ exit 1''')
         )
         self.assertIn("--spec <folder>", text)
         self.assertIn("--repo <path>", text)
-        self.assertIn("bash <skill-directory>/lib/host-runtime", text)
+        self.assertIn("bash <skill-directory>/../kp-issue/lib/host-runtime", text)
         self.assertIn("## Pre-flight verification", text)
         self.assertIn("## Spec folder location", text)
         self.assertIn("## Verification checklist", text)
@@ -455,8 +457,8 @@ exit 1''')
         self.assertIn("## Rename report — <old-key> -> <new-key>", text)
         self.assertIn("| Check | Result | Evidence |", text)
         self.assertIn("python3 -m unittest discover -s tests -p 'test_*.py'", text)
-        self.assertTrue((SKILLS / "kp-issue-rename" / "lib" / "host-runtime").is_file())
-        self.assertTrue((SKILLS / "kp-issue-rename" / "lib" / "host-runtime.sh").is_file())
+        self.assertTrue((SKILLS / "kp-issue" / "lib" / "host-runtime").is_file())
+        self.assertTrue((SKILLS / "kp-issue" / "lib" / "host-runtime.sh").is_file())
 
     def test_kp_issue_rename_skill_document_stop_conditions(self) -> None:
         text = (SKILLS / "kp-issue-rename" / "SKILL.md").read_text()
@@ -493,7 +495,7 @@ exit 1''')
 
     def test_kp_issue_rename_wrapper_accepts_new_ops(self) -> None:
         repo = self.fixture_repo()
-        rejection = "use ../../lib/host-runtime for host lifecycle operations"
+        rejection = "use ../lib/host-runtime for host lifecycle operations"
         completed, result = self.script_result(
             "kp-issue-rename", "workspace-get", "--workspace-id", "w1", cwd=str(repo),
         )
@@ -524,7 +526,7 @@ exit 1''')
         self.assertEqual(result["op"], "bogus")
         self.assertEqual(result["error"]["code"], "INVALID_ARGS")
         message = result["error"]["message"]
-        self.assertIn("use ../../lib/host-runtime for host lifecycle operations", message)
+        self.assertIn("use ../lib/host-runtime for host lifecycle operations", message)
         for op in (
             "detect",
             "worktree-lookup",
@@ -602,8 +604,11 @@ exit 1''')
         return path.read_text()
 
     def skill_inventory_order(self) -> list[str]:
-        # `ls skills/` order, excluding the shared non-skill `lib/` directory.
-        return sorted(path.name for path in SKILLS.iterdir() if path.is_dir() and path.name != "lib")
+        return sorted(
+            path.name
+            for path in SKILLS.iterdir()
+            if path.is_dir() and (path / "SKILL.md").is_file()
+        )
 
     def local_config_skills(self) -> list[tuple[str, str | None]]:
         config = (ROOT / "config.yaml").read_text()
@@ -1002,7 +1007,7 @@ exit 1''')
 
     def test_wt_github_pr_dependency_doc_shared_binaries_and_counts_parity(self) -> None:
         doc = self.dependency_doc()
-        self.assertEqual(len(self.skill_inventory_order()), 15)
+        self.assertEqual(len(self.skill_inventory_order()), 16)
 
         shared = self.md_subsection(doc, "Shared binaries")
         git_row = next((line for line in shared.splitlines() if line.startswith("| `git` |")), None)
@@ -1016,13 +1021,15 @@ exit 1''')
         )
 
         for statement in (
-            "prerequisites of the 15 local skills",
-            "`ls skills/` yields 15 skill directories plus `lib/`",
-            "| `./` (this repository, `provider.type: local`) | the 15 local skills |",
-            "eleven of the fifteen local skills are installed",
-            "15 headings and 15 matrix rows against `ls skills/`",
+            "prerequisites of the 16 local skills",
+            "`ls skills/` yields 16 skill directories",
+            "| `./` (this repository, `provider.type: local`) | the 16 local skills |",
+            "twelve of the sixteen local skills are installed",
+            "16 headings and 16 matrix rows against `ls skills/`",
         ):
             self.assertIn(statement, doc)
+
+        self.assertNotIn("plus `lib/`", doc)
 
         self.assertNotRegex(doc, r"(?i)\bthirteen\b")
         self.assertNotRegex(doc, r"\b13 (?:local skills|skill directories|headings|matrix rows)\b")
