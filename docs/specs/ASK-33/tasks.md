@@ -7,7 +7,7 @@
   - _Boundary: SharedRuntimeBundle_
   - _Requirements: 3.1, 3.3, 3.4, 3.5_
 
-- [ ] 2. Add the dispatcher
+- [x] 2. Add the dispatcher
   - Add `kp-issue/SKILL.md` with sibling-consistent frontmatter (`name`, `description`, `license: MIT`). Use a fixed mapping of `new`, `plan`, `start`, `finish`, and `rename` to `<skill-directory>/../kp-issue-<command>/SKILL.md`; on success the agent reads and follows that sibling file, binding `<skill-directory>` to the sibling's directory and forwarding the remaining tokens unchanged as that workflow's positional inputs. Use the repo's agent-directed convention; no programmatic skill-loader API exists.
   - Done when both missing and unknown commands report the five supported commands before any file read, workflow, or side effect, and every valid route names its single sibling `SKILL.md`, its directory rebinding, and argument forwarding without copied instructions.
   - _Boundary: KpIssueSkill_
