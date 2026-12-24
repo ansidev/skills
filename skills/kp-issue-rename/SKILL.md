@@ -28,12 +28,12 @@ Parsing rules:
 - When `--from` and `--to` are the same key, stop with a report; nothing is renamed.
 - `--spec <folder>` overrides feature-named specification folder detection. The supplied folder is only used when it exists and is the specification of `<old-key>`; otherwise the run stops and asks the operator.
 - `--repo <path>` names the main checkout. When `--repo` is omitted, resolve the main checkout from the git common directory (`git rev-parse --path-format=absolute --git-common-dir`, whose parent is the main checkout). Every git and adapter call in this skill uses that absolute path; never rely on the current directory after the worktree moves.
-- Before any host lifecycle operation, resolve `<skill-directory>` as the absolute directory of this skill (the parent of `lib/`) and `<main-checkout>` from `--repo` or the git common directory. Both stay fixed for the whole run.
+- Before any host lifecycle operation, resolve `<skill-directory>` as the absolute directory of this skill (the directory containing this `SKILL.md`) and `<main-checkout>` from `--repo` or the git common directory. Both stay fixed for the whole run.
 
 ## Rules
 
 1. Verify before mutating (HARD RULE): `kanpal_get_issue` MUST find `<new-key>` and the local `<old-key>` artifacts MUST exist (a worktree on branch `<old-key>`, a branch `<old-key>`, or a specification folder located for `<old-key>`, per `## Pre-flight verification`). Any mismatch between Kanpal and the local artifacts, or any failed check, is a stop condition: stop with a report and zero changes to any branch, worktree, workspace, specification file, or tracked reference.
-2. Adapter-only host operations (HARD RULE): EVERY host lifecycle operation — runtime detection, lookups, rename, workspace read, and cleanup — MUST go through `bash <skill-directory>/lib/host-runtime <operation> ...` and its normalized JSON envelope; never call `herdr`/`hc` directly (NEVER invoke the host binaries themselves), and never improvise a host command path; the prohibition is absolute. The adapter is vendored inside this skill at `lib/`, so the installed skill directory is self-contained. When the adapter file is missing, or the adapter reports `runtime: "unknown"` or a detection failure (`DETECT_FAILED`), stop immediately and report the missing adapter or the adapter's error envelope without changing any artifact. On `runtime: "outside"`, report the adapter's `host_relink:"unsupported"` result rather than treating it as a failure.
+2. Adapter-only host operations (HARD RULE): EVERY host lifecycle operation — runtime detection, lookups, rename, workspace read, and cleanup — MUST go through `bash <skill-directory>/../kp-issue/lib/host-runtime <operation> ...` and its normalized JSON envelope; never call `herdr`/`hc` directly (NEVER invoke the host binaries themselves), and never improvise a host command path; the prohibition is absolute. The adapter is shared from the sibling `kp-issue` skill at `<skill-directory>/../kp-issue/lib/host-runtime`, so `kp-issue` must be co-installed alongside this skill. When the adapter file is missing, or the adapter reports `runtime: "unknown"` or a detection failure (`DETECT_FAILED`), stop immediately and report the missing adapter or the adapter's error envelope without changing any artifact. On `runtime: "outside"`, report the adapter's `host_relink:"unsupported"` result rather than treating it as a failure.
 3. Never create a second branch, worktree, or workspace to achieve the rename: the skill renames the existing artifacts in place, so it must never create a second branch, worktree, or workspace. NEVER overwrite an existing `<new-key>` branch, an existing `<new-key>` worktree path, an existing `docs/specs/<new-key>` folder, or an existing host workspace; a conflict is a stop condition reported before any mutation.
 4. Non-goals: the non-goals of this skill are explicit — NEVER rewrite commit messages or git history; NEVER renumber other stale issue keys repo-wide (only references to `<old-key>` of this renamed issue are updated); NEVER edit Kanpal issue descriptions unless the operator explicitly asks for that edit.
 5. Fresh evidence only: every claim in the final report MUST come from a command run during the current invocation. A failed verification check is reported as a failed check with its output, and completion is NEVER claimed while any check fails.
@@ -43,16 +43,16 @@ Parsing rules:
 
 Run these checks in order. Every check reads state only; while verification has not passed, no branch, worktree, workspace, specification file, or tracked reference is renamed, moved, or modified. Any failure or mismatch stops the run with a report and zero changes.
 
-1. Resolve `<skill-directory>` (this skill's directory) and `<main-checkout>` (the `--repo` value, or the parent of the git common directory). Confirm the vendored adapter exists; a missing adapter is a stop condition.
+1. Resolve `<skill-directory>` (this skill's directory) and `<main-checkout>` (the `--repo` value, or the parent of the git common directory). Confirm the shared adapter exists (provided by the co-installed sibling `kp-issue` skill); a missing adapter is a stop condition.
 
    ```bash
-   test -f "<skill-directory>/lib/host-runtime" || echo "STOP: missing adapter"
+   test -f "<skill-directory>/../kp-issue/lib/host-runtime" || echo "STOP: missing adapter"
    ```
 
 2. Detect the host runtime and stop on failure or on an `unknown` runtime. Inspect the JSON envelope; a non-zero status or `runtime: "unknown"` is a stop condition.
 
    ```bash
-   bash <skill-directory>/lib/host-runtime detect
+   bash <skill-directory>/../kp-issue/lib/host-runtime detect
    ```
 
 3. Verify the new key in Kanpal. Call tool `kanpal_get_issue` with `{"key": "<new-key>"}`. When the issue is not found or the call fails, stop with a report naming `<new-key>`; nothing is renamed.
@@ -60,7 +60,7 @@ Run these checks in order. Every check reads state only; while verification has 
 4. Confirm the local `<old-key>` artifacts exist. At least one of these MUST be true; when none is, Kanpal and the local artifacts disagree — stop with zero changes.
 
    ```bash
-   bash <skill-directory>/lib/host-runtime worktree-lookup --issue <old-key> --repo <main-checkout>
+   bash <skill-directory>/../kp-issue/lib/host-runtime worktree-lookup --issue <old-key> --repo <main-checkout>
    git -C "<main-checkout>" show-ref --verify --quiet "refs/heads/<old-key>" && echo "branch exists"
    test -d "<main-checkout>/docs/specs/<old-key>" && echo "spec folder exists"
    ```
@@ -112,7 +112,7 @@ Run this section only after pre-flight checks 1–6 have passed. Every command u
 1. Rename branch, worktree, and host workspace through the adapter:
 
    ```bash
-   bash <skill-directory>/lib/host-runtime worktree-rename --from <old-key> --to <new-key> --repo <main-checkout>
+   bash <skill-directory>/../kp-issue/lib/host-runtime worktree-rename --from <old-key> --to <new-key> --repo <main-checkout>
    ```
 
    Call it exactly once. The adapter renames branch `<old-key>` to `<new-key>`, moves the worktree to `<worktree-path-for-new-key>`, and — on `herdr-tui` — opens the moved worktree in a workspace labeled `<new-key>`, moves the old workspace's panes into it, and closes the leftover stub tab and the old workspace. NEVER perform the underlying branch, worktree, or workspace operations by hand, and NEVER retry the call after a failure.
@@ -126,14 +126,14 @@ Run this section only after pre-flight checks 1–6 have passed. Every command u
 3. Read the renamed workspace back through the adapter:
 
    ```bash
-   bash <skill-directory>/lib/host-runtime workspace-get --workspace-id <new-workspace-id>
+   bash <skill-directory>/../kp-issue/lib/host-runtime workspace-get --workspace-id <new-workspace-id>
    ```
 
    `data.state: "found"` returns `label` and `checkout_path`. When `label` is not `<new-key>`, repair it once and re-read:
 
    ```bash
-   bash <skill-directory>/lib/host-runtime workspace-rename --workspace-id <new-workspace-id> --label <new-key>
-   bash <skill-directory>/lib/host-runtime workspace-get --workspace-id <new-workspace-id>
+   bash <skill-directory>/../kp-issue/lib/host-runtime workspace-rename --workspace-id <new-workspace-id> --label <new-key>
+   bash <skill-directory>/../kp-issue/lib/host-runtime workspace-get --workspace-id <new-workspace-id>
    ```
 
    Record the second read as evidence. A `WORKSPACE_GET_FAILED` or `WORKSPACE_RENAME_FAILED` envelope is reported and blocks completion; never guess the label and never fall back to host commands. On `outside`, `workspace-get` returns `data.state: "unsupported"` — record host verification as N/A rather than retrying.
@@ -183,7 +183,7 @@ Every item needs fresh command or MCP evidence gathered during this invocation; 
 
 1. Tracked references: `git -C "<new-worktree-path>" grep "<old-key>"` returns no tracked occurrence — or every remaining occurrence is listed with its preservation reason.
 2. Branch and worktree: `git -C "<main-checkout>" worktree list --porcelain` shows `worktree <new-worktree-path>` with `branch refs/heads/<new-key>`, and `git -C "<main-checkout>" show-ref --verify --quiet "refs/heads/<old-key>"` finds no old branch.
-3. Host workspace: `bash <skill-directory>/lib/host-runtime workspace-get --workspace-id <new-workspace-id>` returns `state: "found"`, `label: "<new-key>"`, and `checkout_path: "<new-worktree-path>"`. On `outside`, record N/A (`state: "unsupported"`); on `herdr-desktop` the rename was refused before mutation, so record the refusal.
+3. Host workspace: `bash <skill-directory>/../kp-issue/lib/host-runtime workspace-get --workspace-id <new-workspace-id>` returns `state: "found"`, `label: "<new-key>"`, and `checkout_path: "<new-worktree-path>"`. On `outside`, record N/A (`state: "unsupported"`); on `herdr-desktop` the rename was refused before mutation, so record the refusal.
 4. Spec folder: `test -d "<main-checkout>/docs/specs/<new-key>"` succeeds, `test -e "<main-checkout>/docs/specs/<old-key>"` fails, and `spec.json` `name` equals `<new-key>`.
 5. Repository tests: when `<new-worktree-path>/tests/` exists, run the literal command
 

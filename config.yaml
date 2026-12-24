@@ -271,6 +271,8 @@ skills:
         state: installed
       - name: agent-read-session
         state: installed
+      - name: kp-issue
+        state: installed
       - name: kp-issue-new
         state: installed
       - name: kp-issue-plan

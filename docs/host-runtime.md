@@ -1,9 +1,9 @@
 # Host Runtime Adapter Contract
 
-`skills/lib/host-runtime.sh` is the single integration boundary between the
-`kp-issue-*` skills and the host (terminal multiplexer / desktop app) they run
-inside. Skills never invoke host binaries directly; they call the
-`skills/lib/host-runtime` CLI (or source the library) and act only on the
+`skills/kp-issue/lib/host-runtime.sh` is the single integration boundary between
+the `kp-issue-*` skills and the host (terminal multiplexer / desktop app) they
+run inside. Skills never invoke host binaries directly; they call the
+`skills/kp-issue/lib/host-runtime` CLI (or source the library) and act only on the
 normalized JSON envelope it returns.
 
 This document is the contract a new host adapter must satisfy, and the
@@ -151,8 +151,9 @@ or a wrong-host command.
   failure envelope passes through `hr_diagnostic`: credential-shaped lines are
   redacted (`[REDACTED SENSITIVE DIAGNOSTIC]`) and output is bounded (≈512
   chars, `…[truncated]` suffix), so error messages stay actionable without
-  leaking secrets or flooding the caller. Every vendored adapter copy defines
-  the same helper; a copy that references it without defining it is a defect.
+  leaking secrets or flooding the caller. The shared adapter defines the helper
+  once for every caller; a caller that references it without that shared
+  definition is a defect.
 - **Planning entry never launches on unproven identity.** `planning-context`
   reports evidence (`current` / `external` / `unknown`) plus the verified
   worktree path and a reason; the planning skill owns the decision. A failed

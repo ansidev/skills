@@ -14,7 +14,7 @@
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 2.1, 2.2_
 
 - [ ] 3. Switch consumers and test fixtures to the shared layout
-- [ ] 3.1 Integrate the dispatcher and shared bundle into the installed skill family
+- [x] 3.1 Integrate the dispatcher and shared bundle into the installed skill family
   - Keep all five legacy entrypoints and their frontmatter. Migrate every adapter and helper reference, including plan's `zx-import.sh` command to `<skill-directory>/../kp-issue/scripts/zx-import.sh` and its bundled-port wording, finish's literal repository path, new and plan's vendoring references, start's self-contained wording, and rename's skill-directory definition and preflight check. Preserve each workflow's existing missing-adapter behavior.
   - Register `kp-issue` as installed in `config.yaml`. Update `AGENTS.md` and `docs/host-runtime.md`. In `docs/skill-dependencies.md`, migrate paths and ownership wording in the legend, matrix cells, runtime and shared-binary sections, per-skill references (including the new wrapper paragraph and rename preflight), and troubleshooting. Document co-installation, add the sorted matrix row and per-skill heading, update counts from 15/11 to 16/12, remove the inventory paragraph's obsolete extra `lib/` directory, and refresh the verification stamp using repository conventions.
   - Done when the config includes the dispatcher and all five legacy skills, and live instructions and setup docs direct readers to the shared assets.
