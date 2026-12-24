@@ -1,19 +1,19 @@
-# kp-issue-plan
+# kp-issue plan
 
-Prepare an issue for implementation by producing and getting approval for its specification. Once the issue is verified in `todo`, ask whether to proceed with `kp-issue-start`.
+Prepare an issue for implementation by producing and getting approval for its specification. Once the issue is verified in `todo`, ask whether to proceed with `kp-issue start`.
 
 ## Arguments
 
-Invocation: `/kp-issue-plan <issue-key>` (for example, `/kp-issue-plan KP-12`)
+Invocation: `/kp-issue plan <issue-key>` (for example, `/kp-issue plan KP-12`)
 
-- The issue key is the first positional token in the invocation, i.e. the token immediately following `/kp-issue-plan`, with no flag prefix (e.g. `KP-12`).
+- The issue key is the first positional token in the invocation, i.e. the token immediately following `/kp-issue plan`, with no flag prefix (e.g. `KP-12`).
 - Parse the issue key from that positional token. If it is present, use it directly. Do NOT ask the user for the issue key.
 - Do not select an issue by guessing.
 - If no issue key is supplied, ask the user for one. Do not guess.
 
 ## Inputs
 
-Invoke with an issue key: `/kp-issue-plan <issue-key>` (for example, `KP-12`). Do not select an issue by guessing. If no key is supplied, ask the user for one.
+Invoke with an issue key: `/kp-issue plan <issue-key>` (for example, `KP-12`). Do not select an issue by guessing. If no key is supplied, ask the user for one.
 
 ## Rules
 
@@ -25,7 +25,7 @@ Invoke with an issue key: `/kp-issue-plan <issue-key>` (for example, `KP-12`). D
 6. Preserve an existing assignee. If the issue is unassigned, self-assign before attempting the `todo` transition. Resolve the current agent with `kanpal_get_me`; do not ask the user to choose an assignee.
 7. Do not move the issue to `todo` until the user has approved the discovery direction and the requirements, design, and tasks, and verification confirms all required files and approval metadata.
 8. Stop without advancing status when a clarification, user approval, generation, review gate, verification, or Kanpal operation fails. Report the exact blocker and the existing issue status.
-9. Do not start implementation or invoke `kp-issue-start` until the issue is verified in `todo` and the user explicitly selects Yes in the final question. Do not claim implementation readiness beyond the verified specification.
+9. Do not start implementation or invoke `kp-issue start` until the issue is verified in `todo` and the user explicitly selects Yes in the final question. Do not claim implementation readiness beyond the verified specification.
 
 ## Workflow
 
@@ -76,7 +76,7 @@ Route on `data.context` (any error envelope is a stop condition; report it and l
 1. For `herdr-tui`, use the `workspace_id` returned by `worktree-create` (or the exact match from `worktree-lookup`) and run the adapter's `agent-start` operation from the main checkout:
 
    ```bash
-   bash <skill-directory>/lib/host-runtime agent-start --no-reuse --issue <issue-key> --workspace <workspace-id> --args "-a '/approval-mode act' '/skill:kp-issue-plan <issue-key>'"
+   bash <skill-directory>/lib/host-runtime agent-start --no-reuse --issue <issue-key> --workspace <workspace-id> --args "-a '/approval-mode act' '/skill:kp-issue plan <issue-key>'"
    ```
 
    Planning never reuses an idle agent: it cannot reliably target one before delivery, so `--no-reuse` is mandatory here and the adapter always launches fresh. The busy-pane fallback (splitting a sibling shell pane) remains available for the fresh launch. Read the actual agent/pane identifiers from the response.
@@ -90,7 +90,7 @@ Route on `data.context` (any error envelope is a stop condition; report it and l
    Run the adapter from the worktree so the new background terminal starts at the correct directory:
 
    ```bash
-   cd "<worktree_path>" && bash "<skill-directory>/lib/host-runtime" agent-start --no-reuse --issue <issue-key> --args "pi -a '/approval-mode act' '/skill:kp-issue-plan <issue-key>'"
+   cd "<worktree_path>" && bash "<skill-directory>/lib/host-runtime" agent-start --no-reuse --issue <issue-key> --args "pi -a '/approval-mode act' '/skill:kp-issue plan <issue-key>'"
    ```
 
    Read the actual terminal/agent identifier from the response.
@@ -144,8 +144,8 @@ Use fresh filesystem/Git evidence. If any check fails, keep the issue in `backlo
 2. Call `kanpal_update_issue` with `{"id":"<issue-id>","status":"todo"}`. If Kanpal rejects the transition, diagnose the returned constraint (for example, assignment), address only that constraint, then retry once with fresh state. Do not repeat an unchanged failing request.
 3. Call `kanpal_get_issue` again to verify the final status is `todo`.
 4. Report a concise completion summary with the issue key, final status, issue worktree/branch, every generated spec path, the approvals verified, and evidence from the final Kanpal read plus filesystem checks. If status verification fails, state that the issue was not verified as `todo` and show its actual status.
-5. Only after `todo` is verified, use `ask_user_question` to ask: “Do you want to proceed with `/kp-issue-start <issue-key>`?” Present exactly two options:
-   - **Yes:** Proceed by invoking `kp-issue-start <issue-key>` and follow that skill's instructions.
-   - **No:** Do not proceed. Tell the user to run `/kp-issue-start <issue-key>` manually later.
+5. Only after `todo` is verified, use `ask_user_question` to ask: “Do you want to proceed with `/kp-issue start <issue-key>`?” Present exactly two options:
+   - **Yes:** Proceed by invoking `kp-issue start <issue-key>` and follow that skill's instructions.
+   - **No:** Do not proceed. Tell the user to run `/kp-issue start <issue-key>` manually later.
 
-   If the question is cancelled, unanswered, or the tool is unavailable, do not invoke `kp-issue-start`; report that the user can run it manually later.
+   If the question is cancelled, unanswered, or the tool is unavailable, do not invoke `kp-issue start`; report that the user can run it manually later.

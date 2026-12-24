@@ -1,7 +1,7 @@
 """Behavior tests for the kp-issue skills across host runtimes.
 
-Covers the script-level behavior of kp-issue-new / kp-issue-start /
-kp-issue-finish under herdr-tui, herdr-desktop, and outside-host cases using
+Covers the script-level behavior of kp-issue new / kp-issue plan /
+kp-issue start / kp-issue finish under herdr-tui, herdr-desktop, and outside-host cases using
 stubbed host binaries and a fixture git repo — never a live workspace, sidebar
 order, or hard-coded IDs.
 """
@@ -84,22 +84,31 @@ class IssueSkillBehaviorTests(unittest.TestCase):
         return completed, json.loads(completed.stdout)
 
     # ------------------------------------------------------------------
-    # kp-issue-new: routing only — it must never touch host binaries
+    # kp-issue new: routing only — it must never touch host binaries
     # ------------------------------------------------------------------
 
     def test_kp_issue_new_delegates_to_kp_issue_start_and_never_hosts(self) -> None:
-        text = (SKILLS / "kp-issue-new" / "SKILL.md").read_text()
-        self.assertIn("kp-issue-start", text)
+        text = (SKILLS / "kp-issue" / "commands" / "new.md").read_text()
+        self.assertIn("Invocation: `/kp-issue new <inputs>`", text)
+        self.assertIn("kp-issue plan", text)
+        self.assertIn("kp-issue start", text)
+        self.assertIn("<skill-directory>/lib/host-runtime", text)
         self.assertIn("kanpal", text)
+        for legacy in ("kp-issue-new", "kp-issue-plan", "kp-issue-start", "/skill:kp-issue-plan"):
+            self.assertNotIn(legacy, text)
+        for legacy_asset in ("skills/kp-issue-new/", "skills/kp-issue-plan/", "../kp-issue-"):
+            self.assertNotIn(legacy_asset, text)
         for forbidden in ("herdr worktree", "herdr agent", "herdr workspace", "hc run", "hc send", "hc kill"):
             self.assertNotIn(forbidden, text)
 
     def test_kp_issue_new_post_creation_exit_gate_requires_structured_question(self) -> None:
-        text = (SKILLS / "kp-issue-new" / "SKILL.md").read_text()
+        text = (SKILLS / "kp-issue" / "commands" / "new.md").read_text()
         self.assertIn("Post-Creation Exit Gate", text)
         self.assertIn("ask_user_question", text)
         self.assertIn("NON-COMPLIANT", text)
         self.assertIn("Start planning", text)
+        self.assertIn("kp-issue plan <issue-key>", text)
+        self.assertIn("kp-issue start <issue-key>", text)
         self.assertNotIn("Start implementation", text)
         self.assertIn("Not now", text)
         self.assertIn("does NOT start a worktree", text)
@@ -214,11 +223,13 @@ exit 1''')
         self.assertEqual(result["error"]["code"], "WORKTREE_NOT_FOUND")
 
     # ------------------------------------------------------------------
-    # kp-issue-plan: entry routing, recursion prevention, launch safety
+    # kp-issue plan: entry routing, recursion prevention, launch safety
     # ------------------------------------------------------------------
 
     def test_kp_issue_plan_routes_entry_through_planning_context_before_launch(self) -> None:
-        text = (SKILLS / "kp-issue-plan" / "SKILL.md").read_text()
+        text = (SKILLS / "kp-issue" / "commands" / "plan.md").read_text()
+        self.assertIn("# kp-issue plan", text)
+        self.assertIn("Invocation: `/kp-issue plan <issue-key>`", text)
         self.assertIn("planning-context", text)
         self.assertIn("before any launch", text.lower())
         # current → continue in this session without launching another planner
@@ -228,16 +239,24 @@ exit 1''')
         self.assertIn("`unknown`", text)
         self.assertIn("ask_user_question", text)
         self.assertIn("stop without launching", text)
+        self.assertIn("<skill-directory>/lib/host-runtime", text)
+        self.assertIn("<skill-directory>/scripts/zx-import.sh", text)
+        self.assertIn("/kp-issue start <issue-key>", text)
+        for legacy in ("kp-issue-plan", "kp-issue-start", "/skill:kp-issue-plan"):
+            self.assertNotIn(legacy, text)
+        for legacy_asset in ("skills/kp-issue-new/", "skills/kp-issue-plan/", "../kp-issue-"):
+            self.assertNotIn(legacy_asset, text)
 
     def test_kp_issue_plan_launches_with_reuse_disabled(self) -> None:
-        text = (SKILLS / "kp-issue-plan" / "SKILL.md").read_text()
+        text = (SKILLS / "kp-issue" / "commands" / "plan.md").read_text()
         for command_line in (line for line in text.splitlines() if "host-runtime agent-start" in line):
             self.assertIn("--no-reuse", command_line)
         self.assertIn("--no-reuse", text)
         self.assertIn("never reuses an idle agent", text)
+        self.assertIn("'/skill:kp-issue plan <issue-key>'", text)
 
     def test_kp_issue_plan_preserves_revalidation_and_failure_safety(self) -> None:
-        text = (SKILLS / "kp-issue-plan" / "SKILL.md").read_text()
+        text = (SKILLS / "kp-issue" / "commands" / "plan.md").read_text()
         self.assertIn("revalidate", text.lower())
         self.assertIn("backlog", text)
         self.assertIn("invoking this skill again", text)
@@ -249,7 +268,7 @@ exit 1''')
         self.stub("herdr", 'printf "{}\\n"')
         env = self.base_env | {"HERDR_ENV": "1"}
         completed, _ = self.runtime_result(
-            "kp-issue-plan", "planning-context", "--issue", "NOPE-1",
+            "kp-issue", "planning-context", "--issue", "NOPE-1",
             "--repo", str(repo), "--workspace", "w1",
             env=env, cwd=str(repo),
         )
@@ -282,13 +301,13 @@ fi
 exit 1''')
         env = self.base_env | {"HERDR_ENV": "1", "HERDR_PANE_ID": "wFS:p1"}
         _, created = self.runtime_result(
-            "kp-issue-plan", "worktree-create", "--issue", "KP-9",
+            "kp-issue", "worktree-create", "--issue", "KP-9",
             "--base", "main", "--repo", str(repo), env=env, cwd=str(repo),
         )
         self.assertTrue(created["ok"], created)
         self.assertEqual(Path(created["data"]["worktree_path"]).resolve(), Path(wt_path).resolve(), created)
         _, context = self.runtime_result(
-            "kp-issue-plan", "planning-context", "--issue", "KP-9",
+            "kp-issue", "planning-context", "--issue", "KP-9",
             "--repo", str(repo), "--workspace", "wFS",
             env=env, cwd=str(wt_path),
         )

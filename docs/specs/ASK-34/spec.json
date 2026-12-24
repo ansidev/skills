@@ -1,0 +1,22 @@
+{
+  "name": "ASK-34",
+  "created_at": "2026-12-24T13:33:04Z",
+  "updated_at": "2026-12-24T13:38:50Z",
+  "language": "en",
+  "phase": "tasks-generated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true
+    },
+    "design": {
+      "generated": true,
+      "approved": true
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true
+    }
+  },
+  "ready_for_implementation": false
+}
