@@ -114,16 +114,36 @@ class IssueSkillBehaviorTests(unittest.TestCase):
         self.assertIn("does NOT start a worktree", text)
 
     # ------------------------------------------------------------------
-    # kp-issue-start across runtimes
+    # kp-issue start across runtimes
     # ------------------------------------------------------------------
+
+    def test_kp_issue_start_document_contract(self) -> None:
+        text = (SKILLS / "kp-issue" / "commands" / "start.md").read_text()
+        self.assertIn("# kp-issue start", text)
+        self.assertIn("Invocation: `/kp-issue start <issue-key>`", text)
+        self.assertIn("first positional token", text)
+        self.assertIn("<skill-directory>/lib/host-runtime", text)
+        self.assertIn("'/skill:kp-issue start <issue-key>'", text)
+        self.assertIn("kp-issue finish", text)
+        self.assertIn("kp-issue plan", text)
+        self.assertIn("Worktree gate", text)
+        self.assertIn("Skill selection policy", text)
+        self.assertIn("Specification handoff", text)
+        self.assertIn("in-review", text)
+        for legacy in ("kp-issue-start", "kp-issue-finish", "kp-issue-plan", "/skill:kp-issue-start"):
+            self.assertNotIn(legacy, text)
+        for legacy_asset in ("skills/kp-issue-start/", "skills/kp-issue-finish/", "../kp-issue-"):
+            self.assertNotIn(legacy_asset, text)
+        for forbidden in ("herdr worktree", "herdr agent", "hc run", "hc send", "hc kill"):
+            self.assertNotIn(forbidden, text)
 
     def test_kp_issue_start_detects_outside_and_creates_worktree(self) -> None:
         repo = self.fixture_repo()
-        _, detected = self.script_result("kp-issue-start", "detect", cwd=str(repo))
+        _, detected = self.script_result("kp-issue", "detect", cwd=str(repo))
         self.assertTrue(detected["ok"])
         self.assertEqual(detected["runtime"], "outside")
         _, created = self.script_result(
-            "kp-issue-start", "worktree-create", "--issue", "ASK-5",
+            "kp-issue", "worktree-create", "--issue", "ASK-5",
             "--base", "main", "--repo", str(repo), cwd=str(repo),
         )
         self.assertTrue(created["ok"])
@@ -134,7 +154,7 @@ class IssueSkillBehaviorTests(unittest.TestCase):
     def test_kp_issue_start_refuses_agent_ops_outside(self) -> None:
         repo = self.fixture_repo()
         completed, result = self.script_result(
-            "kp-issue-start", "agent-start", "--issue", "ASK-5",
+            "kp-issue", "agent-start", "--issue", "ASK-5",
             "--args", "pi", cwd=str(repo),
         )
         self.assertNotEqual(completed.returncode, 0)
@@ -153,19 +173,19 @@ if test "$1 $2" = "pane list"; then printf '{{"result":{{"panes":[{{"pane_id":"w
 exit 1''')
         env = self.base_env | {"HERDR_ENV": "1"}
         _, created = self.script_result(
-            "kp-issue-start", "worktree-create", "--issue", "KP-7",
+            "kp-issue", "worktree-create", "--issue", "KP-7",
             "--base", "main", "--repo", str(repo), env=env,
         )
         self.assertTrue(created["ok"])
         self.assertIn("--no-focus", log.read_text())
         _, started = self.script_result(
-            "kp-issue-start", "agent-start", "--issue", "KP-7",
+            "kp-issue", "agent-start", "--issue", "KP-7",
             "--workspace", "w1", "--args", "pi", env=env,
         )
         self.assertTrue(started["ok"])
         self.assertEqual(started["data"]["pane_id"], "w1:p1")
         completed, _ = self.script_result(
-            "kp-issue-start", "agent-start", "--issue", "KP-7",
+            "kp-issue", "agent-start", "--issue", "KP-7",
             "--args", "pi", env=env,
         )
         self.assertNotEqual(completed.returncode, 0)
@@ -185,14 +205,14 @@ if test "$1 $2" = "agent start"; then exit 0; fi
 exit 1''')
         env = self.base_env | {"HERDR_ENV": "1"}
         _, created = self.runtime_result(
-            "kp-issue-start", "worktree-create", "--issue", "KP-7",
+            "kp-issue", "worktree-create", "--issue", "KP-7",
             "--base", "main", "--repo", str(repo), env=env, cwd=str(repo),
         )
         self.assertTrue(created["ok"])
         workspace = created["data"]["workspace_id"]
-        text = (SKILLS / "kp-issue-start" / "SKILL.md").read_text()
+        text = (SKILLS / "kp-issue" / "commands" / "start.md").read_text()
         command = next(line.strip() for line in text.splitlines() if line.strip().startswith("bash <skill-directory>/lib/host-runtime agent-start"))
-        command = command.replace("<skill-directory>", str(SKILLS / "kp-issue-start"))
+        command = command.replace("<skill-directory>", str(SKILLS / "kp-issue"))
         command = command.replace("<issue-key>", "KP-7").replace("<workspace-id>", workspace)
         completed = subprocess.run(shlex.split(command), env=env, cwd=str(repo), text=True, capture_output=True)
         self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
@@ -206,7 +226,7 @@ exit 1''')
         self.stub("hc", "exit 7")
         repo = self.fixture_repo()
         completed, result = self.script_result(
-            "kp-issue-start", "worktree-create", "--issue", "KP-7",
+            "kp-issue", "worktree-create", "--issue", "KP-7",
             "--base", "main", "--repo", str(repo), cwd=str(repo),
         )
         self.assertNotEqual(completed.returncode, 0)
@@ -216,7 +236,7 @@ exit 1''')
     def test_kp_issue_start_worktree_lookup_missing_issue_fails(self) -> None:
         repo = self.fixture_repo()
         completed, result = self.script_result(
-            "kp-issue-start", "worktree-lookup", "--issue", "NOPE-1",
+            "kp-issue", "worktree-lookup", "--issue", "NOPE-1",
             "--repo", str(repo), cwd=str(repo),
         )
         self.assertNotEqual(completed.returncode, 0)
@@ -316,18 +336,36 @@ exit 1''')
         self.assertEqual(context["data"]["caller_pane_id"], "wFS:p1")
 
     # ------------------------------------------------------------------
-    # kp-issue-finish cleanup behavior
+    # kp-issue finish cleanup behavior
     # ------------------------------------------------------------------
 
+    def test_kp_issue_finish_document_contract(self) -> None:
+        text = (SKILLS / "kp-issue" / "commands" / "finish.md").read_text()
+        self.assertIn("# kp-issue finish", text)
+        self.assertIn("Invocation: `/kp-issue finish --issue <issue-key> --base <base-branch> [--cancel] [-y]`", text)
+        self.assertIn("<skill-directory>/lib/host-runtime", text)
+        self.assertIn(".kp-issue-finish.json", text)
+        self.assertIn("kp-issue start", text)
+        self.assertNotIn("skills/lib/host-runtime", text)
+        self.assertIn("Closeout checklist", text)
+        self.assertIn("Cancel workflow", text)
+        self.assertIn("Merge workflow", text)
+        scrubbed = text.replace(".kp-issue-finish.json", "")
+        for legacy in ("kp-issue-start", "kp-issue-finish", "kp-issue-plan", "/skill:kp-issue-start"):
+            self.assertNotIn(legacy, scrubbed)
+        for legacy_asset in ("skills/kp-issue-start/", "skills/kp-issue-finish/", "../kp-issue-"):
+            self.assertNotIn(legacy_asset, text)
+        self.assertTrue((SKILLS / "kp-issue" / "lib" / "workspace-id-for-path.sh").is_file())
+
     def test_kp_issue_finish_requires_terminal_status_checklist_verification(self) -> None:
-        text = (SKILLS / "kp-issue-finish" / "SKILL.md").read_text()
+        text = (SKILLS / "kp-issue" / "commands" / "finish.md").read_text()
         self.assertIn("Terminal-status verification", text)
         self.assertIn("done` or `cancelled`", text)
         self.assertIn("every checklist item", text)
         self.assertIn("unqualified completion", text)
 
     def test_kp_issue_finish_requires_host_cleanup_absence_verification(self) -> None:
-        text = (SKILLS / "kp-issue-finish" / "SKILL.md").read_text()
+        text = (SKILLS / "kp-issue" / "commands" / "finish.md").read_text()
         self.assertIn("final checklist item", text)
         self.assertIn("workspace-lookup", text)
         self.assertIn("workspace-close", text)
@@ -336,7 +374,7 @@ exit 1''')
         self.assertIn("outside", text)
 
     def test_kp_issue_finish_distinguishes_untracked_conflicts(self) -> None:
-        text = (SKILLS / "kp-issue-finish" / "SKILL.md").read_text()
+        text = (SKILLS / "kp-issue" / "commands" / "finish.md").read_text()
         self.assertIn("unrelated untracked", text)
         self.assertIn("would overwrite", text)
         self.assertIn("leave them untouched", text)
@@ -344,7 +382,7 @@ exit 1''')
     def test_kp_issue_finish_workspace_close_outside_is_noop_success(self) -> None:
         repo = self.fixture_repo()
         _, closed = self.script_result(
-            "kp-issue-finish", "workspace-close", "--issue", "ASK-5", cwd=str(repo),
+            "kp-issue", "workspace-close", "--issue", "ASK-5", cwd=str(repo),
         )
         self.assertTrue(closed["ok"])
         self.assertEqual(closed["data"]["closed"], 0)
@@ -352,7 +390,7 @@ exit 1''')
     def test_kp_issue_finish_closes_only_the_issue_workspace_on_tui(self) -> None:
         repo = self.fixture_repo()
         self.script_result(
-            "kp-issue-start", "worktree-create", "--issue", "KP-7",
+            "kp-issue", "worktree-create", "--issue", "KP-7",
             "--base", "main", "--repo", str(repo), cwd=str(repo),
         )
         wt_path = os.path.realpath(self.worktree_root / repo.name / "KP-7")
@@ -367,11 +405,11 @@ if test "$1 $2 $3" = "workspace close w2"; then exit 0; fi
 exit 1''')
         env = self.base_env | {"HERDR_ENV": "1"}
         _, lookup = self.script_result(
-            "kp-issue-finish", "workspace-lookup", "--issue", "KP-7", "--worktree-path", wt_path, env=env, cwd=str(repo),
+            "kp-issue", "workspace-lookup", "--issue", "KP-7", "--worktree-path", wt_path, env=env, cwd=str(repo),
         )
         self.assertEqual(lookup["data"]["state"], "found")
         _, closed = self.script_result(
-            "kp-issue-finish", "workspace-close", "--issue", "KP-7", "--workspace-id", "w2", env=env, cwd=str(repo),
+            "kp-issue", "workspace-close", "--issue", "KP-7", "--workspace-id", "w2", env=env, cwd=str(repo),
         )
         self.assertTrue(closed["ok"])
         self.assertEqual(closed["data"]["closed"], 1)
@@ -379,7 +417,7 @@ exit 1''')
         self.assertIn("workspace close w2", log.read_text())
         self.assertNotIn("workspace close w1", log.read_text())
         _, removed = self.script_result(
-            "kp-issue-finish", "worktree-remove", "--issue", "KP-7",
+            "kp-issue", "worktree-remove", "--issue", "KP-7",
             "--repo", str(repo), cwd=str(repo),
         )
         self.assertTrue(removed["ok"])
@@ -393,7 +431,7 @@ exit 1''')
         self.stub("herdr-app", "exit 0")
         self.stub("hc", 'test "$1" = server && test "$2" = status; exit 0')
         completed, lookup = self.script_result(
-            "kp-issue-finish", "workspace-lookup", "--issue", "ASK-5", cwd=str(repo),
+            "kp-issue", "workspace-lookup", "--issue", "ASK-5", cwd=str(repo),
         )
         self.assertNotEqual(completed.returncode, 0)
         self.assertFalse(lookup["ok"])
@@ -403,7 +441,7 @@ exit 1''')
     # ------------------------------------------------------------------
 
     def test_kp_issue_finish_knowledge_reflects_implementation(self) -> None:
-        text = (SKILLS / "kp-issue-finish" / "SKILL.md").read_text()
+        text = (SKILLS / "kp-issue" / "commands" / "finish.md").read_text()
         self.assertIn("## Knowledge recording", text)
         self.assertIn("git -C <worktree-path> log --oneline", text)
         self.assertIn("git -C <worktree-path> diff --stat", text)
@@ -411,7 +449,7 @@ exit 1''')
         self.assertIn("never describe the merge, rebase, commit, or cleanup", text)
 
     def test_kp_issue_finish_knowledge_review_gate_blocks_closure(self) -> None:
-        text = (SKILLS / "kp-issue-finish" / "SKILL.md").read_text()
+        text = (SKILLS / "kp-issue" / "commands" / "finish.md").read_text()
         self.assertIn("## Knowledge review gate", text)
         self.assertIn('ask_user_question', text)
         self.assertIn("Approve knowledge", text)
@@ -421,7 +459,7 @@ exit 1''')
         self.assertIn("a separate closure confirmation", text)
 
     def test_kp_issue_finish_report_output_is_terminal_only(self) -> None:
-        text = (SKILLS / "kp-issue-finish" / "SKILL.md").read_text()
+        text = (SKILLS / "kp-issue" / "commands" / "finish.md").read_text()
         self.assertNotIn("--closeout-report", text)
         self.assertNotIn("closeout_report_enabled", text)
         self.assertIn(".kp-issue-finish.json", text)
@@ -430,7 +468,7 @@ exit 1''')
         self.assertIn("Do not create or reference `CLOSEOUT_REPORT.md`", text)
 
     def test_kp_issue_finish_scope_detection_selects_template(self) -> None:
-        text = (SKILLS / "kp-issue-finish" / "SKILL.md").read_text()
+        text = (SKILLS / "kp-issue" / "commands" / "finish.md").read_text()
         self.assertIn("## Issue scope detection", text)
         self.assertIn("keyword", text.lower())
         self.assertIn("template", text)
@@ -438,7 +476,7 @@ exit 1''')
         self.assertIn("override", text)
 
     def test_kp_issue_finish_lessons_learned_saved_to_project_memory(self) -> None:
-        text = (SKILLS / "kp-issue-finish" / "SKILL.md").read_text()
+        text = (SKILLS / "kp-issue" / "commands" / "finish.md").read_text()
         self.assertIn("## Lessons learned", text)
         self.assertIn("memory_add", text)
         self.assertIn('target: "project"', text)

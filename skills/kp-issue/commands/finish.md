@@ -1,4 +1,4 @@
-# kp-issue-finish
+# kp-issue finish
 
 ## When to use
 
@@ -6,7 +6,7 @@ Use this skill ONLY when the user explicitly asks to finish a kanpal issue, afte
 
 ## Arguments
 
-Invocation: `/kp-issue-finish --issue <issue-key> --base <base-branch> [--cancel] [-y]`
+Invocation: `/kp-issue finish --issue <issue-key> --base <base-branch> [--cancel] [-y]`
 
 | Argument            | Required                          | Value                                                |
 | ------------------- | --------------------------------- | ---------------------------------------------------- |
@@ -32,7 +32,7 @@ Parsing rules:
 1. MUST use available tools from `kanpal` MCP.
 2. Respond to the user in English only, regardless of the language the user writes in.
 3. Follow the Cancel workflow when `--cancel` is given; otherwise follow the Merge workflow.
-4. Use the shared `skills/lib/host-runtime` adapter for host lifecycle operations. It detects `herdr-tui`, `herdr-desktop`, or `outside`; an `unknown` result is a stop condition and must never cause a fallback command path. `outside` is an explicit N/A host-cleanup result; git worktree and branch cleanup remains mandatory.
+4. Use the shared `<skill-directory>/lib/host-runtime` adapter for host lifecycle operations. It detects `herdr-tui`, `herdr-desktop`, or `outside`; an `unknown` result is a stop condition and must never cause a fallback command path. `outside` is an explicit N/A host-cleanup result; git worktree and branch cleanup remains mandatory.
 5. NEVER set the issue status to `done` (Merge workflow) or `cancelled` (Cancel workflow) outside this skill, and never set `done` until every prior step of this skill has succeeded.
 6. NEVER force-push, force-merge, force-remove a worktree (`git worktree remove --force`), force-delete a branch (`git branch -D`), or auto-abort a rebase unless user confirms or it is defined explicitly in the skill instructions. The only such exception is the Cancel workflow, which MUST clean up with forced removal (it force-removes the worktree and branch by design through the host adapter).
 7. MUST call tool `kanpal_get_issue` with parameter `{"key": "<issue-key>"}`.
@@ -140,7 +140,7 @@ The skill may be started from ANY directory (main checkout, the worktree, or els
       <type>(<issue-key>): <description>
       ```
 
-      For example: `feat(AK-2): update kp-issue-start skill`. Infer `<type>` (feat, fix, refactor, docs, test, chore, ...) and write a concise description summarizing the issue title.
+      For example: `feat(AK-2): update kp-issue start`. Infer `<type>` (feat, fix, refactor, docs, test, chore, ...) and write a concise description summarizing the issue title.
    3. If nothing is staged, verify `git -C <worktree-path> log <base-branch>..<issue-key>` has commits. If it has none, the work was never committed: stop and report. If it has commits, continue (rerun case).
 3. Rebase:
    1. If `<base-branch>` is a remote ref (e.g. `origin/develop`), run `git -C <worktree-path> fetch <remote>` for that remote only. If the fetch fails, stop and report.

@@ -1,15 +1,24 @@
-# kp-issue-start
+# kp-issue start
 
 ## When to use
 
 Use this skill when the user asks to fix, correct, or resolve an issue in the kanpal. This skill will be activated to start working on the solution for the relevant kanpal issue.
+
+## Arguments
+
+Invocation: `/kp-issue start <issue-key>` (for example, `/kp-issue start KP-12`)
+
+- The issue key is the first positional token in the invocation, i.e. the token immediately following `/kp-issue start`, with no flag prefix (e.g. `KP-12`).
+- Parse the issue key from that positional token. If it is present, use it directly. Do NOT ask the user for the issue key.
+- Do not select an issue by guessing.
+- If no issue key is supplied, ask the user for one. Do not guess.
 
 ## Rules
 
 1. MUST use available tools from `kanpal` MCP.
 2. MUST call tool `kanpal_get_issue` with parameter `{"key": "<issue-key>"}` to get issue ID from field `id`.
 3. MUST call tool `kanpal_update_issue` with parameter `{"id":"<issue-id>"}`.
-4. NEVER set a issue status to `done` in this skill. Closing a issue is reserved for skill `kp-issue-finish`, which the user runs explicitly after manual review.
+4. NEVER set a issue status to `done` in this skill. Closing a issue is reserved for skill `kp-issue finish`, which the user runs explicitly after manual review.
 5. When the implementation work finishes, stage exactly the issue-relevant files with `git add <files>`; then create local commit. NEVER push, and NEVER stage unrelated files, temp artifacts, or scratch output.
 6. Before any host lifecycle operation, invoke `bash <skill-directory>/lib/host-runtime <operation> ...` and inspect its normalized JSON envelope. The adapter is vendored inside this skill at `lib/` so the installed skill directory is self-contained; if it is missing, stop and report the missing adapter instead of improvising with `herdr`/`hc` commands directly. If the adapter reports `runtime: "unknown"`, stop and report the detection error; never fall back to another host's command path. `herdr-tui` uses `herdr`; `herdr-desktop` uses `herdr-app` for window-side commands and `hc` for terminal/agent operations; `outside` performs no host commands.
 7. Parse workspace/pane/terminal IDs only from the runtime adapter's structured result; never derive them from examples or sidebar ordering. Use non-focusing/background operations where the selected adapter supports them.
@@ -67,7 +76,7 @@ Before implementing:
 5. If the issue status is `todo`, use tool `kanpal_update_issue` to change the status to `in-progress` and team to `agent`. The kanpal system requires the issue to be assigned (step 4) before this transition can succeed. Otherwise, if the issue status is `in-progress`, continue to the next step. If the issue status is done, return a message indicating that the issue has already been resolved.
 6. If the Worktree gate does NOT pass yet (i.e., you are NOT already the agent running inside the issue's worktree) AND the host-runtime adapter reports a managed host that supports agent launch (`herdr-tui` or `herdr-desktop`, not `outside` or `unknown`), run the Herdr automation workflow below. The runtime is determined by running `bash <skill-directory>/lib/host-runtime detect`; do NOT gate this on the `HERDR_ENV` environment variable — desktop hosts expose the adapter even when `HERDR_ENV` is unset. If the gate already passes, you ARE the spawned agent: skip the automation and continue with step 7. If the runtime is `outside`, do not launch a separate agent; proceed inline via the Worktree gate. If it is `unknown`, stop and report the detection error.
 7. Run the Worktree gate for issue branch `<issue-key>` (see above). This step MUST pass before any implementation step. All remaining steps run inside the worktree directory.
-8. Specification handoff (HARD RULE): the specification for this issue was produced and approved during `kp-issue-plan`. This skill implements it and does not repeat requirements, design, or task planning.
+8. Specification handoff (HARD RULE): the specification for this issue was produced and approved during `kp-issue plan`. This skill implements it and does not repeat requirements, design, or task planning.
 
    Locate the approved specification under `docs/specs/<feature>/`: the directory whose `spec.json` was created for this issue during planning and whose `approvals.tasks.approved` is `true`. If exactly one directory is unambiguously this issue's specification, use it. If none matches, or more than one could, stop and ask the user which directory to use; never implement without a specification and never guess.
 
@@ -100,14 +109,14 @@ Use this workflow to bootstrap the implementation environment automatically, usi
 2. Start the Pi agent with approval mode (act) and the issue prompt. For Herdr TUI, substitute `<workspace-id>` with the workspace ID returned in step 1:
 
    ```bash
-   bash <skill-directory>/lib/host-runtime agent-start --issue <issue-key> --workspace <workspace-id> --args "-a '/approval-mode act' '/skill:kp-issue-start <issue-key>'"
+   bash <skill-directory>/lib/host-runtime agent-start --issue <issue-key> --workspace <workspace-id> --args "-a '/approval-mode act' '/skill:kp-issue start <issue-key>'"
    ```
 
    For Herdr Desktop, run the following from the returned `data.worktree_path`; `--args` includes the executable and no workspace argument is needed:
 
    ```bash
-   cd "<worktree-path>" && bash "<skill-directory>/lib/host-runtime" agent-start --issue <issue-key> --args "pi -a '/approval-mode act' '/skill:kp-issue-start <issue-key>'"
+   cd "<worktree-path>" && bash "<skill-directory>/lib/host-runtime" agent-start --issue <issue-key> --args "pi -a '/approval-mode act' '/skill:kp-issue start <issue-key>'"
    ```
 
    Read the pane ID and agent name (TUI) or terminal ID (Desktop) from the launch result. On failure, report the error and leave the workspace for manual inspection.
-3. Report the returned workspace and launch identifiers back to the user, then return control to them. Do not focus the workspace; the user will interact with the agent as needed and run skill `kp-issue-finish <issue-key>` after reviewing the result.
+3. Report the returned workspace and launch identifiers back to the user, then return control to them. Do not focus the workspace; the user will interact with the agent as needed and run skill `kp-issue finish <issue-key>` after reviewing the result.
