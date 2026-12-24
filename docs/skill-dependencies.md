@@ -40,24 +40,21 @@ nowhere in any other form:
 - `name (optional)` — the skill runs without it, with a stated degradation or fallback.
 - `— none` — the skill has no dependency in that category. It is written out so
   that "none" is distinguishable from "not investigated".
-- `shared skills/kp-issue/lib/host-runtime (required)` — the skill calls, or
-  ships for the skill family, the shared adapter at
-  `skills/kp-issue/lib/host-runtime`.
-  Sibling `kp-issue-*` skills resolve it at
-  `<skill-directory>/../kp-issue/lib/host-runtime`, so the `kp-issue` skill must
-  be co-installed alongside them.
+- `vendored lib/host-runtime (required)` — the skill ships its own copy of the
+  shared adapter and calls it for host operations.
 - `described in prose (required)` — the skill depends on the host-runtime
-  contract but does not call the shared adapter itself.
+  contract but does not ship the adapter.
 
 `name` is always the identifier the skill itself uses: the MCP tool name, the
 sibling skill name, the CLI binary, or the environment variable.
 
-Verified against base commit `9bd3259` on 2026-12-24 (UTC) — inventory reproduced with `ls skills/`.
+Verified against base commit `5e7a149` on 2026-12-24 (UTC) — inventory reproduced with `ls skills/`.
 
-`ls skills/` yields 16 skill directories, each a real skill with a matrix row
-and a heading below. A skill named by a claim in this document but absent from
-`skills/` would be published as `absent from skills/` and its claim marked
-unverifiable; at this verification point no such skill exists.
+`ls skills/` yields 16 skill directories plus `lib/`. `lib/` is the shared
+adapter source used by the `kp-issue-*` skills, it is not a skill, and it has
+no matrix row and no heading below. A skill named by a claim in this document
+but absent from `skills/` would be published as `absent from skills/` and its
+claim marked unverifiable; at this verification point no such skill exists.
 
 ## 1. Summary matrix
 
@@ -70,12 +67,11 @@ unverifiable; at this verification point no such skill exists.
 | `add-knowledge` | `kb-okf` (required) | `open-knowledge` (required) | — none | — none | — none |
 | `agent-read-session` | — none | — none | `find` (required), `python3` (required), `pi` (required), `opencode` (required) | — none | — none |
 | `kp-issue` | `kanpal` (required), `ask_user_question` (required) | `kiro-discovery` (required), `kiro-spec-init` (required), `kiro-spec-requirements` (required), `kiro-spec-design` (required), `kiro-spec-tasks` (required), `kiro-impl` (required), `wt-rebase` (required), `add-knowledge` (required) | `bash` (required), `git` (required), `pi` (required), `python3` (required), `zoxide` (required) | — none | vendored lib/host-runtime (required) |
-| `kp-issue` | — none | `kp-issue-new` (required), `kp-issue-plan` (required), `kp-issue-start` (required), `kp-issue-finish` (required), `kp-issue-rename` (required) | — none | — none | shared skills/kp-issue/lib/host-runtime (required) |
-| `kp-issue-finish` | `kanpal` (required), `memory_add` (optional), `memory_search` (optional) | `wt-rebase` (required), `add-knowledge` (required) | `bash` (required), `git` (required), `wt` (optional) | — none | shared skills/kp-issue/lib/host-runtime (required) |
+| `kp-issue-finish` | `kanpal` (required), `memory_add` (optional), `memory_search` (optional) | `wt-rebase` (required), `add-knowledge` (required) | `bash` (required), `git` (required), `wt` (optional) | — none | vendored lib/host-runtime (required) |
 | `kp-issue-new` | `kanpal` (required), `ask_user_question` (required) | `kiro-spec-tasks` (required), `kp-issue-plan` (required), `kp-issue-start` (required) | — none | — none | described in prose (required) |
-| `kp-issue-plan` | `kanpal` (required), `ask_user_question` (required) | `kiro-discovery` (required), `kiro-spec-init` (required), `kiro-spec-requirements` (required), `kiro-spec-design` (required), `kiro-spec-tasks` (required), `kp-issue-start` (required) | `bash` (required), `git` (required), `pi` (required), `zoxide` (required) | — none | shared skills/kp-issue/lib/host-runtime (required) |
-| `kp-issue-rename` | `kanpal` (required) | — none | `bash` (required), `git` (required), `python3` (required) | — none | shared skills/kp-issue/lib/host-runtime (required) |
-| `kp-issue-start` | `kanpal` (required) | `kiro-impl` (required) | `bash` (required), `git` (required), `pi` (required) | — none | shared skills/kp-issue/lib/host-runtime (required) |
+| `kp-issue-plan` | `kanpal` (required), `ask_user_question` (required) | `kiro-discovery` (required), `kiro-spec-init` (required), `kiro-spec-requirements` (required), `kiro-spec-design` (required), `kiro-spec-tasks` (required), `kp-issue-start` (required) | `bash` (required), `git` (required), `pi` (required), `zoxide` (required) | — none | vendored lib/host-runtime (required) |
+| `kp-issue-rename` | `kanpal` (required) | — none | `bash` (required), `git` (required), `python3` (required) | — none | vendored lib/host-runtime (required) |
+| `kp-issue-start` | `kanpal` (required) | `kiro-impl` (required) | `bash` (required), `git` (required), `pi` (required) | — none | vendored lib/host-runtime (required) |
 | `kp-project-new` | `kanpal` (required), `ask_user_question` (required) | — none | — none | — none | — none |
 | `wt-commit` | — none | — none | `git` (required) | — none | — none |
 | `wt-github-pr` | — none | `wt-commit` (required) | `git` (required), `gh` (required) | — none | — none |
@@ -171,15 +167,9 @@ to obtain, and they stop instead of guessing.
 Required by: `kp-issue`, `kp-issue-finish`, `kp-issue-new`, `kp-issue-plan`,
 `kp-issue-rename`, `kp-issue-start`.
 
-The `kp-issue` skill owns the shared adapter bundle at
-`skills/kp-issue/lib/host-runtime` (with `host-runtime.sh` and
-`workspace-id-for-path.sh`) and the shared scripts at
-`skills/kp-issue/scripts/` (`script.sh` and `zx-import.sh`). The `kp-issue-*`
-skills route every host detection, worktree, workspace, and agent-launch
-operation through the adapter CLI at `<skill-directory>/../kp-issue/lib/host-runtime`.
-Installing any sibling `kp-issue-*` skill requires the `kp-issue` skill to be
-co-installed, because the adapter is not copied into each skill directory. It
-resolves one runtime id — `herdr-tui`, `herdr-desktop`, or `outside` — and
+The `kp-issue-*` skills route every host detection, worktree, workspace, and
+agent-launch operation through the adapter CLI at `<skill-directory>/lib/host-runtime`.
+It resolves one runtime id — `herdr-tui`, `herdr-desktop`, or `outside` — and
 an unresolved runtime (`runtime: "unknown"`, error code `DETECT_FAILED`) is a
 stop condition, never a reason to fall back to another host's commands.
 
@@ -196,10 +186,10 @@ sections below.
 |---|---|---|
 | `git` | `ad-review-pr`, `kp-issue`, `kp-issue-finish`, `kp-issue-plan`, `kp-issue-rename`, `kp-issue-start`, `wt-commit`, `wt-github-pr`, `wt-rebase` | branch and worktree inspection, rebase, commit, cleanup, and head-branch sync and push |
 | `gh` | `wt-github-pr` | syncing the head branch and creating the PR |
-| `bash` | `kp-issue-finish`, `kp-issue-plan`, `kp-issue-rename`, `kp-issue-start` | every adapter invocation is `bash <skill-directory>/../kp-issue/lib/host-runtime …` |
-| `python3` | `agent-read-session`, `kp-issue-rename` | both bundled session parsers are Python scripts |
-| `zoxide` | `kp-issue-plan` | the shared `skills/kp-issue/scripts/zx-import.sh` exits 1 when `zoxide` is missing, before the planning agent launches |
-| `pi` | `agent-read-session` (session store), `kp-issue-plan` and `kp-issue-start` (desktop launch path) | reads Pi sessions; launches the planning/implementation agent on `herdr-desktop` |
+| `bash` | `kp-issue`, `kp-issue-finish`, `kp-issue-plan`, `kp-issue-rename`, `kp-issue-start` | every adapter invocation is `bash <skill-directory>/lib/host-runtime …` |
+| `python3` | `agent-read-session`, `kp-issue`, `kp-issue-rename` | both bundled session parsers are Python scripts |
+| `zoxide` | `kp-issue`, `kp-issue-plan` | `scripts/zx-import.sh` exits 1 when `zoxide` is missing, before the planning agent launches |
+| `pi` | `agent-read-session` (session store), `kp-issue`, `kp-issue-plan`, and `kp-issue-start` (desktop launch path) | reads Pi sessions; launches the planning/implementation agent on `herdr-desktop` |
 | `opencode` | `agent-read-session` (`-a opencode`) | the adapter shells out to `opencode session export` |
 | `wt` (Worktrunk) | `kp-issue-finish` (optional), `kp-issue-plan` and `kp-issue-start` (optional, via the adapter) | the adapter uses `wt` worktree commands when it is present and plain `git` otherwise |
 
@@ -230,7 +220,7 @@ Setup: install the five skills from `obra/superpowers` (see
 [Dependency repositories](#dependency-repositories)); four of them are currently
 `uninstalled` — see [Known gaps](#4-known-gaps).
 
-Host runtime: none.
+Host runtime: none / no vendored adapter.
 
 ### ad-investigate
 
@@ -247,7 +237,7 @@ Optional: none.
 Setup: install `systematic-debugging` from `obra/superpowers`. It is currently
 `uninstalled` — see [Known gaps](#4-known-gaps).
 
-Host runtime: none.
+Host runtime: none / no vendored adapter.
 
 ### ad-research
 
@@ -268,7 +258,7 @@ Optional: none.
 Setup: install `researcher` from `krzysztofdudek/ResearcherSkill` and let
 `add-knowledge` be installed from this repository.
 
-Host runtime: none.
+Host runtime: none / no vendored adapter.
 
 ### ad-review-pr
 
@@ -289,7 +279,7 @@ Optional:
 
 Setup: install `gh-axi` from `kunchenguid/gh-axi` if you review on GitHub.
 
-Host runtime: none.
+Host runtime: none / no vendored adapter.
 
 ### add-knowledge
 
@@ -313,7 +303,7 @@ Setup: register `kb-okf` and point it at a checkout containing
 `.ok/config.yml`; install `open-knowledge` from
 `inkeep/open-knowledge-skills`. See [kb-okf MCP server](#kb-okf-mcp-server).
 
-Host runtime: none.
+Host runtime: none / no vendored adapter.
 
 ### agent-read-session
 
@@ -340,13 +330,10 @@ independent: `-a pi` works with only `pi`, and `-a opencode` works with only
 Setup: install `python3` (and `find`, part of coreutils) system-wide; install the
 `pi` and/or `opencode` CLI whose sessions you intend to read.
 
-Host runtime: none.
+Host runtime: none / no vendored adapter.
 
 ### kp-issue
 
-Single dispatch entrypoint for the `kp-issue` family: `/kp-issue <command>
-<inputs>` routes `new`, `plan`, `start`, `finish`, or `rename` to its sibling
-skill and owns the shared host-runtime bundle.
 Single entrypoint for the kp-issue family (`/kp-issue <command> <inputs>`). It
 dispatches to self-contained command files under its own `commands/`
 directory and bundles its own `lib/host-runtime` adapter and scripts; the
@@ -354,17 +341,6 @@ legacy `kp-issue-*` skills remain independent until removed manually.
 
 Required:
 
-- `kp-issue-new`, `kp-issue-plan`, `kp-issue-start`, `kp-issue-finish`,
-  `kp-issue-rename` — Routing resolves the command to the matching sibling
-  `SKILL.md` at `<skill-directory>/../kp-issue-<command>/SKILL.md`; a missing
-  sibling skill cannot run that command. A missing or unknown command is
-  rejected before any workflow is loaded.
-
-Optional: none.
-
-Setup: install `kp-issue` together with the five sibling `kp-issue-*` skills
-from the local `./` block of `config.yaml`; the siblings resolve the shared
-adapter and scripts at `<skill-directory>/../kp-issue/{lib,scripts}/...`.
 - `kanpal` and `ask_user_question` — the routed `new`, `plan`, `start`,
   `finish`, and `rename` workflows use them for issue reads and confirmation
   gates.
@@ -374,12 +350,6 @@ adapter and scripts at `<skill-directory>/../kp-issue/{lib,scripts}/...`.
 - `bash`, `git`, `python3`, `pi`, and `zoxide` — routed workflows run host,
   worktree, and script commands through the bundled adapter and scripts.
 
-Host runtime: shared `skills/kp-issue/lib/host-runtime` (required) — the skill
-owns the single adapter bundle at `skills/kp-issue/lib/` (`host-runtime`,
-`host-runtime.sh`, `workspace-id-for-path.sh`) and shared scripts at
-`skills/kp-issue/scripts/` (`script.sh`, `zx-import.sh`) for the family.
-Co-install `kp-issue` alongside every `kp-issue-*` skill. The contract is
-[`docs/host-runtime.md`](host-runtime.md).
 Host runtime: vendored `lib/host-runtime` (required) — the bundled adapter and
 `scripts/` are copied inside this skill; a missing adapter is a stop condition.
 
@@ -400,12 +370,9 @@ Required:
   it the knowledge checklist item has no result.
 - `bash` and `git` — Merge workflow steps 1 and 4–7 are shell and git
   invocations; without them no commit, merge, verification, or cleanup runs.
-- the shared `skills/kp-issue/lib/host-runtime` adapter (provided by the
-  co-installed `kp-issue` skill at
-  `<skill-directory>/../kp-issue/lib/host-runtime`) — Merge workflow
-  steps 1.5 and 6 are adapter calls. A missing adapter is reported as such, and
-  the run continues with the git-only steps instead of improvising with
-  `herdr`/`hc`.
+- the vendored `lib/host-runtime` adapter — Merge workflow steps 1.5 and 6 are
+  adapter calls. A missing adapter is reported as such, and the run continues
+  with the git-only steps instead of improvising with `herdr`/`hc`.
 
 Optional:
 
@@ -418,16 +385,13 @@ Optional:
   way with the same evidence.
 
 Setup: see [Kanpal MCP server](#kanpal-mcp-server) and the dependency
-repositories above. The adapter is shared from `skills/kp-issue/lib/host-runtime`
-(with `workspace-id-for-path.sh`); install the `kp-issue` skill alongside
-`kp-issue-finish`.
+repositories above. Nothing needs installing for the adapter: the skill vendors
+its own copy at `lib/host-runtime` together with `lib/workspace-id-for-path.sh`.
 
-Host runtime: shared `skills/kp-issue/lib/host-runtime` (required) — operations
-`detect`, `worktree-lookup`, `workspace-lookup`, `workspace-close`, and
-`worktree-remove`, resolved at `<skill-directory>/../kp-issue/lib/host-runtime`
-from the co-installed `kp-issue` skill. `runtime: "unknown"` is a stop
-condition; a missing adapter degrades to git-only cleanup with a reported
-warning; `outside` makes host cleanup N/A while git
+Host runtime: vendored `lib/host-runtime` (required) — operations `detect`,
+`worktree-lookup`, `workspace-lookup`, `workspace-close`, and `worktree-remove`.
+`runtime: "unknown"` is a stop condition; a missing adapter degrades to git-only
+cleanup with a reported warning; `outside` makes host cleanup N/A while git
 worktree and branch cleanup stay mandatory. The contract is
 [`docs/host-runtime.md`](host-runtime.md).
 
@@ -458,11 +422,10 @@ Setup: see [Kanpal MCP server](#kanpal-mcp-server) and
 from `ansidev/kiro`.
 
 Host runtime: described in prose (required) — Rule 2 routes host lifecycle work
-through the shared adapter at `<skill-directory>/../kp-issue/lib/host-runtime`
-and states the `unknown` stop condition. The skill calls no adapter itself; the
-shared `skills/kp-issue/scripts/script.sh` wrapper sources the adapter at
-`skills/kp-issue/lib/host-runtime.sh` from the co-installed `kp-issue` skill,
-and `kp-issue-new` never calls host commands directly. Treat
+through the adapter and states the `unknown` stop condition, but the skill ships
+no `lib/` copy of the adapter. The `scripts/script.sh` compatibility wrapper
+sources the shared adapter from the repository root, which an installed copy
+does not carry; treat
 [`docs/host-runtime.md`](host-runtime.md) as the contract.
 
 ### kp-issue-plan
@@ -488,8 +451,7 @@ Required:
 - `git` — Workflow step 1.4 resolves the default branch, and steps 2.6 and 2.7
   verify the linked worktree and its exact branch.
 - `bash` — every adapter and import invocation is a `bash …` call.
-- `zoxide` — Workflow step 2.7 runs
-  `<skill-directory>/../kp-issue/scripts/zx-import.sh`, which exits 1 when
+- `zoxide` — Workflow step 2.7 runs `scripts/zx-import.sh`, which exits 1 when
   `zoxide` is missing, so the run stops before the planning agent launches.
 - `pi` — required only for the `herdr-desktop` launch path in Workflow step 3,
   which starts a background Pi agent.
@@ -501,14 +463,11 @@ Setup: see [Kanpal MCP server](#kanpal-mcp-server),
 `ansidev/kiro`; install `zoxide` and `pi` once (see
 [Shared binaries](#shared-binaries)).
 
-Host runtime: shared `skills/kp-issue/lib/host-runtime` (required) — operations
-`detect`, `worktree-lookup`, `worktree-create`, `planning-context`, and
-`agent-start`, resolved at `<skill-directory>/../kp-issue/lib/host-runtime`
-from the co-installed `kp-issue` skill. A missing adapter or
-`runtime: "unknown"` is a stop condition, and `outside` can create the worktree
-but cannot launch an agent (`NO_HOST_AGENT`), so the run stops there. The
-contract is
-[`docs/host-runtime.md`](host-runtime.md).
+Host runtime: vendored `lib/host-runtime` (required) — operations `detect`,
+`worktree-lookup`, `worktree-create`, `planning-context`, and `agent-start`. A
+missing adapter or `runtime: "unknown"` is a stop condition, and `outside` can
+create the worktree but cannot launch an agent (`NO_HOST_AGENT`), so the run
+stops there. The contract is [`docs/host-runtime.md`](host-runtime.md).
 
 ### kp-issue-rename
 
@@ -521,35 +480,30 @@ Required:
   `kanpal_get_issue` to confirm `<new-key>` exists in Kanpal; without the server
   the run stops before any artifact is renamed.
 - `bash` and `git` — every adapter invocation is a
-  `bash <skill-directory>/../kp-issue/lib/host-runtime …` call, and the
-  pre-flight checks, spec-folder move, and tracked reference sweep are git and
-  shell commands.
-- `python3` — the shared adapter shells out to `python3` for its JSON handling.
-- the shared `skills/kp-issue/lib/host-runtime` adapter (provided by the
-  co-installed `kp-issue` skill at
-  `<skill-directory>/../kp-issue/lib/host-runtime`) — Rules 2 and the
-  pre-flight and rename steps route every host detection, lookup, rename, and
-  workspace read through the adapter; pre-flight check 1 tests
-  `<skill-directory>/../kp-issue/lib/host-runtime` for existence, and a missing
-  adapter is a stop condition reported before any mutation.
+  `bash <skill-directory>/lib/host-runtime …` call, and the pre-flight checks,
+  spec-folder move, and tracked reference sweep are git and shell commands.
+- `python3` — the vendored adapter shells out to `python3` for its JSON
+  handling.
+- the vendored `lib/host-runtime` adapter — Rules 2 and the pre-flight and
+  rename steps route every host detection, lookup, rename, and workspace read
+  through the adapter. A missing adapter is a stop condition reported before any
+  mutation.
 
 Optional: none.
 
 Setup: see [Kanpal MCP server](#kanpal-mcp-server); `bash`, `git`, and `python3`
-are shared binaries (see [Shared binaries](#shared-binaries)). The adapter is
-shared from `skills/kp-issue/lib/host-runtime` (with `host-runtime.sh`); install
-the `kp-issue` skill alongside `kp-issue-rename`.
+are shared binaries (see [Shared binaries](#shared-binaries)). Nothing needs
+installing for the adapter: the skill vendors its own copy at `lib/host-runtime`
+together with `lib/host-runtime.sh`.
 
-Host runtime: shared `skills/kp-issue/lib/host-runtime` (required) — operations
-`detect`, `worktree-lookup`, `worktree-rename`, `workspace-get`, and
-`workspace-rename`, resolved at
-`<skill-directory>/../kp-issue/lib/host-runtime` from the co-installed
-`kp-issue` skill (`worktree-rename` resolves the existing workspace and closes
-the old one internally, so `workspace-lookup` and `workspace-close` reach the
-host through it). A missing adapter or `runtime: "unknown"` is a stop
-condition; `host_relink: "unsupported"` on `outside` is reported as the runtime
-result, not a failure, while the branch and worktree rename still run with
-plain git. The contract is [`docs/host-runtime.md`](host-runtime.md).
+Host runtime: vendored `lib/host-runtime` (required) — operations `detect`,
+`worktree-lookup`, `worktree-rename`, `workspace-get`, and `workspace-rename`
+(`worktree-rename` resolves the existing workspace and closes the old one
+internally, so `workspace-lookup` and `workspace-close` reach the host through
+it). A missing adapter or `runtime: "unknown"` is a stop condition;
+`host_relink: "unsupported"` on `outside` is reported as the runtime result,
+not a failure, while the branch and worktree rename still run with plain git.
+The contract is [`docs/host-runtime.md`](host-runtime.md).
 
 ### kp-issue-start
 
@@ -578,12 +532,10 @@ rather than an environment-variable gate.
 Setup: see [Kanpal MCP server](#kanpal-mcp-server) and
 [Harness-provided tools](#harness-provided-tools) if needed.
 
-Host runtime: shared `skills/kp-issue/lib/host-runtime` (required) — operations
-`detect`, `worktree-lookup`, and `agent-start`, resolved at
-`<skill-directory>/../kp-issue/lib/host-runtime` from the co-installed
-`kp-issue` skill. A missing adapter stops the run before the worktree gate;
-`runtime: "unknown"` is a stop condition; `outside` proceeds inline without
-launching an agent. The contract is
+Host runtime: vendored `lib/host-runtime` (required) — operations `detect`,
+`worktree-lookup`, and `agent-start`. A missing adapter stops the run before the
+worktree gate; `runtime: "unknown"` is a stop condition; `outside` proceeds
+inline without launching an agent. The contract is
 [`docs/host-runtime.md`](host-runtime.md).
 
 ### kp-project-new
@@ -603,7 +555,7 @@ Optional: none.
 Setup: see [Kanpal MCP server](#kanpal-mcp-server) and
 [Harness-provided tools](#harness-provided-tools).
 
-Host runtime: none.
+Host runtime: none / no vendored adapter.
 
 ### wt-commit
 
@@ -620,7 +572,7 @@ Optional: none.
 
 Setup: install `git` (see [Shared binaries](#shared-binaries)).
 
-Host runtime: none.
+Host runtime: none / no vendored adapter.
 
 ### wt-github-pr
 
@@ -647,7 +599,7 @@ Setup: install `gh` from `https://cli.github.com/` and `git` (see
 [Shared binaries](#shared-binaries)); the sibling `wt-commit` skill is installed
 from the `./` block of `config.yaml`.
 
-Host runtime: none.
+Host runtime: none / no vendored adapter.
 
 ### wt-rebase
 
@@ -667,7 +619,7 @@ rebase can be continued non-interactively. Leave your own `GIT_EDITOR` alone.
 
 Setup: install `git` (see [Shared binaries](#shared-binaries)).
 
-Host runtime: none.
+Host runtime: none / no vendored adapter.
 
 ## 4. Known gaps
 
@@ -716,17 +668,15 @@ checkout contains `.ok/config.yml`. See [kb-okf MCP server](#kb-okf-mcp-server).
 ### An installed `kp-issue-*` skill reports a missing adapter
 
 **Symptom:** the skill stops with a message that
-`<skill-directory>/../kp-issue/lib/host-runtime` is missing.
+`<skill-directory>/lib/host-runtime` is missing.
 
-**Cause:** the sibling `kp-issue` skill is not installed or linked beside the
-`kp-issue-*` skill, so the shared adapter at `skills/kp-issue/lib/` cannot be
-resolved. The adapter is not copied into each skill directory.
+**Cause:** the installed or linked skill directory lacks its vendored adapter
+copy, which happens when the skill was installed without its `lib/` directory.
 
-**Resolution:** install or re-link the `kp-issue` skill alongside the
-`kp-issue-*` skills through `skill-manager-cli` so both directories are present.
-Until then, note the documented degradation: `kp-issue-finish` continues with
-git-only cleanup, while `kp-issue-plan` and `kp-issue-start` stop before any
-host or worktree operation.
+**Resolution:** reinstall or re-link the skill through `skill-manager-cli` so the
+whole skill directory is copied. Until then, note the documented degradation:
+`kp-issue-finish` continues with git-only cleanup, while `kp-issue-plan` and
+`kp-issue-start` stop before any host or worktree operation.
 
 ### A `kp-issue-*` skill stops with `runtime: "unknown"`
 
@@ -747,9 +697,8 @@ live in [`docs/host-runtime.md`](host-runtime.md) → *Runtime detection* and
 **Symptom:** the skill stops at Workflow step 2.7 with
 `Error: zoxide is not installed`, before the planning agent launches.
 
-**Cause:** `zoxide` is not on `PATH`, and the shared
-`skills/kp-issue/scripts/zx-import.sh` is a hard gate: it exits 1 and the skill
-reports the worktree path.
+**Cause:** `zoxide` is not on `PATH`, and the bundled `scripts/zx-import.sh` is a
+hard gate: it exits 1 and the skill reports the worktree path.
 
 **Resolution:** install `zoxide`, then rerun the skill so the import retries. The
 worktree already exists, so the import step is re-entered rather than recreated.

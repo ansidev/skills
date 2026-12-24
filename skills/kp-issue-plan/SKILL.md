@@ -27,7 +27,7 @@ Invoke with an issue key: `/kp-issue-plan <issue-key>` (for example, `KP-12`). D
 2. Call `kanpal_get_issue` with `{"key":"<issue-key>"}` and retain the returned issue `id` and full requirements/description.
 3. This skill accepts only issues whose current status is `backlog`. If the issue is missing or has a different status, report its current state and stop without changing it.
 4. All specification work must happen in a git worktree whose branch and directory name are exactly `<issue-key>`. Never write specification files in the main checkout.
-5. Route all host detection, worktree lifecycle, and agent launch operations through the shared `<skill-directory>/../kp-issue/lib/host-runtime` adapter (provided by the sibling `kp-issue` skill, which must be co-installed). Inspect every normalized JSON envelope. Missing adapter or `runtime: "unknown"` is a stop condition; never call host binaries directly as a fallback.
+5. Route all host detection, worktree lifecycle, and agent launch operations through the vendored `lib/host-runtime` adapter. Inspect every normalized JSON envelope. Missing adapter or `runtime: "unknown"` is a stop condition; never call host binaries directly as a fallback.
 6. Preserve an existing assignee. If the issue is unassigned, self-assign before attempting the `todo` transition. Resolve the current agent with `kanpal_get_me`; do not ask the user to choose an assignee.
 7. Do not move the issue to `todo` until the user has approved the discovery direction and the requirements, design, and tasks, and verification confirms all required files and approval metadata.
 8. Stop without advancing status when a clarification, user approval, generation, review gate, verification, or Kanpal operation fails. Report the exact blocker and the existing issue status.
@@ -44,23 +44,23 @@ Invoke with an issue key: `/kp-issue-plan <issue-key>` (for example, `KP-12`). D
 
 ### 2. Create or locate the isolated worktree
 
-Use only the shared runtime adapter at `<skill-directory>/../kp-issue/lib/host-runtime` (provided by the co-installed sibling `kp-issue` skill):
+Use only the runtime adapter at `<skill-directory>/lib/host-runtime`:
 
-1. Run `bash <skill-directory>/../kp-issue/lib/host-runtime detect` and inspect the JSON result. If `runtime` is `unknown` or the call fails, stop and report its error.
-2. Run `bash <skill-directory>/../kp-issue/lib/host-runtime worktree-lookup --issue <issue-key> --repo <main-checkout>`.
+1. Run `bash <skill-directory>/lib/host-runtime detect` and inspect the JSON result. If `runtime` is `unknown` or the call fails, stop and report its error.
+2. Run `bash <skill-directory>/lib/host-runtime worktree-lookup --issue <issue-key> --repo <main-checkout>`.
 3. If an exact issue worktree exists, use its `worktree_path` and verify from Git that it is a linked worktree on branch `<issue-key>`.
 4. If no worktree exists, check the main checkout's branch list. If branch `<issue-key>` already exists without a matching worktree, stop and report the stale branch; do not rename, delete, or reuse it implicitly.
-5. Otherwise run `bash <skill-directory>/../kp-issue/lib/host-runtime worktree-create --issue <issue-key> --base <default-branch> --repo <main-checkout>`. Use only the returned `data.worktree_path` and, when provided, `data.workspace_id`. Stop on any error or missing required field.
+5. Otherwise run `bash <skill-directory>/lib/host-runtime worktree-create --issue <issue-key> --base <default-branch> --repo <main-checkout>`. Use only the returned `data.worktree_path` and, when provided, `data.workspace_id`. Stop on any error or missing required field.
 6. Verify both worktree conditions before continuing:
    - `git -C <worktree_path> rev-parse --git-dir` differs from `git -C <worktree_path> rev-parse --git-common-dir`.
    - `git -C <worktree_path> branch --show-current` equals `<issue-key>`.
 7. Register the verified worktree and its human-managed subdirectories with zoxide, including when reusing a worktree after an interrupted attempt:
 
    ```bash
-   bash <skill-directory>/../kp-issue/scripts/zx-import.sh "<worktree_path>"
+   bash <skill-directory>/scripts/zx-import.sh "<worktree_path>"
    ```
 
-   This shared port of dotbs `zx-import` lives in the co-installed sibling `kp-issue` skill at `<skill-directory>/../kp-issue/scripts/zx-import.sh` and prunes generated directories. If zoxide is unavailable, the scan fails, or any addition fails, stop and report the error and worktree path; do not launch the planning agent. After fixing the cause, rerun this skill to retry the import.
+   This bundled port of dotbs `zx-import` prunes generated directories. If zoxide is unavailable, the scan fails, or any addition fails, stop and report the error and worktree path; do not launch the planning agent. After fixing the cause, rerun this skill to retry the import.
 
 A failed worktree creation is a hard stop. Never continue in the main checkout.
 
@@ -69,8 +69,8 @@ A failed worktree creation is a hard stop. Never continue in the main checkout.
 Before any launch, classify the caller context with the adapter's `planning-context` operation. For `herdr-tui`, pass the target workspace (`workspace_id` returned by `worktree-create`, or the exact match from `worktree-lookup`); for `herdr-desktop`, omit it:
 
 ```bash
-bash <skill-directory>/../kp-issue/lib/host-runtime planning-context --issue <issue-key> --repo <main-checkout> --workspace <workspace-id>   # herdr-tui
-bash <skill-directory>/../kp-issue/lib/host-runtime planning-context --issue <issue-key> --repo <main-checkout>                              # herdr-desktop
+bash <skill-directory>/lib/host-runtime planning-context --issue <issue-key> --repo <main-checkout> --workspace <workspace-id>   # herdr-tui
+bash <skill-directory>/lib/host-runtime planning-context --issue <issue-key> --repo <main-checkout>                              # herdr-desktop
 ```
 
 Route on `data.context` (any error envelope is a stop condition; report it and leave the issue status unchanged):
@@ -82,7 +82,7 @@ Route on `data.context` (any error envelope is a stop condition; report it and l
 1. For `herdr-tui`, use the `workspace_id` returned by `worktree-create` (or the exact match from `worktree-lookup`) and run the adapter's `agent-start` operation from the main checkout:
 
    ```bash
-   bash <skill-directory>/../kp-issue/lib/host-runtime agent-start --no-reuse --issue <issue-key> --workspace <workspace-id> --args "-a '/approval-mode act' '/skill:kp-issue-plan <issue-key>'"
+   bash <skill-directory>/lib/host-runtime agent-start --no-reuse --issue <issue-key> --workspace <workspace-id> --args "-a '/approval-mode act' '/skill:kp-issue-plan <issue-key>'"
    ```
 
    Planning never reuses an idle agent: it cannot reliably target one before delivery, so `--no-reuse` is mandatory here and the adapter always launches fresh. The busy-pane fallback (splitting a sibling shell pane) remains available for the fresh launch. Read the actual agent/pane identifiers from the response.
@@ -96,7 +96,7 @@ Route on `data.context` (any error envelope is a stop condition; report it and l
    Run the adapter from the worktree so the new background terminal starts at the correct directory:
 
    ```bash
-   cd "<worktree_path>" && bash "<skill-directory>/../kp-issue/lib/host-runtime" agent-start --no-reuse --issue <issue-key> --args "pi -a '/approval-mode act' '/skill:kp-issue-plan <issue-key>'"
+   cd "<worktree_path>" && bash "<skill-directory>/lib/host-runtime" agent-start --no-reuse --issue <issue-key> --args "pi -a '/approval-mode act' '/skill:kp-issue-plan <issue-key>'"
    ```
 
    Read the actual terminal/agent identifier from the response.

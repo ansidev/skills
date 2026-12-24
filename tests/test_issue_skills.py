@@ -57,8 +57,7 @@ class IssueSkillBehaviorTests(unittest.TestCase):
         return repo
 
     def run_script(self, skill: str, *args: str, env: dict[str, str] | None = None, cwd: str | None = None) -> subprocess.CompletedProcess[str]:
-        # Every kp-issue-* subcommand uses the consolidated shared wrapper.
-        script = SKILLS / "kp-issue" / "scripts" / "script.sh"
+        script = SKILLS / skill / "scripts" / "script.sh"
         return subprocess.run(
             ["bash", str(script), *args],
             text=True,
@@ -73,7 +72,7 @@ class IssueSkillBehaviorTests(unittest.TestCase):
         return completed, json.loads(completed.stdout)
 
     def runtime_result(self, skill: str, *args: str, env: dict[str, str] | None = None, cwd: str | None = None) -> tuple[subprocess.CompletedProcess[str], dict]:
-        runtime = SKILLS / "kp-issue" / "lib" / "host-runtime"
+        runtime = SKILLS / skill / "lib" / "host-runtime"
         completed = subprocess.run(
             ["bash", str(runtime), *args],
             text=True,
@@ -183,7 +182,7 @@ exit 1''')
         self.assertTrue(created["ok"])
         workspace = created["data"]["workspace_id"]
         text = (SKILLS / "kp-issue-start" / "SKILL.md").read_text()
-        command = next(line.strip() for line in text.splitlines() if line.strip().startswith("bash <skill-directory>/../kp-issue/lib/host-runtime agent-start"))
+        command = next(line.strip() for line in text.splitlines() if line.strip().startswith("bash <skill-directory>/lib/host-runtime agent-start"))
         command = command.replace("<skill-directory>", str(SKILLS / "kp-issue-start"))
         command = command.replace("<issue-key>", "KP-7").replace("<workspace-id>", workspace)
         completed = subprocess.run(shlex.split(command), env=env, cwd=str(repo), text=True, capture_output=True)
@@ -449,7 +448,7 @@ exit 1''')
         )
         self.assertIn("--spec <folder>", text)
         self.assertIn("--repo <path>", text)
-        self.assertIn("bash <skill-directory>/../kp-issue/lib/host-runtime", text)
+        self.assertIn("bash <skill-directory>/lib/host-runtime", text)
         self.assertIn("## Pre-flight verification", text)
         self.assertIn("## Spec folder location", text)
         self.assertIn("## Verification checklist", text)
@@ -457,8 +456,8 @@ exit 1''')
         self.assertIn("## Rename report — <old-key> -> <new-key>", text)
         self.assertIn("| Check | Result | Evidence |", text)
         self.assertIn("python3 -m unittest discover -s tests -p 'test_*.py'", text)
-        self.assertTrue((SKILLS / "kp-issue" / "lib" / "host-runtime").is_file())
-        self.assertTrue((SKILLS / "kp-issue" / "lib" / "host-runtime.sh").is_file())
+        self.assertTrue((SKILLS / "kp-issue-rename" / "lib" / "host-runtime").is_file())
+        self.assertTrue((SKILLS / "kp-issue-rename" / "lib" / "host-runtime.sh").is_file())
 
     def test_kp_issue_rename_skill_document_stop_conditions(self) -> None:
         text = (SKILLS / "kp-issue-rename" / "SKILL.md").read_text()
@@ -495,7 +494,7 @@ exit 1''')
 
     def test_kp_issue_rename_wrapper_accepts_new_ops(self) -> None:
         repo = self.fixture_repo()
-        rejection = "use ../lib/host-runtime for host lifecycle operations"
+        rejection = "use ../../lib/host-runtime for host lifecycle operations"
         completed, result = self.script_result(
             "kp-issue-rename", "workspace-get", "--workspace-id", "w1", cwd=str(repo),
         )
@@ -526,164 +525,17 @@ exit 1''')
         self.assertEqual(result["op"], "bogus")
         self.assertEqual(result["error"]["code"], "INVALID_ARGS")
         message = result["error"]["message"]
-        self.assertIn("use ../lib/host-runtime for host lifecycle operations", message)
+        self.assertIn("use ../../lib/host-runtime for host lifecycle operations", message)
         for op in (
             "detect",
-            "worktree-create",
             "worktree-lookup",
-            "worktree-remove",
             "worktree-rename",
-            "agent-start",
-            "agent-prompt",
             "workspace-get",
-            "workspace-lookup",
             "workspace-rename",
             "workspace-close",
+            "workspace-lookup",
         ):
             self.assertIn(op, message)
-
-    def test_shared_wrapper_dispatches_all_eleven_operations(self) -> None:
-        repo = self.fixture_repo()
-        rejection = "use ../lib/host-runtime for host lifecycle operations"
-        completed, detected = self.script_result("kp-issue", "detect", cwd=str(repo))
-        self.assertEqual(completed.returncode, 0)
-        self.assertTrue(detected["ok"])
-        self.assertEqual(detected["op"], "detect")
-        self.assertEqual(detected["runtime"], "outside")
-
-        operations = (
-            "worktree-create",
-            "worktree-lookup",
-            "worktree-remove",
-            "worktree-rename",
-            "agent-start",
-            "agent-prompt",
-            "workspace-get",
-            "workspace-lookup",
-            "workspace-rename",
-            "workspace-close",
-        )
-        for op in operations:
-            completed, result = self.script_result("kp-issue", op, cwd=str(repo))
-            self.assertNotEqual(completed.returncode, 0, op)
-            self.assertFalse(result["ok"], op)
-            self.assertEqual(result["op"], op)
-            self.assertEqual(result["error"]["code"], "INVALID_ARGS", (op, result))
-            message = result["error"]["message"]
-            # Adapter argument validation must own the error; the wrapper only
-            # rejects operations outside its allow-list.
-            self.assertNotIn(rejection, message, op)
-            self.assertNotIn("supported:", message, op)
-
-    # ------------------------------------------------------------------
-    # kp-issue dispatcher: static Markdown contract
-    # ------------------------------------------------------------------
-
-    def test_kp_issue_dispatcher_frontmatter_and_command_mapping(self) -> None:
-        path = SKILLS / "kp-issue" / "SKILL.md"
-        self.assertTrue(path.is_file(), f"missing dispatcher skill: {path}")
-        text = path.read_text()
-        frontmatter = self.frontmatter_block(text)
-        lines = frontmatter.splitlines()
-        self.assertIn("name: kp-issue", lines)
-        self.assertIn("license: MIT", lines)
-        description = next((line for line in lines if line.startswith("description:")), None)
-        self.assertIsNotNone(description, "dispatcher frontmatter needs a description")
-        commands = ("new", "plan", "start", "finish", "rename")
-        for command in commands:
-            self.assertRegex(
-                description,
-                rf"(?<![A-Za-z0-9-]){command}(?![A-Za-z0-9-])",
-                f"description must name supported command {command}",
-            )
-            target = SKILLS / f"kp-issue-{command}" / "SKILL.md"
-            self.assertTrue(target.is_file(), f"missing mapped workflow skill: {target}")
-            target_lines = self.frontmatter_block(target.read_text()).splitlines()
-            self.assertIn(
-                f"name: kp-issue-{command}",
-                target_lines,
-                f"mapped workflow {command} lost its frontmatter name",
-            )
-            target_description = next(
-                (line for line in target_lines if line.startswith("description:")),
-                None,
-            )
-            self.assertIsNotNone(
-                target_description,
-                f"mapped workflow {command} lost its frontmatter description",
-            )
-            self.assertTrue(
-                target_description.split(":", 1)[1].strip(),
-                f"mapped workflow {command} has an empty description",
-            )
-            self.assertIn(
-                "license: MIT",
-                target_lines,
-                f"mapped workflow {command} lost its license frontmatter",
-            )
-            if command == "finish":
-                self.assertIn(
-                    "metadata:",
-                    target_lines,
-                    "kp-issue-finish lost its metadata frontmatter block",
-                )
-                self.assertIn(
-                    "    local-path: /Users/ansidev/projects/personal/agent-skills/skills/skills/kp-issue-finish",
-                    target_lines,
-                    "kp-issue-finish lost its preserved metadata local-path value",
-                )
-
-        expected_mapping = {
-            "new": "<skill-directory>/../kp-issue-new/SKILL.md",
-            "plan": "<skill-directory>/../kp-issue-plan/SKILL.md",
-            "start": "<skill-directory>/../kp-issue-start/SKILL.md",
-            "finish": "<skill-directory>/../kp-issue-finish/SKILL.md",
-            "rename": "<skill-directory>/../kp-issue-rename/SKILL.md",
-        }
-        routing = self.md_section(text, "Routing")
-        pairs = re.findall(r"^\| `([a-z-]+)`\s*\|\s*`([^`]+)`\s*\|", routing, re.M)
-        self.assertEqual(
-            pairs,
-            list(expected_mapping.items()),
-            "dispatcher routing table must bind each command to its sibling SKILL.md",
-        )
-        nested = sorted(
-            nested_path.relative_to(SKILLS / "kp-issue").as_posix()
-            for nested_path in (SKILLS / "kp-issue").rglob("SKILL.md")
-        )
-        self.assertEqual(nested, ["SKILL.md"], "dispatcher must not duplicate workflow instruction files")
-
-    def test_kp_issue_dispatcher_states_token_forwarding_and_directory_rebinding(self) -> None:
-        text = (SKILLS / "kp-issue" / "SKILL.md").read_text()
-        self.assertRegex(text, r"(?i)remaining tokens[^\n]*\bunchanged\b")
-        self.assertRegex(text, r"(?i)remaining tokens[^\n]*positional inputs")
-        self.assertRegex(
-            text,
-            r"(?i)bind\s+`?<skill-directory>`?[^\n]*sibling skill's directory",
-        )
-        self.assertIn("<skill-directory>/../kp-issue-<command>", text)
-
-    def test_kp_issue_dispatcher_rejection_precedes_routing_and_stops_before_action(self) -> None:
-        """Static Markdown contract only: the agent executes the handoff, so a
-        manual `/kp-issue <command>` smoke remains the runtime check."""
-        text = (SKILLS / "kp-issue" / "SKILL.md").read_text()
-        rejection_heading = "Rejection: missing or unknown command"
-        rejection = self.md_section(text, rejection_heading)
-        routing_match = re.search(r"^## Routing[ \t]*$", text, re.M)
-        self.assertIsNotNone(routing_match, "missing Routing section")
-        self.assertLess(text.index(f"## {rejection_heading}"), routing_match.start())
-        for command in ("new", "plan", "start", "finish", "rename"):
-            self.assertRegex(
-                rejection,
-                rf"(?<![A-Za-z0-9-]){command}(?![A-Za-z0-9-])",
-                f"rejection must list supported command {command}",
-            )
-        self.assertRegex(rejection, r"(?i)\bmissing\b")
-        self.assertRegex(rejection, r"(?i)(unknown|not one of the supported commands)")
-        self.assertRegex(rejection, r"(?i)\bstop\b")
-        self.assertRegex(rejection, r"(?i)\bbefore\s+reading any file\b")
-        self.assertRegex(rejection, r"(?i)\bloading any workflow\b")
-        self.assertRegex(rejection, r"(?i)(side effect|mutation)")
 
     def test_kp_issue_rename_wrapper_still_accepts_existing_ops(self) -> None:
         repo = self.fixture_repo()
@@ -692,6 +544,7 @@ exit 1''')
         self.assertTrue(detected["ok"])
         self.assertEqual(detected["runtime"], "outside")
         self.assertEqual(detected["op"], "detect")
+
 
     # ------------------------------------------------------------------
     # kp-issue: dispatcher entrypoint (self-contained, routes internally)
@@ -834,11 +687,8 @@ exit 1''')
         return path.read_text()
 
     def skill_inventory_order(self) -> list[str]:
-        return sorted(
-            path.name
-            for path in SKILLS.iterdir()
-            if path.is_dir() and (path / "SKILL.md").is_file()
-        )
+        # `ls skills/` order, excluding the shared non-skill `lib/` directory.
+        return sorted(path.name for path in SKILLS.iterdir() if path.is_dir() and path.name != "lib")
 
     def local_config_skills(self) -> list[tuple[str, str | None]]:
         config = (ROOT / "config.yaml").read_text()
@@ -1252,14 +1102,12 @@ exit 1''')
 
         for statement in (
             "prerequisites of the 16 local skills",
-            "`ls skills/` yields 16 skill directories",
+            "`ls skills/` yields 16 skill directories plus `lib/`",
             "| `./` (this repository, `provider.type: local`) | the 16 local skills |",
             "twelve of the sixteen local skills are installed",
             "16 headings and 16 matrix rows against `ls skills/`",
         ):
             self.assertIn(statement, doc)
-
-        self.assertNotIn("plus `lib/`", doc)
 
         self.assertNotRegex(doc, r"(?i)\bthirteen\b")
         self.assertNotRegex(doc, r"\b13 (?:local skills|skill directories|headings|matrix rows)\b")

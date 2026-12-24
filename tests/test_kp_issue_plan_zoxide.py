@@ -5,7 +5,7 @@ import tempfile
 import unittest
 
 
-SCRIPT = Path(__file__).resolve().parents[1] / 'skills/kp-issue/scripts/zx-import.sh'
+SCRIPT = Path(__file__).resolve().parents[1] / 'skills/kp-issue-plan/scripts/zx-import.sh'
 
 
 class ZoxideImportTests(unittest.TestCase):

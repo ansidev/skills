@@ -7,7 +7,7 @@ When creating, updating, reading, or deleting skills in this repository, always 
 ## Layout
 
 - `skills/<skill-name>/SKILL.md` — each local skill, self-contained with YAML frontmatter followed by Markdown instructions.
-- `skills/kp-issue/lib` and `skills/kp-issue/scripts` — single shared host-runtime adapter (`host-runtime`, `host-runtime.sh`, `workspace-id-for-path.sh`) and shared scripts (`script.sh`, `zx-import.sh`) for the `kp-issue-*` skill family, owned by the `kp-issue` skill. Sibling `kp-issue-*` skills reference this bundle at `<skill-directory>/../kp-issue/{lib,scripts}/...`, so `kp-issue` must be co-installed alongside them (see `docs/host-runtime.md`).
+- `skills/lib/host-runtime.sh` — shared host-runtime adapter. Each dependent skill vendors its own copy under `<skill>/lib/` so installed skill dirs stay self-contained; update all copies together (see `docs/host-runtime.md`).
 - `config.yaml` — canonical skill-manager-cli configuration (agent skill directories and desired skill state). Authoritative source of truth for workflows.
 - `tests/` — Python test support for repository helpers.
 - `hooks/`, `docs/` — agent hooks and specs/host-runtime documentation.

@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
-import re
 import shutil
 import subprocess
 import tempfile
@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-CLI = ROOT / "skills" / "kp-issue" / "lib" / "host-runtime"
+CLI = ROOT / "skills" / "lib" / "host-runtime"
 
 
 class HostRuntimeContractTests(unittest.TestCase):
@@ -83,17 +83,25 @@ class HostRuntimeContractTests(unittest.TestCase):
         self.stub("herdr-app", "exit 0")
         self.stub("hc", 'test "$1" = server && test "$2" = status')
 
-        completed = subprocess.run(
-            [str(CLI), "detect"],
-            text=True,
-            capture_output=True,
-            env=self.base_env | {"HERDR_ENV": "true"},
-            check=False,
+        adapters = (
+            CLI,
+            ROOT / "skills" / "kp-issue-start" / "lib" / "host-runtime",
+            ROOT / "skills" / "kp-issue-finish" / "lib" / "host-runtime",
+            ROOT / "skills" / "kp-issue-rename" / "lib" / "host-runtime",
         )
-        result = json.loads(completed.stdout)
-        self.assertEqual(completed.returncode, 0)
-        self.assertEqual(result["runtime"], "herdr-tui")
-        self.assertTrue(result["ok"])
+        for adapter in adapters:
+            with self.subTest(adapter=adapter):
+                completed = subprocess.run(
+                    [str(adapter), "detect"],
+                    text=True,
+                    capture_output=True,
+                    env=self.base_env | {"HERDR_ENV": "true"},
+                    check=False,
+                )
+                result = json.loads(completed.stdout)
+                self.assertEqual(completed.returncode, 0)
+                self.assertEqual(result["runtime"], "herdr-tui")
+                self.assertTrue(result["ok"])
 
     def test_tui_signal_without_herdr_is_an_actionable_error(self) -> None:
         completed, result = self.result("detect", env=self.base_env | {"HERDR_ENV": "1"})
@@ -778,6 +786,12 @@ exit 1''')
         self.assertIn("agent start issue-ask-3 --kind pi --pane w1:p2", calls)
         self.assertIn("agent prompt issue-ask-3 start", calls)
 
+    def test_each_issue_script_delegates_to_the_shared_runtime_boundary(self) -> None:
+        for skill in ("kp-issue-new", "kp-issue-start", "kp-issue-finish"):
+            script = (ROOT / "skills" / skill / "scripts" / "script.sh").read_text()
+            self.assertIn("host-runtime.sh", script, skill)
+            self.assertNotIn("function wt-switch()", script, skill)
+
     def test_no_skill_md_references_removed_host_functions(self) -> None:
         import re
         removed = re.compile(r"wt-switch|ws-id|wt-del|start-issue|herdr-workspace\.sh")
@@ -966,29 +980,32 @@ exit 1''')
         self.assertEqual(result["data"]["pane_id"], "w1:p9")
         self.assertFalse(result["data"]["reused"])
 
-    def test_canonical_adapter_defines_diagnostics_and_redacts_launch_failures(self) -> None:
-        self.assertIn(
-            "hr_diagnostic() {",
-            (ROOT / "skills" / "kp-issue" / "lib" / "host-runtime.sh").read_text(),
-            "shared adapter must define hr_diagnostic",
-        )
-        self.stub("herdr-app", "exit 0")
-        self.stub("hc", '''if test "$1 $2" = "server status"; then exit 0; fi
+    def test_vendored_adapters_define_diagnostics_and_redact_launch_failures(self) -> None:
+        for skill in ("kp-issue-plan", "kp-issue-start", "kp-issue-finish", "kp-issue-rename"):
+            adapter = ROOT / "skills" / skill / "lib" / "host-runtime"
+            with self.subTest(skill=skill):
+                self.assertIn(
+                    "hr_diagnostic() {",
+                    (ROOT / "skills" / skill / "lib" / "host-runtime.sh").read_text(),
+                    f"{skill} must define hr_diagnostic",
+                )
+                self.stub("herdr-app", "exit 0")
+                self.stub("hc", '''if test "$1 $2" = "server status"; then exit 0; fi
 if test "$1" = "run"; then
-  printf 'API_TOKEN=adapter-secret\\nlaunch denied\\n' >&2
+  printf 'API_TOKEN=vendored-secret\\nlaunch denied\\n' >&2
   exit 7
 fi
 exit 1''')
-        completed = subprocess.run(
-            ["bash", str(CLI), "agent-start", "--issue", "ASK-3", "--args", "pi"],
-            text=True, capture_output=True,
-            env=self.base_env, check=False,
-        )
-        result = json.loads(completed.stdout)
-        self.assertNotEqual(completed.returncode, 0)
-        self.assertEqual(result["error"]["code"], "AGENT_START_FAILED")
-        self.assertIn("launch denied", result["error"]["message"])
-        self.assertNotIn("adapter-secret", result["error"]["message"])
+                completed = subprocess.run(
+                    ["bash", str(adapter), "agent-start", "--issue", "ASK-3", "--args", "pi"],
+                    text=True, capture_output=True,
+                    env=self.base_env, check=False,
+                )
+                result = json.loads(completed.stdout)
+                self.assertNotEqual(completed.returncode, 0)
+                self.assertEqual(result["error"]["code"], "AGENT_START_FAILED")
+                self.assertIn("launch denied", result["error"]["message"])
+                self.assertNotIn("vendored-secret", result["error"]["message"])
 
     # ------------------------------------------------------------------
     # worktree-rename contract (ASK-30)
@@ -1893,211 +1910,38 @@ exit 1''')
         self.assertEqual(result["error"]["code"], "RUNTIME_UNSUPPORTED")
 
     # ------------------------------------------------------------------
-    # Canonical shared adapter (ASK-33)
+    # Vendored adapter parity (ASK-30)
     # ------------------------------------------------------------------
 
-    def test_single_canonical_host_runtime_adapter_exists(self) -> None:
-        adapter = ROOT / "skills" / "kp-issue" / "lib" / "host-runtime"
-        runtime = ROOT / "skills" / "kp-issue" / "lib" / "host-runtime.sh"
-        self.assertTrue(adapter.is_file(), f"missing {adapter}")
-        self.assertTrue(runtime.is_file(), f"missing {runtime}")
-        text = runtime.read_text()
-        for marker in (
-            "worktree-rename)",
-            "workspace-get)",
-            "workspace-rename)",
-            "hr_diagnostic() {",
-        ):
-            self.assertIn(
-                marker,
-                text,
-                f"{runtime.relative_to(ROOT)} must define {marker}",
-            )
-
-
-class SharedRuntimeLayoutTests(unittest.TestCase):
-    """ASK-33 layout uniqueness and stale-reference contract tests."""
-
-    ROOT = Path(__file__).resolve().parent.parent
-    SKILLS = ROOT / "skills"
-    SHARED_LIB = SKILLS / "kp-issue" / "lib"
-    SHARED_SCRIPTS = SKILLS / "kp-issue" / "scripts"
-    LEGACY_COMMANDS = ("new", "plan", "start", "finish", "rename")
-    EXPECTED_SKILLS = (
-        "ad-implement",
-        "ad-investigate",
-        "ad-research",
-        "ad-review-pr",
-        "add-knowledge",
-        "agent-read-session",
-        "kp-issue",
-        "kp-issue-finish",
-        "kp-issue-new",
-        "kp-issue-plan",
-        "kp-issue-rename",
-        "kp-issue-start",
-        "kp-project-new",
-        "wt-commit",
-        "wt-github-pr",
-        "wt-rebase",
-    )
-
-    def test_shared_runtime_assets_have_one_canonical_location(self) -> None:
-        for name in ("host-runtime", "host-runtime.sh", "workspace-id-for-path.sh"):
-            path = self.SHARED_LIB / name
-            self.assertTrue(path.is_file(), f"missing shared runtime asset: {path}")
-
-        self.assertFalse(
-            (self.SKILLS / "lib").exists(),
-            "obsolete top-level shared lib directory must be absent",
+    def test_all_vendored_host_runtime_copies_are_byte_identical_and_define_rename_ops(self) -> None:
+        copies = (
+            ROOT / "skills" / "lib" / "host-runtime.sh",
+            ROOT / "skills" / "kp-issue-plan" / "lib" / "host-runtime.sh",
+            ROOT / "skills" / "kp-issue-start" / "lib" / "host-runtime.sh",
+            ROOT / "skills" / "kp-issue-finish" / "lib" / "host-runtime.sh",
+            ROOT / "skills" / "kp-issue-rename" / "lib" / "host-runtime.sh",
         )
-        for command in self.LEGACY_COMMANDS:
-            skill = self.SKILLS / f"kp-issue-{command}"
-            self.assertTrue((skill / "SKILL.md").is_file(), f"missing legacy skill: {skill}")
-            self.assertFalse((skill / "lib").exists(), f"legacy lib directory remains: {skill}")
-            self.assertFalse((skill / "scripts").exists(), f"legacy scripts directory remains: {skill}")
-
-        adapters = {
-            path.resolve()
-            for path in self.SKILLS.rglob("*")
-            if path.is_file() and path.name in {"host-runtime", "host-runtime.sh"}
-        }
-        expected_adapters = {
-            (self.SHARED_LIB / "host-runtime").resolve(),
-            (self.SHARED_LIB / "host-runtime.sh").resolve(),
-        }
-        self.assertEqual(adapters, expected_adapters)
-
-        for name in ("zx-import.sh", "script.sh"):
-            found = [
-                path.resolve()
-                for path in self.SKILLS.rglob(name)
-                if path.is_file()
-            ]
-            self.assertEqual(
-                found,
-                [(self.SHARED_SCRIPTS / name).resolve()],
-                f"{name} must exist only in the shared scripts directory",
-            )
-
-    def test_skill_inventory_is_exactly_sixteen_skill_directories(self) -> None:
-        entries = list(self.SKILLS.iterdir())
-        self.assertEqual(
-            sorted(path.name for path in entries if not path.is_dir()),
-            [],
-            "skills/ must contain only skill directories",
-        )
-        directories = sorted(path.name for path in entries if path.is_dir())
-        self.assertEqual(directories, sorted(self.EXPECTED_SKILLS))
-        self.assertEqual(len(directories), 16)
-        for name in directories:
-            self.assertTrue(
-                (self.SKILLS / name / "SKILL.md").is_file(),
-                f"skill directory without SKILL.md: {name}",
-            )
-
-    def active_scan_files(self) -> list[Path]:
-        files: list[Path] = []
-        for directory in (self.SKILLS, self.ROOT / "tests"):
-            for path in directory.rglob("*"):
-                if path.is_file() and "__pycache__" not in path.parts:
-                    files.append(path)
-        for relative in (
-            "AGENTS.md",
-            "docs/host-runtime.md",
-            "docs/skill-dependencies.md",
-            "config.yaml",
-        ):
-            files.append(self.ROOT / relative)
-        return files
-
-    @staticmethod
-    def obsolete_path_patterns() -> list[tuple[str, re.Pattern[str]]]:
-        # Build the removed path literals from components so this module's own
-        # source does not match the assertions it runs.
-        top_level_lib = "/".join(("skills", "lib"))
-        legacy_skill_dir = "/".join(("skills", "kp-issue-[A-Za-z0-9_-]+")) + "/(?:lib|scripts)"
-        relative_legacy = "".join(("<", "skill-directory>", "/(?:lib|scripts)\\b"))
-        return [
-            ("obsolete top-level shared lib path", re.compile(re.escape(top_level_lib))),
-            ("obsolete per-skill lib/scripts path", re.compile(legacy_skill_dir)),
-            ("obsolete relative skill-directory lib/scripts path", re.compile(relative_legacy)),
-        ]
-
-    @staticmethod
-    def local_asset_patterns() -> list[tuple[str, re.Pattern[str]]]:
-        return [
-            (
-                "local runtime path without shared owner",
-                re.compile("(?<!kp-issue/)" + "/".join(("lib", "host-runtime"))),
-            ),
-            (
-                "local zx-import path without shared owner",
-                re.compile("(?<!kp-issue/)" + "/".join(("scripts", "zx-import.sh"))),
-            ),
-            (
-                "local wrapper path without shared owner",
-                re.compile("(?<!kp-issue/)" + "/".join(("scripts", "script.sh"))),
-            ),
-        ]
-
-    def test_active_files_reference_no_removed_runtime_paths(self) -> None:
-        patterns = self.obsolete_path_patterns()
-        for path in self.active_scan_files():
-            text = path.read_text()
-            for label, pattern in patterns:
-                match = pattern.search(text)
-                if match:
-                    self.fail(
-                        f"{path.relative_to(self.ROOT)} contains {label}: {match.group(0)!r}"
+        canonical = hashlib.sha256(copies[0].read_bytes()).hexdigest()
+        for copy in copies:
+            with self.subTest(copy=str(copy.relative_to(ROOT))):
+                self.assertTrue(copy.is_file(), f"missing {copy}")
+                self.assertEqual(
+                    hashlib.sha256(copy.read_bytes()).hexdigest(),
+                    canonical,
+                    f"{copy.relative_to(ROOT)} differs from skills/lib/host-runtime.sh",
+                )
+                text = copy.read_text()
+                for marker in (
+                    "worktree-rename)",
+                    "workspace-get)",
+                    "workspace-rename)",
+                    "hr_diagnostic() {",
+                ):
+                    self.assertIn(
+                        marker,
+                        text,
+                        f"{copy.relative_to(ROOT)} must define {marker}",
                     )
-
-    def test_live_skills_and_docs_reject_local_legacy_asset_paths(self) -> None:
-        files = list(self.SKILLS.rglob("*.md"))
-        files.extend(
-            [
-                self.ROOT / "AGENTS.md",
-                self.ROOT / "docs" / "host-runtime.md",
-                self.ROOT / "docs" / "skill-dependencies.md",
-            ]
-        )
-        patterns = self.local_asset_patterns()
-        for path in files:
-            text = path.read_text()
-            for label, pattern in patterns:
-                match = pattern.search(text)
-                if match:
-                    self.fail(
-                        f"{path.relative_to(self.ROOT)} contains {label}: {match.group(0)!r}"
-                    )
-
-    def test_docs_and_live_skills_name_consolidated_shared_paths(self) -> None:
-        agents = (self.ROOT / "AGENTS.md").read_text()
-        self.assertIn("skills/kp-issue/lib", agents)
-        self.assertIn("skills/kp-issue/scripts", agents)
-
-        host_runtime_doc = (self.ROOT / "docs" / "host-runtime.md").read_text()
-        self.assertIn("skills/kp-issue/lib/host-runtime", host_runtime_doc)
-        self.assertIn("skills/kp-issue/lib/host-runtime.sh", host_runtime_doc)
-
-        dependencies_doc = (self.ROOT / "docs" / "skill-dependencies.md").read_text()
-        self.assertIn("skills/kp-issue/lib/host-runtime", dependencies_doc)
-        self.assertIn("skills/kp-issue/scripts/script.sh", dependencies_doc)
-        self.assertIn("skills/kp-issue/scripts/zx-import.sh", dependencies_doc)
-
-        for command in self.LEGACY_COMMANDS:
-            text = (self.SKILLS / f"kp-issue-{command}" / "SKILL.md").read_text()
-            self.assertIn(
-                "<skill-directory>/../kp-issue/lib/host-runtime",
-                text,
-                f"kp-issue-{command} must point at the shared adapter",
-            )
-        plan = (self.SKILLS / "kp-issue-plan" / "SKILL.md").read_text()
-        self.assertIn(
-            "<skill-directory>/../kp-issue/scripts/zx-import.sh",
-            plan,
-            "kp-issue-plan must point at the shared zx-import script",
-        )
 
 
 if __name__ == "__main__":
