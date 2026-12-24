@@ -30,7 +30,7 @@
   - _Requirements: 2.3, 3.5, 4.4, 5.1_
 
 - [ ] 4. Retire obsolete assets and verify the cutover
-- [ ] 4.1 Remove the old runtime and script copies
+- [x] 4.1 Remove the old runtime and script copies
   - Once instructions, docs and fixtures have switched, delete the obsolete adapter files from `skills/lib/` and the per-skill directories, the old workspace helper and zoxide importer, and all old wrapper scripts. Remove only the affected empty `lib/` and `scripts/` directories; keep the skill directories and their entrypoints.
   - Done when the shared bundle contains the only copies of the moved assets and only the consolidated wrapper remains for the family.
   - _Boundary: SharedRuntimeBundle_
