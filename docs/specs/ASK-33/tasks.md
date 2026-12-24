@@ -36,7 +36,7 @@
   - _Boundary: SharedRuntimeBundle_
   - _Depends: 3.1, 3.2_
   - _Requirements: 2.3, 3.1, 3.2, 3.3, 3.4, 3.5_
-- [ ] 4.2 Verify the installed layout contract and runtime regressions
+- [x] 4.2 Verify the installed layout contract and runtime regressions
   - Assert both `host-runtime` and `host-runtime.sh` exist under the shared `lib/` and are absent from the old top-level and every legacy skill `lib/`. Assert `zx-import.sh` exists under the shared `scripts/`, not under the old plan directory or any other legacy skill.
   - Assert `skills/lib/` no longer exists and the skill inventory contains exactly the 16 skill directories (each with `SKILL.md`).
   - Scan all active paths listed by 4.4, including every active test module; construct obsolete paths from components so the check does not match itself. Leave historical specs out of the scan. Verify live skill and documentation examples use the shared path and reject obsolete relative paths, including `<skill-directory>/lib/host-runtime` and `<skill-directory>/scripts/zx-import.sh` in legacy workflows, plus misleading local `lib/host-runtime` or `scripts/zx-import.sh` references in docs.
