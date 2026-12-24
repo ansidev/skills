@@ -47,3 +47,16 @@
   - _Boundary: TestSuite_
   - _Depends: 4.1_
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 2.1, 2.2, 2.3, 3.1, 3.2, 3.3, 3.4, 3.5, 4.1, 4.2, 4.3, 4.4, 5.1, 5.2, 5.3_
+
+## Implementation Notes
+
+- **Revision (2026-12-24)**: Review feedback changed the direction. Legacy
+  `kp-issue-*` skills and `skills/lib/` are untouched (duplication accepted;
+  legacy skills will be removed manually later). `skills/kp-issue/` is
+  self-contained: `SKILL.md` routes to internal `commands/<command>.md` copies
+  and never references other skill files; its own `lib/`, `scripts/`, and
+  wrapper remain. `skills/kp-issue` was registered in `config.yaml` and
+  documented in `docs/skill-dependencies.md` (inventory 16 skills / 12
+  installed).
+- Fixed a pre-existing stale `kp-issue-finish` closeout-report test to the
+  terminal-only report contract.

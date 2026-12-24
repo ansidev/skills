@@ -289,3 +289,18 @@ then run it:
 - Validation checkpoints: `bash -n` on moved scripts; `python3 -m unittest
   discover -s tests -p 'test_*.py'`; `skill-manager-cli apply --dry-run`.
 - Rollback: revert the consolidation commit; no external state changes.
+
+## Revision (2026-12-24)
+
+Implemented architecture supersedes earlier sibling-delegation wording:
+
+- `skills/kp-issue/SKILL.md` routes each command to
+  `<skill-directory>/commands/<command>.md`; it never mentions sibling
+  `kp-issue-*/SKILL.md` files.
+- `skills/kp-issue/commands/{new,plan,start,finish,rename}.md` hold duplicated
+  copies of the legacy workflow bodies; `<skill-directory>` stays bound to the
+  `kp-issue` skill directory so bundled `lib/` and `scripts/` resolve there.
+- Legacy `kp-issue-*` skills and `skills/lib/` are left untouched; the branch
+  only adds `skills/kp-issue/` (lib, scripts, commands), registers `kp-issue` in
+  `config.yaml`, adds its inventory row/heading in `docs/skill-dependencies.md`
+  (16 skills / 12 installed), and adds `kp-issue` tests.

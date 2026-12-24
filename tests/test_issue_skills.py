@@ -694,6 +694,90 @@ exit 1''')
         self.assertEqual(detected["op"], "detect")
 
     # ------------------------------------------------------------------
+    # kp-issue: dispatcher entrypoint (self-contained, routes internally)
+    # ------------------------------------------------------------------
+
+    def test_kp_issue_dispatcher_routes_to_internal_command_files(self) -> None:
+        text = (SKILLS / "kp-issue" / "SKILL.md").read_text()
+        frontmatter = self.frontmatter_block(text)
+        self.assertIn("name: kp-issue", frontmatter)
+        self.assertIn("license: MIT", frontmatter)
+        self.assertIn("/kp-issue <command> <inputs>", frontmatter)
+        for command in ("new", "plan", "start", "finish", "rename"):
+            self.assertIn(command, frontmatter)
+
+        routing = self.md_section(text, "Routing")
+        pairs = re.findall(
+            r"^\| `([a-z]+)`\s*\|\s*`([^`]+)`\s*\|$", routing, re.M
+        )
+        self.assertEqual(
+            pairs,
+            [
+                ("new", "<skill-directory>/commands/new.md"),
+                ("plan", "<skill-directory>/commands/plan.md"),
+                ("start", "<skill-directory>/commands/start.md"),
+                ("finish", "<skill-directory>/commands/finish.md"),
+                ("rename", "<skill-directory>/commands/rename.md"),
+            ],
+        )
+        # Routing must not refer to other skill files.
+        self.assertNotIn("../kp-issue-", routing)
+        self.assertNotIn("kp-issue-", routing.replace("kp-issue`", ""))
+        for command in ("new", "plan", "start", "finish", "rename"):
+            command_file = SKILLS / "kp-issue" / "commands" / f"{command}.md"
+            self.assertTrue(command_file.is_file(), f"missing {command_file}")
+            self.assertGreater(len(command_file.read_text().strip()), 0)
+        self.assertIn("first positional token", text)
+
+        rejection_index = text.index("## Rejection")
+        routing_index = text.index("## Routing")
+        self.assertLess(rejection_index, routing_index)
+        self.assertIn("BEFORE reading any file", self.md_section(text, "Rejection: missing or unknown command"))
+
+    def test_kp_issue_bundles_own_runtime_and_scripts(self) -> None:
+        for rel in (
+            "lib/host-runtime",
+            "lib/host-runtime.sh",
+            "lib/workspace-id-for-path.sh",
+            "scripts/script.sh",
+            "scripts/zx-import.sh",
+        ):
+            self.assertTrue((SKILLS / "kp-issue" / rel).is_file(), f"missing kp-issue/{rel}")
+        # Legacy kp-issue-* skills remain untouched with their own copies.
+        for skill in ("kp-issue-plan", "kp-issue-start", "kp-issue-finish", "kp-issue-rename"):
+            self.assertTrue((SKILLS / skill / "lib" / "host-runtime").is_file())
+            self.assertTrue((SKILLS / skill / "scripts" / "script.sh").is_file())
+        self.assertTrue((SKILLS / "kp-issue-new" / "scripts" / "script.sh").is_file())
+        self.assertTrue((SKILLS / "lib" / "host-runtime").is_file())
+
+    def test_kp_issue_wrapper_accepts_union_ops_and_rejects_unknown(self) -> None:
+        completed, result = self.script_result("kp-issue", "bogus")
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["error"]["code"], "INVALID_ARGS")
+        message = result["error"]["message"]
+        self.assertIn("use ../lib/host-runtime for host lifecycle operations", message)
+        ops = (
+            "detect", "worktree-create", "worktree-lookup", "worktree-remove",
+            "worktree-rename", "agent-start", "agent-prompt", "workspace-get",
+            "workspace-lookup", "workspace-rename", "workspace-close",
+        )
+        for op in ops:
+            self.assertIn(op, message)
+        completed, detected = self.script_result("kp-issue", "detect")
+        self.assertEqual(completed.returncode, 0)
+        self.assertTrue(detected["ok"])
+        self.assertEqual(detected["op"], "detect")
+
+    def test_kp_issue_config_registers_skill_and_dependency_doc_documents_it(self) -> None:
+        entries = self.local_config_skills()
+        self.assertIn(("kp-issue", "installed"), entries)
+        doc = self.dependency_doc()
+        matrix = self.md_section(doc, "1. Summary matrix")
+        self.assertIn("| `kp-issue` |", matrix)
+        self.md_subsection(doc, "kp-issue")
+
+    # ------------------------------------------------------------------
     # wt-github-pr: static contract of the skill instructions
     # ------------------------------------------------------------------
 

@@ -69,6 +69,7 @@ unverifiable; at this verification point no such skill exists.
 | `ad-review-pr` | — none | `gh-axi` (optional) | `git` (required) | — none | — none |
 | `add-knowledge` | `kb-okf` (required) | `open-knowledge` (required) | — none | — none | — none |
 | `agent-read-session` | — none | — none | `find` (required), `python3` (required), `pi` (required), `opencode` (required) | — none | — none |
+| `kp-issue` | `kanpal` (required), `ask_user_question` (required) | `kiro-discovery` (required), `kiro-spec-init` (required), `kiro-spec-requirements` (required), `kiro-spec-design` (required), `kiro-spec-tasks` (required), `kiro-impl` (required), `wt-rebase` (required), `add-knowledge` (required) | `bash` (required), `git` (required), `pi` (required), `python3` (required), `zoxide` (required) | — none | vendored lib/host-runtime (required) |
 | `kp-issue` | — none | `kp-issue-new` (required), `kp-issue-plan` (required), `kp-issue-start` (required), `kp-issue-finish` (required), `kp-issue-rename` (required) | — none | — none | shared skills/kp-issue/lib/host-runtime (required) |
 | `kp-issue-finish` | `kanpal` (required), `memory_add` (optional), `memory_search` (optional) | `wt-rebase` (required), `add-knowledge` (required) | `bash` (required), `git` (required), `wt` (optional) | — none | shared skills/kp-issue/lib/host-runtime (required) |
 | `kp-issue-new` | `kanpal` (required), `ask_user_question` (required) | `kiro-spec-tasks` (required), `kp-issue-plan` (required), `kp-issue-start` (required) | — none | — none | described in prose (required) |
@@ -120,7 +121,7 @@ skill-manager-cli uninstall --repo owner/repository --skill skill-name
 
 ### Kanpal MCP server
 
-Required by: `kp-issue-new`, `kp-issue-plan`, `kp-issue-start`, `kp-issue-finish`,
+Required by: `kp-issue`, `kp-issue-new`, `kp-issue-plan`, `kp-issue-start`, `kp-issue-finish`,
 `kp-issue-rename`, `kp-project-new`.
 
 The server is registered in the agent's own MCP configuration — in this
@@ -193,7 +194,7 @@ sections below.
 
 | Binary | Required by | Why |
 |---|---|---|
-| `git` | `ad-review-pr`, `kp-issue-finish`, `kp-issue-plan`, `kp-issue-rename`, `kp-issue-start`, `wt-commit`, `wt-github-pr`, `wt-rebase` | branch and worktree inspection, rebase, commit, cleanup, and head-branch sync and push |
+| `git` | `ad-review-pr`, `kp-issue`, `kp-issue-finish`, `kp-issue-plan`, `kp-issue-rename`, `kp-issue-start`, `wt-commit`, `wt-github-pr`, `wt-rebase` | branch and worktree inspection, rebase, commit, cleanup, and head-branch sync and push |
 | `gh` | `wt-github-pr` | syncing the head branch and creating the PR |
 | `bash` | `kp-issue-finish`, `kp-issue-plan`, `kp-issue-rename`, `kp-issue-start` | every adapter invocation is `bash <skill-directory>/../kp-issue/lib/host-runtime …` |
 | `python3` | `agent-read-session`, `kp-issue-rename` | both bundled session parsers are Python scripts |
@@ -346,6 +347,10 @@ Host runtime: none.
 Single dispatch entrypoint for the `kp-issue` family: `/kp-issue <command>
 <inputs>` routes `new`, `plan`, `start`, `finish`, or `rename` to its sibling
 skill and owns the shared host-runtime bundle.
+Single entrypoint for the kp-issue family (`/kp-issue <command> <inputs>`). It
+dispatches to self-contained command files under its own `commands/`
+directory and bundles its own `lib/host-runtime` adapter and scripts; the
+legacy `kp-issue-*` skills remain independent until removed manually.
 
 Required:
 
@@ -360,6 +365,14 @@ Optional: none.
 Setup: install `kp-issue` together with the five sibling `kp-issue-*` skills
 from the local `./` block of `config.yaml`; the siblings resolve the shared
 adapter and scripts at `<skill-directory>/../kp-issue/{lib,scripts}/...`.
+- `kanpal` and `ask_user_question` — the routed `new`, `plan`, `start`,
+  `finish`, and `rename` workflows use them for issue reads and confirmation
+  gates.
+- `kiro-discovery`, `kiro-spec-init`, `kiro-spec-requirements`,
+  `kiro-spec-design`, `kiro-spec-tasks`, `kiro-impl`, `wt-rebase`, and
+  `add-knowledge` — routed workflows delegate to these skills.
+- `bash`, `git`, `python3`, `pi`, and `zoxide` — routed workflows run host,
+  worktree, and script commands through the bundled adapter and scripts.
 
 Host runtime: shared `skills/kp-issue/lib/host-runtime` (required) — the skill
 owns the single adapter bundle at `skills/kp-issue/lib/` (`host-runtime`,
@@ -367,6 +380,8 @@ owns the single adapter bundle at `skills/kp-issue/lib/` (`host-runtime`,
 `skills/kp-issue/scripts/` (`script.sh`, `zx-import.sh`) for the family.
 Co-install `kp-issue` alongside every `kp-issue-*` skill. The contract is
 [`docs/host-runtime.md`](host-runtime.md).
+Host runtime: vendored `lib/host-runtime` (required) — the bundled adapter and
+`scripts/` are copied inside this skill; a missing adapter is a stop condition.
 
 ### kp-issue-finish
 

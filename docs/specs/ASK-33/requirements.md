@@ -144,3 +144,17 @@ location, so that a regression that reintroduces a duplicate copy is caught.
 5.3 The tests shall assert that the host-runtime adapter and `zx-import.sh`
 exist at the consolidated paths and are absent from the removed per-skill
 locations.
+
+## Revision (2026-12-24)
+
+Post-review direction change:
+
+- The `kp-issue` skill is fully self-contained: its routing maps each command to
+  internal instruction files under `skills/kp-issue/commands/<command>.md`
+  (copies of the legacy workflows) and references no other skill files.
+- Legacy `kp-issue-*` skills (including their vendored `lib/`/`scripts/` copies)
+  and `skills/lib/` are not modified or removed in this branch; duplication is
+  accepted because they will be removed manually later.
+- Requirements 2.2/2.3 and 4.x are satisfied in this revised form: the
+  canonical instructions for `/kp-issue` live inside `skills/kp-issue/commands/`
+  while the legacy skills remain independent.
