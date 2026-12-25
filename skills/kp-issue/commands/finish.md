@@ -40,7 +40,7 @@ Parsing rules:
 8. MUST call tool `kanpal_update_issue` with parameter `{"id":"<issue-id>"}`.
 9. A completion report MUST list evidence or an explicit N/A result for every checklist item. It MUST NOT describe an incomplete checklist as completion.
 10. Knowledge MUST describe the issue's actual implementation (Rules: see Knowledge recording). NEVER derive the knowledge document from the closeout workflow itself (merge, rebase, commit, cleanup steps).
-11. NEVER set the issue status to `done` until the knowledge has been approved through the Knowledge review gate (interactive approval or recorded pre-approval under `AUTO_YES=true`) and closure has been confirmed separately. Auto-approval skips only confirmation prompts after required inputs are present; it never bypasses required-input or unsafe-state decisions.
+11. NEVER set the issue status to `done` until the knowledge has been approved through the Knowledge review gate and closure has been confirmed separately. With `AUTO_YES=true`, record `Approved before closing issue` (decision, issue key, and timestamp) before setting status to `done`; this is the recorded pre-approval that replaces the closure prompt. With `AUTO_YES=false`, ask for the separate closure confirmation with `ask_user_question` after knowledge approval. Auto-approval only skips confirmation prompts after required inputs are present; it never bypasses missing-input or unsafe-state decisions and never authorizes any forced operation forbidden in Rule 6.
 12. NEVER create any report file; all knowledge reports output to the terminal/window only. No file writing is performed as part of this skill.
 
 ## Closeout checklist
@@ -168,7 +168,7 @@ The skill may be started from ANY directory (main checkout, the worktree, or els
    4. Delete the branch with `git -C <main-checkout> branch -d <issue-key>` (never `-D`). If git refuses because it is not fully merged, stop and ask the user. If the branch does not exist, report it as already deleted and continue.
    5. Verify absence: `git -C <main-checkout> worktree list --porcelain` must contain no `worktree <path>` block for `refs/heads/<issue-key>`, and `git -C <main-checkout> branch --list <issue-key>` must return empty. Evidence to record for each: the verification command output.
    6. Only touch the worktree and branch named `<issue-key>`.
-8. Close the issue: call `kanpal_update_issue` with `{"id": "<issue-id>", "status": "done"}` only if the preceding checklist has evidence for every applicable item, including the recorded pre-approved knowledge approval and closure confirmation. NEVER prompt for closure. Otherwise stop without changing the status and report the failure.
+8. Close the issue only after the preceding checklist has evidence for every applicable item. **`AUTO_YES=true`**: before changing status, record `Approved before closing issue` with the issue key and timestamp; do not call `ask_user_question` for closure. **`AUTO_YES=false`**: require the separate closure confirmation through `ask_user_question` after knowledge approval. Then call `kanpal_update_issue` with `{"id": "<issue-id>", "status": "done"}` only when the applicable approval evidence is recorded. If approval evidence is missing, any required input is missing, or an unsafe state requires a decision, stop without changing status and ask/report as appropriate.
 9. Report every closeout checklist item (commit, rebase, merge, knowledge, runtime cleanup, worktree/branch cleanup, status) with its evidence, N/A reason, or incomplete warning, using the output format below. Each item must reflect a freshly gathered command or MCP result.
 
 ### Report output format (stable template)
@@ -186,7 +186,7 @@ Use this markdown template for every run so reports are comparable across runs:
 | 4 | Git worktree | absent / PRESENT (incomplete) | `git -C <main-checkout> worktree list --porcelain` excerpt |
 | 5 | Issue branch | absent / PRESENT (incomplete) | `git -C <main-checkout> branch --list <issue-key>` output |
 | 6 | Knowledge | recorded (path `<path>`, template `<template>`) / warned (reason `<reason>`) / N/A | add-knowledge result, detected scope keywords, template used, and recorded `Approve knowledge` decision (interactive or pre-approved under `AUTO_YES=true`) |
-| 7 | Knowledge review gate | approved (decision logged) / REJECTED (closure halted) / MISSING (incomplete) | `ask_user_question` decision + separate closure confirmation evidence |
+| 7 | Knowledge review gate | approved (interactive decision logged or pre-approved under `AUTO_YES=true`) / REJECTED (closure halted) / MISSING (incomplete) | `Approve knowledge` outcome and timestamp; `Approved before closing issue` with issue key and timestamp for auto mode, or `ask_user_question` decision plus separate closure confirmation for `AUTO_YES=false` |
 | 8 | Lessons learned | saved (`memory_add` target project, tag `lessons-learned`) / warned (reason `<reason>`) / N/A | `memory_add` result and `memory_search` verification |
 | 9 | Runtime / host workspace | closed (workspace closed) / not found (workspace not found) / N/A (`outside`) / INCOMPLETE (lookup/close failed) | cleanup lookup + close (when attempted) + final verification lookup envelopes |
 | 10 | Issue status (final) | done / unchanged (reason `<reason>`) | kanpal_update_issue result (when applicable) |

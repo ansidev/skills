@@ -20,7 +20,7 @@
   - _Depends: 1.1_
   - _Requirements: 2.2, 2.4, 2.5, 4.1, 4.2, 4.4, 5.1_
 
-- [ ] 1.3 Integration task: coordinate closure/safety assertions with workflow behavior
+- [x] 1.3 Integration task: coordinate closure/safety assertions with workflow behavior
   - First add contract assertions that auto mode records `Approved before closing issue` with issue key and timestamp before `done`, omits the closure prompt, and preserves the separate no-flag closure confirmation.
   - Cover Rule 11, Merge workflow steps 5.3/8, and closeout report row 7. Assert that unstaged/untracked changes, unresolved rebase conflict, failed fast-forward, dirty main checkout/worktree, branch deletion refusal, and unknown repository path still require user input; forbidden forced operations remain unauthorized.
   - Run the focused closure contract check and capture its expected assertion failure specifically for missing auto-closure behavior.

@@ -530,6 +530,55 @@ exit 1''')
         self.assertIn("stop without writing", interactive_merge)
         self.assertLess(interactive_merge.index("Reject knowledge"), interactive_merge.index("stop without writing"))
 
+    def test_kp_issue_finish_auto_yes_closure_preapproval_contract(self) -> None:
+        text = (SKILLS / "kp-issue" / "commands" / "finish.md").read_text()
+        rules = text.split("## Rules", 1)[1].split("## Closeout checklist", 1)[0]
+        rule_11 = next(line for line in rules.splitlines() if line.startswith("11."))
+        rule_6 = next(line for line in rules.splitlines() if line.startswith("6."))
+        self.assertIn("`AUTO_YES=true`", rule_11)
+        self.assertIn("recorded pre-approval", rule_11)
+        self.assertIn("closure confirmation", rule_11)
+
+        merge = text.split("## Merge workflow", 1)[1].split("### Report output format", 1)[0]
+        step_8 = next(line for line in merge.splitlines() if line.startswith("8. Close the issue"))
+        self.assertIn("`AUTO_YES=true`", step_8)
+        self.assertIn("Approved before closing issue", step_8)
+        self.assertIn("issue key", step_8)
+        self.assertIn("timestamp", step_8)
+        self.assertLess(step_8.index("record"), step_8.index("kanpal_update_issue"))
+        auto_close = step_8.split("`AUTO_YES=true`", 1)[1].split("`AUTO_YES=false`", 1)[0]
+        self.assertIn("do not call `ask_user_question`", auto_close)
+        self.assertIn("`AUTO_YES=false`", step_8)
+        self.assertIn("separate closure confirmation", step_8)
+        self.assertIn("ask_user_question", step_8)
+        knowledge_step = next(line.strip() for line in merge.splitlines() if line.strip().startswith("2. Gather the implementation evidence"))
+        interactive_knowledge = knowledge_step.split("`AUTO_YES=false`", 1)[1]
+        self.assertIn("After interactive approval, ask the separate closure confirmation", interactive_knowledge)
+        self.assertIn("If the current directory is not inside a git repo, ask the user for the repo path", text)
+
+        report = text.split("### Report output format", 1)[1]
+        row_7 = next(line for line in report.splitlines() if line.startswith("| 7 | Knowledge review gate |"))
+        self.assertIn("pre-approved", row_7)
+        self.assertIn("issue key", row_7)
+        self.assertIn("timestamp", row_7)
+        self.assertIn("separate closure confirmation", row_7)
+
+        for unsafe in (
+            "unstaged or untracked changes",
+            "unresolvable conflict",
+            "cannot be fast-forwarded",
+            "Staged or modified tracked files",
+            "git refuses",
+            "unknown",
+        ):
+            self.assertIn(unsafe, text)
+        self.assertIn("NEVER force-push", rule_6)
+        self.assertIn("force-merge", rule_6)
+        self.assertIn("force-remove a worktree", rule_6)
+        self.assertIn("force-delete a branch", rule_6)
+        self.assertIn("auto-abort a rebase", rule_6)
+        self.assertIn("only skips confirmation prompts", rule_11)
+
     def test_kp_issue_finish_report_output_is_terminal_only(self) -> None:
         text = (SKILLS / "kp-issue" / "commands" / "finish.md").read_text()
         self.assertNotIn("--closeout-report", text)
