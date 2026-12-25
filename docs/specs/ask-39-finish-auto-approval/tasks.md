@@ -1,6 +1,6 @@
 # Implementation Plan
 
-- [ ] 1. Implement finish auto-approval behavior by contract slice
+- [x] 1. Implement finish auto-approval behavior by contract slice
 - [x] 1.1 Integration task: coordinate parsing/plan assertions with workflow behavior
   - First add contract assertions for equivalent `--yes`/`-y` behavior in any argument position, false auto-approval state when neither flag appears, the `--cancel` exception for `--base`, and questions for missing or valueless issue input and missing required base input.
   - Assert auto mode states the plan and continues without a confirmation call, while no-flag mode still asks for plan confirmation.
@@ -30,7 +30,7 @@
   - _Depends: 1.2_
   - _Requirements: 2.3, 2.5, 3.3, 3.4, 4.3, 4.4, 5.1_
 
-- [ ] 2. Integrate and validate the finish contract
+- [x] 2. Integrate and validate the finish contract
 - [x] 2.1 Integration task: reconcile instruction and test coverage
   - Compare the complete finish workflow with contract assertions for parsing, plan, knowledge, closure, required-input, and unsafe-state paths.
   - Resolve any mismatch between documented behavior and its contract assertions within the approved boundary.
