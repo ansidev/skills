@@ -11,25 +11,29 @@ procedure for adding one.
 
 ## Runtime detection
 
-`host-runtime detect` resolves exactly one runtime id, in this order:
+`host-runtime detect` resolves exactly one runtime id by checking in-session
+markers before probing host reachability:
 
-| Order | Signals | Result |
-|---|---|---|
-| 1 | `HERDR_ENV=1` or `HERDR_ENV=true`, **and** `herdr` on PATH | `herdr-tui` |
-| 2 | a TUI environment marker but no `herdr` on PATH | `unknown` (error) |
-| 3 | `herdr-app` on PATH **and** `hc` on PATH **and** `hc server status` succeeds | `herdr-desktop` |
-| 4 | `herdr-app` present but `hc` missing or `hc server status` fails | `unknown` (error) |
-| 5 | no host signals | `outside` |
+| Order | In-session markers | Host/reachability markers | Result |
+|---|---|---|---|
+| 1 | `HERDR_ENV=1` or `HERDR_ENV=true`, `HERDR_WORKSPACE_ID`, `HERDR_TAB_ID`, and `HERDR_PANE_ID` | `herdr` on PATH | `herdr-tui` |
+| 2 | `TERM_PROGRAM=tern`, `TERN_PANE`, and `TERN_EXE` | none | `tern` |
+| 3 | `TERM_PROGRAM=ghostty`, `HC_TERMINAL_ID`, and `HC_TERMINAL_SOCKET` | `herdr-app` on PATH; `hc` on PATH; `hc server status` succeeds | `herdr-desktop` |
+| 4 | any supported surface marker is incomplete, or its required binary/probe fails | any | `unknown` (error) |
+| 5 | no supported in-session markers | none | `unknown` (error) |
 
 Rules that are part of the contract:
 
 - Detection uses only environment variables and binary probes. It never
   inspects UI state, workspace lists, or sidebar ordering.
-- An ambiguous state (`unknown`) is an error outcome with code
-  `DETECT_FAILED` and a human-readable message. It is **never** a fallback to
-  another runtime's command path.
-- `outside` is a valid runtime: worktree operations run through plain git,
-  and host-agent operations are refused (see the capabilities matrix).
+- A complete in-session marker for TUI or Tern is checked before the Desktop
+  reachability probe, so installed host binaries cannot override the active
+  surface. An incomplete marker resolves to `unknown` without trying another
+  runtime.
+- `unknown` is an error outcome with code `DETECT_FAILED`; it is never a
+  fallback to another runtime's command path.
+- Tern uses git-native worktree operations. Host workspace and agent operations
+  return `RUNTIME_UNSUPPORTED` until Tern provides those capabilities.
 
 ## The envelope contract
 
@@ -41,8 +45,8 @@ Every invocation prints exactly one JSON line on stdout:
 ```
 
 ```json
-{ "ok": false, "runtime": "outside", "op": "agent-start",
-  "error": { "code": "NO_HOST_AGENT", "message": "..." } }
+{ "ok": false, "runtime": "tern", "op": "agent-start",
+  "error": { "code": "RUNTIME_UNSUPPORTED", "message": "..." } }
 ```
 
 - Success: key set is exactly `ok`, `runtime`, `op`, `data`.
@@ -58,23 +62,23 @@ git-native worktree create/lookup/remove paths go through `wt switch --create`
 / `wt list --branches --format json` / `wt remove` instead (wt's own path
 template wins), falling back to plain git when wt fails.
 
-| Op | herdr-tui | herdr-desktop | outside |
+| Op | herdr-tui | herdr-desktop | tern |
 |---|---|---|---|
-| `worktree-create --issue K --base B [--repo R] [--focus true\|false]` (TUI) | resolve the parent repo workspace from `herdr workspace list` (workspace whose `worktree.repo_root`/`checkout_path` is the repo root, `is_linked_worktree` false); missing parent → `REPO_WORKSPACE_NOT_FOUND`. New checkout: `herdr worktree create --workspace <parent> --branch K --base B --label K --path <root>/<repo>/K [--no-focus]` (Herdr creates the git worktree). Existing checkout: `herdr worktree open --workspace <parent> --path <path> --label K [--no-focus]`. Workspace id parsed from `.result.workspace.workspace_id` (flat fallbacks accepted) | git-native: `git worktree add <root>/<repo>/K -b K B` | git-native (same as desktop) |
+| `worktree-create --issue K --base B [--repo R] [--focus true\|false]` (TUI) | resolve the parent repo workspace from `herdr workspace list`; create or open the issue workspace under it | git-native: `git worktree add <root>/<repo>/K -b K B` | git-native: same as Desktop |
 | `worktree-lookup --issue K [--repo R]` | `herdr workspace list` matched against `git worktree list --porcelain` by checkout path | `git worktree list --porcelain` | `git worktree list --porcelain` |
-| `worktree-remove --issue K [--force]` | **refused** (`RUNTIME_UNSUPPORTED`) — close the Herdr workspace instead | `wt remove K` or `git worktree remove [+ --force]` + `git branch -D K` | same as desktop |
-| `agent-start --issue K --workspace W --args "..."` (TUI) / `--args "..."` (desktop) | reuse: `herdr agent list` finds an idle/done Pi agent in workspace W (and the issue worktree when resolvable) → return its pane as `instance_id`; launch: `herdr pane list --workspace W` then `herdr agent start issue-<lowercased K> --kind pi --pane <pane-id> -- <args>`; fallback on `agent_pane_busy` / "not an available shell": `herdr pane split --pane <busy-pane> --direction right [--cwd <worktree>] --no-focus` then launch in the returned pane | `hc run --bg --keep --label herdr.issue=K -- <args>` | refused (`NO_HOST_AGENT`) |
-| `agent-start ... --no-reuse` (any host) | skip the idle-agent reuse scan entirely and launch fresh (fallback still applies to the fresh launch) | no effect (desktop never reuses) | refused (`NO_HOST_AGENT`) |
-| `planning-context --issue K --repo R --workspace W` (TUI) / `--repo R` (desktop) | classify the caller: verified issue-worktree checkout + `HERDR_PANE_ID` matched to an agent in workspace W → `current`; checkout verifiably outside the issue worktree (other path, other repo, wrong branch) → `external`; matching checkout without provable caller identity (no pane id, or pane not confirmed in W) → `unknown` | matching checkout always classifies `unknown` (Desktop exposes no proven caller identity); any other checkout → `external` | `external` (outside host has no managed planning context) |
-| `agent-prompt --issue K --text "..."` | `herdr agent prompt issue-<lowercased K> "<text>"` | `hc send <terminal> <text>`; terminal resolved via `hc ls --label herdr.issue=K` | refused (`NO_HOST_AGENT`) |
-| `workspace-close --issue K [--worktree-path P]` | resolve workspace id (same lookup as `worktree-lookup`), then `herdr workspace close <id>` | `hc kill` every live terminal labeled `herdr.issue=K`, plus every live terminal whose cwd is `P` (or inside it) — desktop-app terminals carry no `herdr.issue` label, so `--worktree-path` (resolved at pre-flight, before the worktree is removed) is the reliable match | no-op success (`closed: 0`) |
+| `worktree-remove --issue K [--force]` | **refused** (`RUNTIME_UNSUPPORTED`) — close the Herdr workspace instead | `wt remove K` or `git worktree remove [+ --force]` + `git branch -D K` | same as Desktop |
+| `agent-start --issue K --workspace W --args "..."` (TUI) / `--args "..."` (desktop) | Herdr Pi agent reuse/launch with pane fallback | `hc run --bg --keep --label herdr.issue=K -- <args>` | refused (`RUNTIME_UNSUPPORTED`) |
+| `agent-start ... --no-reuse` | skip TUI reuse and launch fresh; no effect on Desktop | no effect (Desktop never reuses) | refused (`RUNTIME_UNSUPPORTED`) |
+| `planning-context --issue K --repo R --workspace W` (TUI) / `--repo R` (Desktop) | classify using checkout and verified pane identity | matching checkout → `unknown`; other checkout → `external` | `{context:"unknown"}` (Tern does not expose caller identity) |
+| `agent-prompt --issue K --text "..."` | `herdr agent prompt issue-<lowercased K> "<text>"` | `hc send <terminal> <text>`; terminal resolved via `hc ls --label herdr.issue=K` | refused (`RUNTIME_UNSUPPORTED`) |
+| `workspace-close --issue K [--worktree-path P]` | resolve workspace id and close the Herdr workspace | `hc kill` matching issue terminals | refused (`RUNTIME_UNSUPPORTED`) |
 | `worktree-rename --from <old-key> --to <new-key> [--repo R] [--focus true\|false]` | resolve `<old-path>` for branch `<old-key>` (missing → `WORKTREE_NOT_FOUND`), refuse an existing `<dirname(old-path)>/<new-key>` (`WORKTREE_RENAME_FAILED`, `stage=destination-exists`) and a missing parent repo workspace (`REPO_WORKSPACE_NOT_FOUND`) before any mutation; snapshot the old workspace's panes (`herdr pane list --workspace <old-ws>`); `git branch -m <old> <new>` then `git worktree move <old-path> <new-path>` from the repo root; `herdr worktree open --workspace <parent> --path <new-path> --label <new-key> [--no-focus]`; `herdr pane move <pane-id> --new-tab --workspace <new-ws>` per old pane; `herdr tab close <stub-tab>`; `herdr workspace close <old-ws>` | **refused** (`RUNTIME_UNSUPPORTED`) before any mutation — rename the branch and move the worktree by hand with `git branch -m` / `git worktree move` | git-only: resolve `<old-path>` (missing → `WORKTREE_NOT_FOUND`), refuse an existing destination (`stage=destination-exists`), then `git branch -m <old> <new>` and `git worktree move <old-path> <new-path>`; reports `host_relink: "unsupported"` |
-| `workspace-get --workspace-id <W>` | `herdr workspace get <W>`: parse `result.workspace.{workspace_id,label,worktree.checkout_path}` → `{state:"found", workspace_id, label, checkout_path}`; an absent workspace is a successful `{state:"not_found", workspace_id}`; any other command or parse failure → `WORKSPACE_GET_FAILED` | **refused** (`RUNTIME_UNSUPPORTED`) — inspect workspaces in the Herdr app | `{state:"unsupported", reason:"outside host"}` |
-| `workspace-rename --workspace-id <W> --label <L>` | `herdr workspace rename <W> <L>` → `{renamed:1, workspace_id, label}`; failure → `WORKSPACE_RENAME_FAILED` | **refused** (`RUNTIME_UNSUPPORTED`) — rename the workspace in the Herdr app | no-op success (`renamed: 0`, nothing to rename) |
+| `workspace-get --workspace-id <W>` | `herdr workspace get <W>`: parse `result.workspace.{workspace_id,label,worktree.checkout_path}` → `{state:"found", workspace_id, label, checkout_path}`; absent workspace → `{state:"not_found", workspace_id}` | **refused** (`RUNTIME_UNSUPPORTED`) — inspect workspaces in the Herdr app | **refused** (`RUNTIME_UNSUPPORTED`) |
+| `workspace-rename --workspace-id <W> --label <L>` | `herdr workspace rename <W> <L>` → `{renamed:1, workspace_id, label}`; failure → `WORKSPACE_RENAME_FAILED` | **refused** (`RUNTIME_UNSUPPORTED`) — rename the workspace in the Herdr app | **refused** (`RUNTIME_UNSUPPORTED`) |
 
 `<root>` is `$HR_WORKTREE_ROOT` (default `~/projects/worktrees`). `<repo>` is
 the leaf name of `--repo` when given, otherwise the parent of the git common
-dir. `detect` works on every runtime.
+dir. Detection returns an error when no supported session can be identified.
 
 ### Agent launch strategies
 
@@ -93,19 +97,19 @@ the single-attempt path; they never create a second pane.
 
 ## Capabilities matrix
 
-| Op | herdr-tui | herdr-desktop | outside |
-|---|---|---|---|
-| detect | ✅ | ✅ | ✅ |
-| worktree-create | ✅ (via herdr) | ✅ (git/wt) | ✅ (git/wt) |
-| worktree-lookup | ✅ (+ workspace id) | ✅ | ✅ |
-| worktree-remove | ❌ `RUNTIME_UNSUPPORTED` | ✅ | ✅ |
-| agent-start | ✅ | ✅ | ❌ `NO_HOST_AGENT` |
-| agent-prompt | ✅ | ✅ | ❌ `NO_HOST_AGENT` |
-| workspace-close | ✅ | ✅ | ✅ no-op |
-| planning-context | ✅ | ✅ | ✅ (`external`) |
-| worktree-rename | ✅ | ❌ `RUNTIME_UNSUPPORTED` | ✅ |
-| workspace-get | ✅ | ❌ `RUNTIME_UNSUPPORTED` | ✅ no-op |
-| workspace-rename | ✅ | ❌ `RUNTIME_UNSUPPORTED` | ✅ no-op |
+| Op | herdr-tui | herdr-desktop | tern | unknown |
+|---|---|---|---|---|
+| detect | ✅ | ✅ | ✅ | ❌ `DETECT_FAILED` |
+| worktree-create | ✅ (via Herdr) | ✅ (git/wt) | ✅ (git/wt) | ❌ `DETECT_FAILED` |
+| worktree-lookup | ✅ (+ workspace id) | ✅ | ✅ | ❌ `DETECT_FAILED` |
+| worktree-remove | ❌ `RUNTIME_UNSUPPORTED` | ✅ | ✅ | ❌ `DETECT_FAILED` |
+| agent-start | ✅ | ✅ | ❌ `RUNTIME_UNSUPPORTED` | ❌ `DETECT_FAILED` |
+| agent-prompt | ✅ | ✅ | ❌ `RUNTIME_UNSUPPORTED` | ❌ `DETECT_FAILED` |
+| workspace-close | ✅ | ✅ | ❌ `RUNTIME_UNSUPPORTED` | ❌ `DETECT_FAILED` |
+| planning-context | ✅ | ✅ | ✅ (`unknown`) | ❌ `DETECT_FAILED` |
+| worktree-rename | ✅ | ❌ `RUNTIME_UNSUPPORTED` | ✅ (git-native) | ❌ `DETECT_FAILED` |
+| workspace-get | ✅ | ❌ `RUNTIME_UNSUPPORTED` | ❌ `RUNTIME_UNSUPPORTED` | ❌ `DETECT_FAILED` |
+| workspace-rename | ✅ | ❌ `RUNTIME_UNSUPPORTED` | ❌ `RUNTIME_UNSUPPORTED` | ❌ `DETECT_FAILED` |
 
 Explicit refusals are part of the contract, not gaps: a caller that cannot do
 something gets a typed error envelope it can report, instead of a silent skip
@@ -117,7 +121,6 @@ or a wrong-host command.
 |---|---|---|
 | `DETECT_FAILED` | host signals are contradictory or incomplete | stop and report the message; never fall back to another host's commands |
 | `INVALID_ARGS` | unknown op, unknown option, or a required option is missing | fix the invocation |
-| `NO_HOST_AGENT` | host-agent op outside a managed host | run the git-native flow inline; report that no agent could be launched |
 | `RUNTIME_UNSUPPORTED` | this runtime deliberately does not implement the op | report it and use the documented alternative |
 | `WORKTREE_CREATE_FAILED` | `git worktree add` / `wt switch` / `herdr worktree create` failed | report the embedded message; the worktree HARD RULE means you stop, not fall back to the main checkout |
 | `WORKTREE_NOT_FOUND` | no worktree exists on the issue branch | treat per skill context (create one, or report as already removed) |
@@ -196,8 +199,7 @@ the only place runtime ids are selected per op).
      fail via `hr_fail <runtime> <op> <ERROR_CODE> "<message>"` (returns 1);
    - capture all host-command output; parse IDs from the host's own output,
      never assume them;
-   - refuse unsupported ops with `NO_HOST_AGENT` (agent ops) or
-     `RUNTIME_UNSUPPORTED` (everything else) instead of skipping.
+   - refuse unsupported ops with `RUNTIME_UNSUPPORTED` instead of skipping.
 4. **Wire the dispatch** in `hr_run`: add `<runtime>` to each op's `case`
    arm with the required argument validation. Ops the host does not support
    get an arm that fails with `RUNTIME_UNSUPPORTED`.

@@ -27,6 +27,12 @@ class HostRuntimeContractTests(unittest.TestCase):
         self.base_env = env | {
             "PATH": f"{self.bin}:/usr/bin:/bin",
             "HR_WORKTREE_ROOT": str(Path(self.temp.name) / "worktrees"),
+            "TERM_PROGRAM": "tern",
+            "TERN_PANE": "pane-1",
+            "TERN_EXE": "/usr/local/bin/tern",
+            "HERDR_WORKSPACE_ID": "w1",
+            "HERDR_TAB_ID": "t1",
+            "HERDR_PANE_ID": "p1",
         }
         self.worktree_root = Path(self.temp.name) / "worktrees"
 
@@ -37,6 +43,14 @@ class HostRuntimeContractTests(unittest.TestCase):
         path = self.bin / name
         path.write_text(f"#!/usr/bin/env bash\n{body}\n")
         path.chmod(0o755)
+
+    def stub_desktop(self, body: str) -> None:
+        self.stub("herdr-app", body)
+        self.base_env |= {
+            "TERM_PROGRAM": "ghostty",
+            "HC_TERMINAL_ID": "terminal-1",
+            "HC_TERMINAL_SOCKET": "/tmp/terminal.sock",
+        }
 
     def fixture_repo(self, name: str = "fixture-repo") -> Path:
         """A small real git repo (one commit on main) for worktree ops."""
@@ -66,21 +80,31 @@ class HostRuntimeContractTests(unittest.TestCase):
         completed = self.run_cli(*args, env=env, cwd=cwd)
         return completed, json.loads(completed.stdout)
 
-    def test_detects_outside_when_no_host_signals_exist(self) -> None:
-        completed, result = self.result("detect")
-        self.assertEqual(completed.returncode, 0)
-        self.assertEqual(result, {"ok": True, "runtime": "outside", "op": "detect", "data": {"runtime": "outside"}})
+    def test_detect_without_session_markers_returns_unknown(self) -> None:
+        completed, result = self.result("detect", env=self.base_env | {
+            "TERM_PROGRAM": "",
+            "TERN_PANE": "",
+            "TERN_EXE": "",
+        })
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["runtime"], "unknown")
+        self.assertEqual(result["error"]["code"], "DETECT_FAILED")
 
     def test_detects_tui_from_environment_and_herdr_binary(self) -> None:
         self.stub("herdr", 'printf "{}\\n"')
-        completed, result = self.result("detect", env=self.base_env | {"HERDR_ENV": "1"})
+        completed, result = self.result("detect", env=self.base_env | {
+            "HERDR_ENV": "1",
+            "HERDR_WORKSPACE_ID": "w1",
+            "HERDR_TAB_ID": "t1",
+            "HERDR_PANE_ID": "p1",
+        })
         self.assertEqual(completed.returncode, 0)
         self.assertEqual(result["runtime"], "herdr-tui")
         self.assertTrue(result["ok"])
 
     def test_tui_truthy_environment_marker_wins_over_desktop_signals(self) -> None:
         self.stub("herdr", 'printf "{}\\n"')
-        self.stub("herdr-app", "exit 0")
+        self.stub_desktop( "exit 0")
         self.stub("hc", 'test "$1" = server && test "$2" = status')
 
         adapters = (
@@ -93,7 +117,12 @@ class HostRuntimeContractTests(unittest.TestCase):
                     [str(adapter), "detect"],
                     text=True,
                     capture_output=True,
-                    env=self.base_env | {"HERDR_ENV": "true"},
+                    env=self.base_env | {
+                        "HERDR_ENV": "true",
+                        "HERDR_WORKSPACE_ID": "w1",
+                        "HERDR_TAB_ID": "t1",
+                        "HERDR_PANE_ID": "p1",
+                    },
                     check=False,
                 )
                 result = json.loads(completed.stdout)
@@ -102,31 +131,122 @@ class HostRuntimeContractTests(unittest.TestCase):
                 self.assertTrue(result["ok"])
 
     def test_tui_signal_without_herdr_is_an_actionable_error(self) -> None:
-        completed, result = self.result("detect", env=self.base_env | {"HERDR_ENV": "1"})
+        completed, result = self.result("detect", env=self.base_env | {
+            "HERDR_ENV": "1",
+            "HERDR_WORKSPACE_ID": "w1",
+            "HERDR_TAB_ID": "t1",
+            "HERDR_PANE_ID": "p1",
+        })
         self.assertNotEqual(completed.returncode, 0)
         self.assertEqual(result["runtime"], "unknown")
         self.assertEqual(result["error"]["code"], "DETECT_FAILED")
-        self.assertIn("HERDR_ENV=1", result["error"]["message"])
+        self.assertIn("HERDR_ENV is set", result["error"]["message"])
 
-    def test_detects_desktop_only_when_app_and_reachable_core_exist(self) -> None:
-        self.stub("herdr-app", 'exit 0')
+    def test_detects_desktop_only_inside_herdr_terminal_session(self) -> None:
+        self.stub_desktop( 'exit 0')
         self.stub("hc", 'test "$1" = server && test "$2" = status')
-        completed, result = self.result("detect")
+        env = self.base_env | {
+            "TERM_PROGRAM": "ghostty",
+            "HC_TERMINAL_ID": "terminal-1",
+            "HC_TERMINAL_SOCKET": "/tmp/terminal.sock",
+        }
+        completed, result = self.result("detect", env=env)
         self.assertEqual(completed.returncode, 0)
         self.assertEqual(result["runtime"], "herdr-desktop")
 
-    def test_desktop_with_unreachable_core_is_an_actionable_error(self) -> None:
-        self.stub("herdr-app", 'exit 0')
+    def test_installed_desktop_outside_session_returns_unknown(self) -> None:
+        self.stub_desktop( 'exit 0')
+        self.stub("hc", 'test "$1" = server && test "$2" = status')
+        completed, result = self.result("detect", env=self.base_env | {
+            "TERM_PROGRAM": "",
+            "TERN_PANE": "",
+            "TERN_EXE": "",
+        })
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["runtime"], "unknown")
+        self.assertEqual(result["error"]["code"], "DETECT_FAILED")
+
+    def test_detects_tern_session(self) -> None:
+        completed, result = self.result("detect", env=self.base_env | {
+            "TERM_PROGRAM": "tern",
+            "TERN_PANE": "pane-1",
+            "TERN_EXE": "/usr/local/bin/tern",
+        })
+        self.assertEqual(completed.returncode, 0)
+        self.assertEqual(result["runtime"], "tern")
+
+    def test_incomplete_herdr_tui_markers_return_unknown(self) -> None:
+        completed, result = self.result("detect", env=self.base_env | {
+            "HERDR_ENV": "1",
+            "HERDR_WORKSPACE_ID": "",
+            "HERDR_TAB_ID": "",
+            "HERDR_PANE_ID": "",
+        })
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["runtime"], "unknown")
+        self.assertEqual(result["error"]["code"], "DETECT_FAILED")
+
+    def test_tern_session_wins_over_desktop_probe(self) -> None:
+        self.stub_desktop( 'exit 0')
         self.stub("hc", 'exit 7')
-        completed, result = self.result("detect")
+        completed, result = self.result("detect", env=self.base_env | {
+            "TERM_PROGRAM": "tern",
+            "TERN_PANE": "pane-1",
+            "TERN_EXE": "/usr/local/bin/tern",
+            "HC_TERMINAL_ID": "terminal-1",
+            "HC_TERMINAL_SOCKET": "/tmp/terminal.sock",
+        })
+        self.assertEqual(completed.returncode, 0)
+        self.assertEqual(result["runtime"], "tern")
+
+    def test_incomplete_tern_session_returns_unknown(self) -> None:
+        completed, result = self.result("detect", env=self.base_env | {
+            "TERM_PROGRAM": "tern",
+            "TERN_PANE": "pane-1",
+            "TERN_EXE": "",
+        })
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["runtime"], "unknown")
+        self.assertEqual(result["error"]["code"], "DETECT_FAILED")
+
+    def test_tui_session_marker_wins_over_desktop_probe(self) -> None:
+        self.stub("herdr", 'printf "{}\\n"')
+        self.stub_desktop( 'exit 0')
+        self.stub("hc", 'test "$1" = server && test "$2" = status')
+        completed, result = self.result("detect", env=self.base_env | {
+            "HERDR_ENV": "1",
+            "HERDR_WORKSPACE_ID": "w1",
+            "HERDR_TAB_ID": "t1",
+            "HERDR_PANE_ID": "p1",
+            "TERM_PROGRAM": "ghostty",
+            "HC_TERMINAL_ID": "terminal-1",
+            "HC_TERMINAL_SOCKET": "/tmp/terminal.sock",
+        })
+        self.assertEqual(completed.returncode, 0)
+        self.assertEqual(result["runtime"], "herdr-tui")
+
+    def test_desktop_with_unreachable_core_is_an_actionable_error(self) -> None:
+        self.stub_desktop( 'exit 0')
+        self.stub("hc", 'exit 7')
+        env = self.base_env | {
+            "TERM_PROGRAM": "ghostty",
+            "HC_TERMINAL_ID": "terminal-1",
+            "HC_TERMINAL_SOCKET": "/tmp/terminal.sock",
+        }
+        completed, result = self.result("detect", env=env)
         self.assertNotEqual(completed.returncode, 0)
         self.assertEqual(result["runtime"], "unknown")
         self.assertEqual(result["error"]["code"], "DETECT_FAILED")
         self.assertIn("hc", result["error"]["message"])
 
     def test_desktop_with_missing_hc_is_an_actionable_error(self) -> None:
-        self.stub("herdr-app", 'exit 0')
-        completed, result = self.result("detect")
+        self.stub_desktop( 'exit 0')
+        env = self.base_env | {
+            "TERM_PROGRAM": "ghostty",
+            "HC_TERMINAL_ID": "terminal-1",
+            "HC_TERMINAL_SOCKET": "/tmp/terminal.sock",
+        }
+        completed, result = self.result("detect", env=env)
         self.assertNotEqual(completed.returncode, 0)
         self.assertEqual(result["error"]["code"], "DETECT_FAILED")
 
@@ -138,7 +258,7 @@ class HostRuntimeContractTests(unittest.TestCase):
         self.assertEqual(result["error"]["code"], "DETECT_FAILED")
 
     # ------------------------------------------------------------------
-    # Worktree lifecycle (desktop / outside): real git ops on a fixture repo
+    # Worktree lifecycle (desktop / tern): real git ops on a fixture repo
     # ------------------------------------------------------------------
 
     def test_outside_worktree_lifecycle_creates_isolated_issue_worktree(self) -> None:
@@ -332,13 +452,20 @@ exit 1''',
         self.assertTrue(lookup["ok"])
         self.assertEqual(lookup["data"]["workspace_id"], "w2")
 
-    def test_workspace_lookup_outside_reports_unsupported(self) -> None:
+    def test_tern_workspace_lookup_is_refused(self) -> None:
         repo = self.fixture_repo()
         completed, lookup = self.result(
             "workspace-lookup", "--issue", "ASK-16", cwd=str(repo),
         )
-        self.assertEqual(completed.returncode, 0)
-        self.assertEqual(lookup["data"]["state"], "unsupported")
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(lookup["runtime"], "tern")
+        self.assertEqual(lookup["error"]["code"], "RUNTIME_UNSUPPORTED")
+
+    def test_tern_workspace_close_is_refused(self) -> None:
+        completed, result = self.result("workspace-close", "--issue", "ASK-16")
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["runtime"], "tern")
+        self.assertEqual(result["error"]["code"], "RUNTIME_UNSUPPORTED")
 
     def test_tui_workspace_lookup_reports_found_identity(self) -> None:
         repo = self.fixture_repo()
@@ -558,11 +685,16 @@ exit 1''',
         self.assertNotEqual(completed.returncode, 0)
         self.assertEqual(result["error"]["code"], "RUNTIME_UNSUPPORTED")
 
-    def test_outside_agent_launch_is_refused_without_running_a_host_command(self) -> None:
+    def test_tern_agent_launch_is_refused_without_running_a_host_command(self) -> None:
         completed, result = self.result("agent-start", "--issue", "ASK-3", "--args", "pi")
         self.assertNotEqual(completed.returncode, 0)
-        self.assertEqual(result["runtime"], "outside")
-        self.assertEqual(result["error"]["code"], "NO_HOST_AGENT")
+        self.assertEqual(result["runtime"], "tern")
+        self.assertEqual(result["error"]["code"], "RUNTIME_UNSUPPORTED")
+
+        completed, result = self.result("agent-prompt", "--issue", "ASK-3", "--text", "hello")
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["runtime"], "tern")
+        self.assertEqual(result["error"]["code"], "RUNTIME_UNSUPPORTED")
 
     def test_tui_agent_start_rejects_missing_workspace_before_host_command(self) -> None:
         log = Path(self.temp.name) / "herdr.log"
@@ -581,7 +713,7 @@ exit 1''',
 
     def test_desktop_agent_start_rejects_missing_args_before_host_command(self) -> None:
         log = Path(self.temp.name) / "hc.log"
-        self.stub("herdr-app", "exit 0")
+        self.stub_desktop( "exit 0")
         self.stub("hc", f'''printf '%s\\n' "$*" >> "{log}"
 if test "$1 $2" = "server status"; then exit 0; fi
 exit 1''')
@@ -619,7 +751,7 @@ exit 1''')
         self.assertNotIn("exposed-value", result["error"]["message"])
 
     def test_desktop_agent_start_reports_redacted_host_failure_diagnostic(self) -> None:
-        self.stub("herdr-app", "exit 0")
+        self.stub_desktop( "exit 0")
         self.stub("hc", '''if test "$1 $2" = "server status"; then exit 0; fi
 if test "$1" = "run"; then
   printf 'API key: leaked-desktop-key\\nlaunch denied\\n' >&2
@@ -635,7 +767,7 @@ exit 1''')
         self.assertNotIn("leaked-desktop-key", result["error"]["message"])
 
     def test_desktop_agent_start_bounds_failure_diagnostic(self) -> None:
-        self.stub("herdr-app", "exit 0")
+        self.stub_desktop( "exit 0")
         self.stub("hc", '''if test "$1 $2" = "server status"; then exit 0; fi
 if test "$1" = "run"; then
   printf '%*s' 1000 '' | tr ' ' x >&2
@@ -747,7 +879,7 @@ exit 1''')
 
     def test_desktop_agent_lifecycle_uses_labeled_hc_terminal(self) -> None:
         log = Path(self.temp.name) / "hc.log"
-        self.stub("herdr-app", 'exit 0')
+        self.stub_desktop( 'exit 0')
         self.stub("hc", f'''printf '%s\\n' "$*" >> "{log}"
 if test "$1" = server; then exit 0; fi
 if test "$1" = run; then printf '{{"address":"t7"}}\\n'; exit 0; fi
@@ -866,18 +998,16 @@ exit 1''')
         self.assertNotEqual(completed.returncode, 0)
         self.assertEqual(result["error"]["code"], "WORKTREE_NOT_FOUND")
 
-    def test_tui_planning_context_is_unknown_without_pane_identity(self) -> None:
+    def test_tui_planning_context_requires_pane_marker(self) -> None:
         repo, wt = self.planning_fixture()
-        self.stub_tui_agents('{"result":{"agents":[]}}')
-        env = self.base_env | {"HERDR_ENV": "1"}
-        env.pop("HERDR_PANE_ID", None)
+        env = self.base_env | {"HERDR_ENV": "1", "HERDR_PANE_ID": ""}
         completed, result = self.result(
             "planning-context", "--issue", "ASK-3", "--repo", str(repo), "--workspace", "wFS",
             env=env, cwd=str(wt),
         )
-        self.assertEqual(completed.returncode, 0)
-        self.assertEqual(result["data"]["context"], "unknown")
-        self.assertIn("pane", result["data"]["reason"])
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["runtime"], "unknown")
+        self.assertEqual(result["error"]["code"], "DETECT_FAILED")
 
     def test_tui_planning_context_is_unknown_when_pane_maps_to_another_workspace(self) -> None:
         repo, wt = self.planning_fixture()
@@ -910,7 +1040,7 @@ exit 1''')
 
     def test_desktop_planning_context_is_unknown_in_matching_checkout(self) -> None:
         repo, wt = self.planning_fixture()
-        self.stub("herdr-app", "exit 0")
+        self.stub_desktop( "exit 0")
         self.stub("hc", 'test "$1 $2" = "server status"; exit $?')
         completed, result = self.result(
             "planning-context", "--issue", "ASK-3", "--repo", str(repo),
@@ -923,7 +1053,7 @@ exit 1''')
 
     def test_desktop_planning_context_is_external_from_the_main_checkout(self) -> None:
         repo, _ = self.planning_fixture()
-        self.stub("herdr-app", "exit 0")
+        self.stub_desktop( "exit 0")
         self.stub("hc", 'test "$1 $2" = "server status"; exit $?')
         completed, result = self.result(
             "planning-context", "--issue", "ASK-3", "--repo", str(repo),
@@ -932,15 +1062,15 @@ exit 1''')
         self.assertEqual(completed.returncode, 0)
         self.assertEqual(result["data"]["context"], "external")
 
-    def test_planning_context_outside_reports_external(self) -> None:
+    def test_tern_planning_context_cannot_prove_caller_identity(self) -> None:
         repo, _ = self.planning_fixture()
         completed, result = self.result(
             "planning-context", "--issue", "ASK-3", "--repo", str(repo),
             env=self.base_env, cwd=str(repo),
         )
         self.assertEqual(completed.returncode, 0)
-        self.assertEqual(result["runtime"], "outside")
-        self.assertEqual(result["data"]["context"], "external")
+        self.assertEqual(result["runtime"], "tern")
+        self.assertEqual(result["data"]["context"], "unknown")
 
     def test_tui_planning_context_reports_failed_agent_list(self) -> None:
         repo, wt = self.planning_fixture()
@@ -986,7 +1116,7 @@ exit 1''')
                     (ROOT / "skills" / skill / "lib" / "host-runtime.sh").read_text(),
                     f"{skill} must define hr_diagnostic",
                 )
-                self.stub("herdr-app", "exit 0")
+                self.stub_desktop( "exit 0")
                 self.stub("hc", '''if test "$1 $2" = "server status"; then exit 0; fi
 if test "$1" = "run"; then
   printf 'API_TOKEN=vendored-secret\\nlaunch denied\\n' >&2
@@ -1566,7 +1696,7 @@ fi''',
         self.assertEqual(completed.returncode, 0, result)
         self.assertEqual(result, {
             "ok": True,
-            "runtime": "outside",
+            "runtime": "tern",
             "op": "worktree-rename",
             "data": {
                 "worktree_path": str(new_path),
@@ -1605,7 +1735,7 @@ fi''',
             "--repo", str(repo), env=self.base_env,
         )
         self.assertNotEqual(completed.returncode, 0)
-        self.assertEqual(result["runtime"], "outside")
+        self.assertEqual(result["runtime"], "tern")
         self.assertEqual(result["error"]["code"], "WORKTREE_NOT_FOUND")
 
     def test_outside_worktree_rename_refuses_existing_destination(self) -> None:
@@ -1616,7 +1746,7 @@ fi''',
             "--repo", str(repo), env=self.base_env,
         )
         self.assertNotEqual(completed.returncode, 0)
-        self.assertEqual(result["runtime"], "outside")
+        self.assertEqual(result["runtime"], "tern")
         self.assertEqual(result["error"]["code"], "WORKTREE_RENAME_FAILED")
         self.assertIn("stage=destination-exists", result["error"]["message"])
         branch = subprocess.run(
@@ -1630,7 +1760,7 @@ fi''',
         git_log = Path(self.temp.name) / "git.log"
         hc_log = Path(self.temp.name) / "hc.log"
         self.log_git(git_log)
-        self.stub("herdr-app", "exit 0")
+        self.stub_desktop( "exit 0")
         self.stub("hc", f'''printf '%s\\n' "$*" >> "{hc_log}"
 test "$1 $2" = "server status"; exit $?''')
         completed, result = self.result(
@@ -1806,18 +1936,15 @@ exit 1''')
         self.assertIn("--workspace-id", result["error"]["message"])
         self.assertFalse(log.exists(), "validation must not invoke herdr")
 
-    def test_outside_workspace_get_reports_unsupported(self) -> None:
+    def test_tern_workspace_get_is_refused(self) -> None:
         completed, result = self.result("workspace-get", "--workspace-id", "w1")
-        self.assertEqual(completed.returncode, 0, result)
-        self.assertEqual(result, {
-            "ok": True,
-            "runtime": "outside",
-            "op": "workspace-get",
-            "data": {"state": "unsupported", "reason": "outside host"},
-        })
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["runtime"], "tern")
+        self.assertEqual(result["op"], "workspace-get")
+        self.assertEqual(result["error"]["code"], "RUNTIME_UNSUPPORTED")
 
     def test_desktop_workspace_get_is_refused(self) -> None:
-        self.stub("herdr-app", "exit 0")
+        self.stub_desktop( "exit 0")
         self.stub("hc", 'test "$1 $2" = "server status"; exit $?')
         completed, result = self.result("workspace-get", "--workspace-id", "w1")
         self.assertNotEqual(completed.returncode, 0)
@@ -1883,20 +2010,16 @@ exit 1''')
                 self.assertIn(missing, result["error"]["message"])
                 self.assertFalse(log.exists(), "validation must not invoke herdr")
 
-    def test_outside_workspace_rename_is_a_noop_success(self) -> None:
+    def test_tern_workspace_rename_is_refused(self) -> None:
         completed, result = self.result(
             "workspace-rename", "--workspace-id", "w1", "--label", "ASK-30",
         )
-        self.assertEqual(completed.returncode, 0, result)
-        self.assertEqual(result, {
-            "ok": True,
-            "runtime": "outside",
-            "op": "workspace-rename",
-            "data": {"renamed": 0, "note": "outside host: nothing to rename"},
-        })
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(result["runtime"], "tern")
+        self.assertEqual(result["error"]["code"], "RUNTIME_UNSUPPORTED")
 
     def test_desktop_workspace_rename_is_refused(self) -> None:
-        self.stub("herdr-app", "exit 0")
+        self.stub_desktop( "exit 0")
         self.stub("hc", 'test "$1 $2" = "server status"; exit $?')
         completed, result = self.result(
             "workspace-rename", "--workspace-id", "w1", "--label", "ASK-30",

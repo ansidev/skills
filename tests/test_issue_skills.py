@@ -33,6 +33,12 @@ class IssueSkillBehaviorTests(unittest.TestCase):
         self.base_env = env | {
             "PATH": f"{self.bin}:/usr/bin:/bin",
             "HR_WORKTREE_ROOT": str(Path(self.temp.name) / "worktrees"),
+            "TERM_PROGRAM": "tern",
+            "TERN_PANE": "pane-1",
+            "TERN_EXE": "/usr/local/bin/tern",
+            "HERDR_WORKSPACE_ID": "w1",
+            "HERDR_TAB_ID": "t1",
+            "HERDR_PANE_ID": "p1",
         }
         self.worktree_root = Path(self.temp.name) / "worktrees"
 
@@ -138,11 +144,11 @@ class IssueSkillBehaviorTests(unittest.TestCase):
         for forbidden in ("herdr worktree", "herdr agent", "hc run", "hc send", "hc kill"):
             self.assertNotIn(forbidden, text)
 
-    def test_kp_issue_start_detects_outside_and_creates_worktree(self) -> None:
+    def test_kp_issue_start_detects_tern_and_creates_worktree(self) -> None:
         repo = self.fixture_repo()
         _, detected = self.script_result("kp-issue", "detect", cwd=str(repo))
         self.assertTrue(detected["ok"])
-        self.assertEqual(detected["runtime"], "outside")
+        self.assertEqual(detected["runtime"], "tern")
         _, created = self.script_result(
             "kp-issue", "worktree-create", "--issue", "ASK-5",
             "--base", "main", "--repo", str(repo), cwd=str(repo),
@@ -152,14 +158,14 @@ class IssueSkillBehaviorTests(unittest.TestCase):
         self.assertEqual(Path(created["data"]["worktree_path"]).resolve(), expected.resolve())
         self.assertTrue(expected.is_dir())
 
-    def test_kp_issue_start_refuses_agent_ops_outside(self) -> None:
+    def test_kp_issue_start_refuses_agent_ops_in_tern(self) -> None:
         repo = self.fixture_repo()
         completed, result = self.script_result(
             "kp-issue", "agent-start", "--issue", "ASK-5",
             "--args", "pi", cwd=str(repo),
         )
         self.assertNotEqual(completed.returncode, 0)
-        self.assertEqual(result["error"]["code"], "NO_HOST_AGENT")
+        self.assertEqual(result["error"]["code"], "RUNTIME_UNSUPPORTED")
 
     def test_kp_issue_start_tui_creates_worktree_without_focus(self) -> None:
         repo = self.fixture_repo()
@@ -226,9 +232,14 @@ exit 1''')
         self.stub("herdr-app", "exit 0")
         self.stub("hc", "exit 7")
         repo = self.fixture_repo()
+        env = self.base_env | {
+            "TERM_PROGRAM": "ghostty",
+            "HC_TERMINAL_ID": "terminal-1",
+            "HC_TERMINAL_SOCKET": "/tmp/terminal.sock",
+        }
         completed, result = self.script_result(
             "kp-issue", "worktree-create", "--issue", "KP-7",
-            "--base", "main", "--repo", str(repo), cwd=str(repo),
+            "--base", "main", "--repo", str(repo), env=env, cwd=str(repo),
         )
         self.assertNotEqual(completed.returncode, 0)
         self.assertEqual(result["runtime"], "unknown")
@@ -380,13 +391,14 @@ exit 1''')
         self.assertIn("would overwrite", text)
         self.assertIn("leave them untouched", text)
 
-    def test_kp_issue_finish_workspace_close_outside_is_noop_success(self) -> None:
+    def test_kp_issue_finish_workspace_close_in_tern_is_refused(self) -> None:
         repo = self.fixture_repo()
-        _, closed = self.script_result(
+        completed, closed = self.script_result(
             "kp-issue", "workspace-close", "--issue", "ASK-5", cwd=str(repo),
         )
-        self.assertTrue(closed["ok"])
-        self.assertEqual(closed["data"]["closed"], 0)
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(closed["runtime"], "tern")
+        self.assertEqual(closed["error"]["code"], "RUNTIME_UNSUPPORTED")
 
     def test_kp_issue_finish_closes_only_the_issue_workspace_on_tui(self) -> None:
         repo = self.fixture_repo()
@@ -553,23 +565,24 @@ exit 1''')
         self.assertIsNone(re.search(r"herdr (workspace|pane|tab|worktree|agent)\b", text))
         self.assertIsNone(re.search(r"hc (ls|run|server|kill)\b", text))
 
-    def test_kp_issue_rename_wrapper_accepts_new_ops(self) -> None:
+    def test_kp_issue_rename_wrapper_routes_new_ops_to_runtime_adapter(self) -> None:
         repo = self.fixture_repo()
         rejection = "use ../lib/host-runtime for host lifecycle operations"
         completed, result = self.script_result(
             "kp-issue", "workspace-get", "--workspace-id", "w1", cwd=str(repo),
         )
-        self.assertTrue(result["ok"], result)
-        self.assertEqual(result["runtime"], "outside")
+        self.assertFalse(result["ok"], result)
+        self.assertEqual(result["runtime"], "tern")
         self.assertEqual(result["op"], "workspace-get")
-        self.assertEqual(result["data"]["state"], "unsupported")
+        self.assertEqual(result["error"]["code"], "RUNTIME_UNSUPPORTED")
         completed, result = self.script_result(
             "kp-issue", "workspace-rename", "--workspace-id", "w1",
             "--label", "ASK-30", cwd=str(repo),
         )
-        self.assertTrue(result["ok"], result)
+        self.assertFalse(result["ok"], result)
+        self.assertEqual(result["runtime"], "tern")
         self.assertEqual(result["op"], "workspace-rename")
-        self.assertEqual(result["data"]["renamed"], 0)
+        self.assertEqual(result["error"]["code"], "RUNTIME_UNSUPPORTED")
         # The wrapper must hand worktree-rename to the adapter; the adapter's
         # own missing-argument error proves it was not rejected by the wrapper.
         completed, result = self.script_result("kp-issue", "worktree-rename", cwd=str(repo))
@@ -603,7 +616,7 @@ exit 1''')
         completed, detected = self.script_result("kp-issue", "detect", cwd=str(repo))
         self.assertEqual(completed.returncode, 0)
         self.assertTrue(detected["ok"])
-        self.assertEqual(detected["runtime"], "outside")
+        self.assertEqual(detected["runtime"], "tern")
         self.assertEqual(detected["op"], "detect")
 
 

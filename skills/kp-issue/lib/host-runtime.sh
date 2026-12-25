@@ -43,22 +43,43 @@ hr_detect_runtime() {
   HR_DETECT_ERROR=""
   HR_RUNTIME=""
   if [[ "${HERDR_ENV:-}" == 1 || "${HERDR_ENV:-}" == true ]]; then
-    command -v herdr >/dev/null 2>&1 && { HR_RUNTIME=herdr-tui; printf '%s\n' "$HR_RUNTIME"; return 0; }
-    HR_DETECT_ERROR="HERDR_ENV=1 or true but the 'herdr' binary is not on PATH"
+    if [[ -z "${HERDR_WORKSPACE_ID:-}" || -z "${HERDR_TAB_ID:-}" || -z "${HERDR_PANE_ID:-}" ]]; then
+      HR_DETECT_ERROR="HERDR_ENV is set but HERDR_WORKSPACE_ID, HERDR_TAB_ID, and HERDR_PANE_ID are required"
+    elif ! command -v herdr >/dev/null 2>&1; then
+      HR_DETECT_ERROR="HERDR_ENV is set but the 'herdr' binary is not on PATH"
+    else
+      HR_RUNTIME=herdr-tui
+      printf '%s\n' "$HR_RUNTIME"; return 0
+    fi
     HR_RUNTIME=unknown
     printf '%s\n' "$HR_RUNTIME"; return 1
   fi
-  if command -v herdr-app >/dev/null 2>&1; then
-    if command -v hc >/dev/null 2>&1 && hc server status >/dev/null 2>&1; then
+  if [[ "${TERM_PROGRAM:-}" == tern ]]; then
+    if [[ -n "${TERN_PANE:-}" && -n "${TERN_EXE:-}" ]]; then
+      HR_RUNTIME=tern
+      printf '%s\n' "$HR_RUNTIME"; return 0
+    fi
+    HR_DETECT_ERROR="TERM_PROGRAM=tern requires TERN_PANE and TERN_EXE"
+    HR_RUNTIME=unknown
+    printf '%s\n' "$HR_RUNTIME"; return 1
+  fi
+  if [[ "${TERM_PROGRAM:-}" == ghostty || -n "${HC_TERMINAL_ID:-}" || -n "${HC_TERMINAL_SOCKET:-}" ]]; then
+    if [[ "${TERM_PROGRAM:-}" != ghostty || -z "${HC_TERMINAL_ID:-}" || -z "${HC_TERMINAL_SOCKET:-}" ]]; then
+      HR_DETECT_ERROR="Herdr Desktop requires TERM_PROGRAM=ghostty, HC_TERMINAL_ID, and HC_TERMINAL_SOCKET"
+    elif ! command -v herdr-app >/dev/null 2>&1; then
+      HR_DETECT_ERROR="Herdr Desktop session markers are set but 'herdr-app' is not on PATH"
+    elif ! command -v hc >/dev/null 2>&1 || ! hc server status >/dev/null 2>&1; then
+      HR_DETECT_ERROR="Herdr Desktop session markers are set but 'hc server status' failed"
+    else
       HR_RUNTIME=herdr-desktop
       printf '%s\n' "$HR_RUNTIME"; return 0
     fi
-    HR_DETECT_ERROR="herdr-app found but 'hc' is missing or herdr-core is not reachable (hc server status failed)"
     HR_RUNTIME=unknown
     printf '%s\n' "$HR_RUNTIME"; return 1
   fi
-  HR_RUNTIME=outside
-  printf '%s\n' "$HR_RUNTIME"
+  HR_DETECT_ERROR="no supported in-session host markers were detected"
+  HR_RUNTIME=unknown
+  printf '%s\n' "$HR_RUNTIME"; return 1
 }
 
 hr_address() { sed -n 's/.*"address"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1; }
@@ -1096,17 +1117,17 @@ hr_worktree_rename_tui() {
   hr_ok herdr-tui worktree-rename "{\"worktree_path\":\"$new_path\",\"branch\":\"$new_key\",\"previous_worktree_path\":\"$old_path\",\"previous_branch\":\"$old_key\",\"workspace_id\":\"$new_workspace\",\"previous_workspace_id\":$previous_workspace,\"parent_workspace_id\":\"$parent\",\"panes_moved\":$panes_moved,\"stub_tab_closed\":$stub_tab_closed,\"host_relink\":\"done\"}"
 }
 
-hr_worktree_rename_outside() {
+hr_worktree_rename_tern() {
   local old_key="$1" new_key="$2" repo_arg="${3:-}" root old_path new_path
-  root=$(hr_repo_root "$repo_arg" 2>/dev/null) || { hr_fail outside worktree-rename WORKTREE_RENAME_FAILED "cannot resolve repo root; pass --repo"; return; }
-  old_path=$(hr_git_worktree_path "$old_key" "$repo_arg" 2>/dev/null) || { hr_fail outside worktree-rename WORKTREE_NOT_FOUND "no worktree on branch $old_key"; return; }
+  root=$(hr_repo_root "$repo_arg" 2>/dev/null) || { hr_fail tern worktree-rename WORKTREE_RENAME_FAILED "cannot resolve repo root; pass --repo"; return; }
+  old_path=$(hr_git_worktree_path "$old_key" "$repo_arg" 2>/dev/null) || { hr_fail tern worktree-rename WORKTREE_NOT_FOUND "no worktree on branch $old_key"; return; }
   new_path="$(dirname "$old_path")/$new_key"
   if [[ -e "$new_path" ]]; then
-    hr_fail outside worktree-rename WORKTREE_RENAME_FAILED "stage=destination-exists: destination worktree path $new_path already exists"
+    hr_fail tern worktree-rename WORKTREE_RENAME_FAILED "stage=destination-exists: destination worktree path $new_path already exists"
     return
   fi
-  hr_git_worktree_rename outside "$root" "$old_key" "$new_key" "$old_path" "$new_path" || return
-  hr_ok outside worktree-rename "{\"worktree_path\":\"$new_path\",\"branch\":\"$new_key\",\"previous_worktree_path\":\"$old_path\",\"previous_branch\":\"$old_key\",\"workspace_id\":null,\"previous_workspace_id\":null,\"panes_moved\":0,\"host_relink\":\"unsupported\"}"
+  hr_git_worktree_rename tern "$root" "$old_key" "$new_key" "$old_path" "$new_path" || return
+  hr_ok tern worktree-rename "{\"worktree_path\":\"$new_path\",\"branch\":\"$new_key\",\"previous_worktree_path\":\"$old_path\",\"previous_branch\":\"$old_key\",\"workspace_id\":null,\"previous_workspace_id\":null,\"panes_moved\":0,\"host_relink\":\"unsupported\"}"
 }
 
 hr_worktree_rename_desktop() {
@@ -1254,16 +1275,16 @@ hr_run() {
       [[ -n "$args" ]] || missing+=(--args)
       [[ "$runtime" != herdr-tui || -n "$workspace" ]] || missing+=(--workspace)
       ((${#missing[@]} == 0)) || { hr_fail "$runtime" "$op" INVALID_ARGS "missing required arguments: ${missing[*]}"; return; }
-      case "$runtime" in herdr-desktop) hr_agent_start_desktop "$issue" "$args" ;; herdr-tui) hr_agent_start_tui "$issue" "$workspace" "$args" "$no_reuse" ;; outside) hr_fail outside agent-start NO_HOST_AGENT "no managed host detected; agents cannot be launched outside Herdr" ;; esac ;;
+      case "$runtime" in herdr-desktop) hr_agent_start_desktop "$issue" "$args" ;; herdr-tui) hr_agent_start_tui "$issue" "$workspace" "$args" "$no_reuse" ;; tern) hr_fail tern agent-start RUNTIME_UNSUPPORTED "Tern agent launch is not supported by host-runtime" ;; esac ;;
     agent-prompt)
       [[ -n "$issue" && -n "$text" ]] || { hr_fail "$runtime" "$op" INVALID_ARGS "--issue and --text are required"; return; }
-      case "$runtime" in herdr-desktop) hr_agent_prompt_desktop "$issue" "$text" ;; herdr-tui) hr_agent_prompt_tui "$issue" "$text" ;; outside) hr_fail outside agent-prompt NO_HOST_AGENT "no managed host detected; there is no agent to prompt" ;; esac ;;
+      case "$runtime" in herdr-desktop) hr_agent_prompt_desktop "$issue" "$text" ;; herdr-tui) hr_agent_prompt_tui "$issue" "$text" ;; tern) hr_fail tern agent-prompt RUNTIME_UNSUPPORTED "Tern agent prompt is not supported by host-runtime" ;; esac ;;
     worktree-create)
       [[ -n "$issue" && -n "$base" ]] || { hr_fail "$runtime" "$op" INVALID_ARGS "--issue and --base are required"; return; }
-      case "$runtime" in herdr-tui) hr_worktree_create_tui "$issue" "$base" "$repo" "${focus:-false}" ;; herdr-desktop|outside) hr_git_worktree_create "$issue" "$base" "$repo" ;; esac ;;
+      case "$runtime" in herdr-tui) hr_worktree_create_tui "$issue" "$base" "$repo" "${focus:-false}" ;; herdr-desktop|tern) hr_git_worktree_create "$issue" "$base" "$repo" ;; esac ;;
     worktree-lookup)
       [[ -n "$issue" ]] || { hr_fail "$runtime" "$op" INVALID_ARGS "--issue is required"; return; }
-      case "$runtime" in herdr-tui) hr_worktree_lookup_tui "$issue" "$repo" ;; herdr-desktop|outside) hr_git_worktree_lookup "$issue" "$repo" ;; esac ;;
+      case "$runtime" in herdr-tui) hr_worktree_lookup_tui "$issue" "$repo" ;; herdr-desktop|tern) hr_git_worktree_lookup "$issue" "$repo" ;; esac ;;
     worktree-rename)
       local -a wr_missing=()
       [[ -n "$from_key" ]] || wr_missing+=(--from)
@@ -1272,13 +1293,13 @@ hr_run() {
       case "$runtime" in
         herdr-tui) hr_worktree_rename_tui "$from_key" "$to_key" "$repo" "${focus:-false}" ;;
         herdr-desktop) hr_worktree_rename_desktop ;;
-        outside) hr_worktree_rename_outside "$from_key" "$to_key" "$repo" ;;
+        tern) hr_worktree_rename_tern "$from_key" "$to_key" "$repo" ;;
       esac ;;
     worktree-remove)
       [[ -n "$issue" ]] || { hr_fail "$runtime" "$op" INVALID_ARGS "--issue is required"; return; }
       case "$runtime" in
         herdr-tui) hr_fail herdr-tui worktree-remove RUNTIME_UNSUPPORTED "close the Herdr workspace instead; use wt remove / git worktree remove directly" ;;
-        herdr-desktop|outside)
+        herdr-desktop|tern)
           HR_LAST_WORKTREE_PATH=$(hr_git_worktree_path "$issue" "$repo" 2>/dev/null || true)
           export HR_LAST_WORKTREE_PATH
           hr_git_worktree_remove "$issue" "${force:-false}" "$repo" ;;
@@ -1288,7 +1309,7 @@ hr_run() {
       case "$runtime" in
         herdr-tui) hr_workspace_lookup_tui "$issue" "$worktree_path" ;;
         herdr-desktop) hr_workspace_lookup_desktop "$issue" "$worktree_path" ;;
-        outside) hr_ok outside workspace-lookup '{"state":"unsupported","reason":"outside host"}' ;;
+        tern) hr_fail tern workspace-lookup RUNTIME_UNSUPPORTED "Tern does not expose managed workspace lookup" ;;
       esac ;;
     planning-context)
       local -a pc_missing=()
@@ -1299,14 +1320,13 @@ hr_run() {
       case "$runtime" in
         herdr-tui) hr_planning_context_tui "$issue" "$repo" "$workspace" ;;
         herdr-desktop) hr_planning_context_desktop "$issue" "$repo" ;;
-        outside) hr_ok outside planning-context '{"context":"external","reason":"outside host has no managed planning context"}' ;;
-        *) hr_fail "$runtime" "$op" INVALID_ARGS "planning-context requires a managed host" ;;
+        tern) hr_ok tern planning-context '{"context":"unknown","reason":"Tern does not expose caller identity"}' ;;
       esac ;;
     workspace-close)
       [[ -n "$issue" ]] || { hr_fail "$runtime" "$op" INVALID_ARGS "--issue is required"; return; }
       case "$runtime" in
         herdr-desktop) hr_workspace_close_desktop "${terminals[@]}" ;;
-        outside) hr_ok outside workspace-close '{"closed":0,"note":"outside host: nothing to close"}' ;;
+        tern) hr_fail tern workspace-close RUNTIME_UNSUPPORTED "Tern does not expose managed workspace close" ;;
         herdr-tui) hr_workspace_close_tui "$workspace_id" ;;
       esac ;;
     workspace-get)
@@ -1314,7 +1334,7 @@ hr_run() {
       case "$runtime" in
         herdr-tui) hr_workspace_get_tui "$workspace_id" ;;
         herdr-desktop) hr_fail herdr-desktop workspace-get RUNTIME_UNSUPPORTED "reading a host workspace is not supported on herdr-desktop; inspect workspaces in the Herdr app" ;;
-        outside) hr_ok outside workspace-get '{"state":"unsupported","reason":"outside host"}' ;;
+        tern) hr_fail tern workspace-get RUNTIME_UNSUPPORTED "Tern does not expose managed workspace lookup" ;;
       esac ;;
     workspace-rename)
       local -a ws_missing=()
@@ -1324,7 +1344,7 @@ hr_run() {
       case "$runtime" in
         herdr-tui) hr_workspace_rename_tui "$workspace_id" "$label" ;;
         herdr-desktop) hr_fail herdr-desktop workspace-rename RUNTIME_UNSUPPORTED "renaming a host workspace is not supported on herdr-desktop; rename the workspace in the Herdr app" ;;
-        outside) hr_ok outside workspace-rename '{"renamed":0,"note":"outside host: nothing to rename"}' ;;
+        tern) hr_fail tern workspace-rename RUNTIME_UNSUPPORTED "Tern does not expose managed workspace rename" ;;
       esac ;;
     *) hr_fail "$runtime" "$op" INVALID_ARGS "unknown operation '$op'" ;;
   esac
