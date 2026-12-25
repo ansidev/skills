@@ -10,7 +10,7 @@
   - _Boundary: Finish workflow instructions, Finish contract tests_
   - _Requirements: 1.1, 1.2, 1.3, 2.1, 2.5, 3.1, 3.2_
 
-- [ ] 1.2 Integration task: coordinate knowledge assertions with workflow behavior
+- [x] 1.2 Integration task: coordinate knowledge assertions with workflow behavior
   - First add contract assertions that auto mode shows the draft and detected scope without a prompt, records `Approve knowledge` with approver, timestamp, template, and scope keywords, then writes without asking.
   - Keep assertions for no-flag Approve/Revise/Reject behavior, including rejection without knowledge write or status change; cover Rule 11, Knowledge recording step 4, Knowledge review gate, Merge workflow step 5.2, and closeout report row 6.
   - Run the focused knowledge-review contract check and capture its expected assertion failure against the current workflow.
