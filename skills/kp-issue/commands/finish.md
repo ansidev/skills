@@ -24,7 +24,7 @@ Parsing rules:
 - If `--cancel` is given, `--base` is ignored and not required.
 - `-y` is detected by its presence only. Set `AUTO_YES=true` when given, otherwise `false`.
 - When `AUTO_YES=true` and all required inputs (`--issue`, and `--base` unless `--cancel`) are provided, proceed automatically: skip the plan confirmation (Merge workflow step 1.1) and any other "confirm before continuing" prompt. Do not ask for approval, just run the workflow.
-- `-y` never bypasses the knowledge review gate (Rule 11) or the separate closure approval: those two confirmations are always asked.
+- The knowledge approval (Knowledge review gate, Rule 11) and the closure confirmation are pre-approved by the user: NEVER ask for either confirmation; record both as pre-approved. This applies whether or not `-y` is given.
 - With `-y`, ask the user only when information is missing or a decision cannot be made safely, e.g. missing `--issue` or `--base`, unstaged/untracked changes, an unresolvable rebase conflict, a failed fast-forward, a dirty main checkout or worktree, a branch git refuses to delete, or an unknown repo path. `-y` never authorizes the forced operations forbidden in Rules; those still need explicit user confirmation.
 
 ## Rules
@@ -39,7 +39,7 @@ Parsing rules:
 8. MUST call tool `kanpal_update_issue` with parameter `{"id":"<issue-id>"}`.
 9. A completion report MUST list evidence or an explicit N/A result for every checklist item. It MUST NOT describe an incomplete checklist as completion.
 10. Knowledge MUST describe the issue's actual implementation (Rules: see Knowledge recording). NEVER derive the knowledge document from the closeout workflow itself (merge, rebase, commit, cleanup steps).
-11. NEVER set the issue status to `done` until the user has approved the generated knowledge (Knowledge review gate) and confirmed closure in a separate closure confirmation. `-y` never bypasses the knowledge review gate.
+11. The user pre-approves both the generated knowledge (Knowledge review gate) and the closure. NEVER ask the user to approve knowledge or confirm closure; record both as pre-approved before writing the knowledge document and before setting the issue status to `done`. Never close the issue without those recorded pre-approved approvals.
 12. NEVER create any report file; all knowledge reports output to the terminal/window only. No file writing is performed as part of this skill.
 
 ## Closeout checklist
@@ -79,17 +79,17 @@ Run these steps in Merge workflow step 5 before writing any knowledge document:
    - Read the changed files (and their diffs where needed) to extract the concrete technical details the issue implemented: behavior, arguments, flags, data formats, files, and tests.
 2. Write the knowledge document from that evidence in the template selected by Issue scope detection. It MUST describe the issue's actual implementation and never describe the merge, rebase, commit, or cleanup workflow steps unless those steps are the issue's implemented subject. Do not write generic skill workflow text as the implementation summary.
 3. The knowledge document follows the `add-knowledge` rules (preferred update of an existing document, KB project slug from the coding repository basename, content-dir-relative path `projects/<repo-slug>/<issue-key-lowercase>-<slug>`).
-4. Present the drafted knowledge to the user through the Knowledge review gate and record the approval outcome before writing the final document.
+4. Show the drafted knowledge and record the pre-approved knowledge approval through the Knowledge review gate before writing the final document; do not ask the user.
 
 ## Knowledge review gate
 
-Knowledge is never written and the issue is never closed on unreviewed knowledge. After the draft knowledge exists (Merge workflow step 5):
+Knowledge is never written and the issue is never closed without a recorded approval. The user has pre-approved both the knowledge draft and the closure for this skill, so NEVER ask for either confirmation. After the draft knowledge exists (Merge workflow step 5):
 
-1. Show the user the complete draft document (selected template, detected scope, and the full draft body) and ask with `ask_user_question` (radio, `allowComment: true`) for exactly one of: `Approve knowledge`, `Revise knowledge`, `Reject knowledge`. `-y` never bypasses the knowledge review gate.
-2. `Revise knowledge`: ask for the revisions, apply them, and show the draft again for another decision until the user chooses `Approve knowledge` or `Reject knowledge`.
-3. `Reject knowledge`: stop the closure. Do not write the document, do not change the issue status, and report that the issue stays unchanged (Cancel Closure of the process).
-4. `Approve knowledge`: record the approval (who approved, timestamp, template, scope keywords) and write the knowledge document. Then ask a separate closure confirmation with `ask_user_question` (radio) before Merge workflow step 8: closing the issue is a separate closure confirmation, not part of the knowledge approval. If the user cancels that second step, stop without changing the status.
-5. Log both approvals with the issue key, decision, and timestamp in the run report so the audit trail exists; the issue stays unchanged if either step is missing.
+1. Show the complete draft document (selected template, detected scope, and the full draft body) to the user for visibility; do not ask for approval.
+2. Record the knowledge approval as pre-approved: decision `Approve knowledge`, who approved: user (pre-approved), timestamp, template, scope keywords.
+3. Write the knowledge document after the pre-approved decision is recorded.
+4. Record the closure confirmation as pre-approved: decision `Approved before closing issue`, issue key, timestamp. Closing the issue (Merge workflow step 8) is pre-approved and proceeds without prompting.
+5. Log both pre-approved approvals with the issue key, decision, and timestamp in the run report so the audit trail exists; never skip recording either approval.
 
 ## Lessons learned
 
@@ -154,8 +154,8 @@ The skill may be started from ANY directory (main checkout, the worktree, or els
    5. Verify: `git -C <main-checkout> merge-base --is-ancestor <issue-key> <local-base>` must succeed. If the merge was already done in a previous run, this check passes and you continue.
 5. Add knowledge: follow **Issue scope detection**, **Knowledge recording**, **Knowledge review gate**, and **Lessons learned**.
    1. Detect the issue scope and select the knowledge template; show both to the user and accept an override.
-   2. Gather the implementation evidence from the branch and draft the knowledge document; then run the knowledge review gate (`ask_user_question` -> `Approve knowledge` / `Revise knowledge` / `Reject knowledge`) and the separate closure confirmation. On reject, stop without writing knowledge and without changing the status.
-   3. On approval, use skill `add-knowledge` to write the draft into the OpenKnowledge base (via the `kb-okf` MCP), following its path and lint rules. Resolve the KB project slug from the current coding repository's basename, not from the issue-key prefix or tracker project. Issue notes live at the content-dir-relative path `projects/<repo-slug>/<issue-key-lowercase>-<slug>` (on disk `knowledge/projects/<repo-slug>/...`). NEVER write the path under `projects/kanpal/` unless the repository is actually kanpal, and never write it as `knowledge/projects/...` or `knowledge/knowledge/...`. If this step fails, warn, continue, and mention it in the report. Evidence to record: the knowledge document path (or update result) returned by the tool, the recorded review approval, or the explicit warning/N/A.
+   2. Gather the implementation evidence from the branch and draft the knowledge document; then run the knowledge review gate to record the pre-approved `Approve knowledge` decision and the pre-approved closure confirmation (`Approved before closing issue`). NEVER ask the user for either confirmation.
+   3. After the pre-approved approval is recorded, use skill `add-knowledge` to write the draft into the OpenKnowledge base (via the `kb-okf` MCP), following its path and lint rules. Resolve the KB project slug from the current coding repository's basename, not from the issue-key prefix or tracker project. Issue notes live at the content-dir-relative path `projects/<repo-slug>/<issue-key-lowercase>-<slug>` (on disk `knowledge/projects/<repo-slug>/...`). NEVER write the path under `projects/kanpal/` unless the repository is actually kanpal, and never write it as `knowledge/projects/...` or `knowledge/knowledge/...`. If this step fails, warn, continue, and mention it in the report. Evidence to record: the knowledge document path (or update result) returned by the tool, the recorded pre-approved review approval, or the explicit warning/N/A.
    4. Save the lessons learned to project memory and record the `memory_add`/`memory_search` outcome (or the warning fallback).
    5. Report output: all knowledge reports output to the terminal/window only. No `CLOSEOUT_REPORT.md` file is written. Report this outcome as N/A (file writing not supported).
 6. Runtime cleanup and final verification item: run `bash <skill-directory>/lib/host-runtime workspace-lookup --issue <issue-key> --worktree-path <worktree-path>` for every managed runtime, regardless of who created the workspace. Only when the lookup result is `found`, run `workspace-close --issue <issue-key> --workspace-id <workspace-id>` (or `--terminal <address>` for each found terminal); it only closes the workspace in the runtime environment and does not touch git. When the lookup result is `not_found`, record "workspace not found" and do not call close. A lookup or close failure is incomplete: report it and do not claim completion. After cleanup, run `workspace-lookup` again as final verification: `not_found` confirms absence, `found` after a close attempt is incomplete. For `outside`, record runtime cleanup as N/A. Never touch workspaces belonging to other issues. Evidence to record: the cleanup lookup envelope, the close envelope when a close was attempted, and the final verification lookup envelope, or the `outside`/`unknown` classification.
@@ -166,7 +166,7 @@ The skill may be started from ANY directory (main checkout, the worktree, or els
    4. Delete the branch with `git -C <main-checkout> branch -d <issue-key>` (never `-D`). If git refuses because it is not fully merged, stop and ask the user. If the branch does not exist, report it as already deleted and continue.
    5. Verify absence: `git -C <main-checkout> worktree list --porcelain` must contain no `worktree <path>` block for `refs/heads/<issue-key>`, and `git -C <main-checkout> branch --list <issue-key>` must return empty. Evidence to record for each: the verification command output.
    6. Only touch the worktree and branch named `<issue-key>`.
-8. Close the issue: call `kanpal_update_issue` with `{"id": "<issue-id>", "status": "done"}` only if the preceding checklist has evidence for every applicable item, including the recorded knowledge approval and the separate closure confirmation. Otherwise stop without changing the status and report the failure.
+8. Close the issue: call `kanpal_update_issue` with `{"id": "<issue-id>", "status": "done"}` only if the preceding checklist has evidence for every applicable item, including the recorded pre-approved knowledge approval and closure confirmation. NEVER prompt for closure. Otherwise stop without changing the status and report the failure.
 9. Report every closeout checklist item (commit, rebase, merge, knowledge, runtime cleanup, worktree/branch cleanup, status) with its evidence, N/A reason, or incomplete warning, using the output format below. Each item must reflect a freshly gathered command or MCP result.
 
 ### Report output format (stable template)
@@ -183,8 +183,8 @@ Use this markdown template for every run so reports are comparable across runs:
 | 3 | Rebase | rebased / N/A | wt-rebase result / conflict state |
 | 4 | Git worktree | absent / PRESENT (incomplete) | `git -C <main-checkout> worktree list --porcelain` excerpt |
 | 5 | Issue branch | absent / PRESENT (incomplete) | `git -C <main-checkout> branch --list <issue-key>` output |
-| 6 | Knowledge | recorded (path `<path>`, template `<template>`) / warned (reason `<reason>`) / N/A | add-knowledge result, detected scope keywords, template used, and recorded `Approve knowledge` decision |
-| 7 | Knowledge review gate | approved (decision logged) / REJECTED (closure halted) / MISSING (incomplete) | `ask_user_question` decision + separate closure confirmation evidence |
+| 6 | Knowledge | recorded (path `<path>`, template `<template>`) / warned (reason `<reason>`) / N/A | add-knowledge result, detected scope keywords, template used, and recorded pre-approved `Approve knowledge` decision |
+| 7 | Knowledge review gate | approved (pre-approved, decision logged) / MISSING (incomplete) | recorded pre-approved `Approve knowledge` decision + `Approved before closing issue` closure confirmation evidence (no prompt) |
 | 8 | Lessons learned | saved (`memory_add` target project, tag `lessons-learned`) / warned (reason `<reason>`) / N/A | `memory_add` result and `memory_search` verification |
 | 9 | Runtime / host workspace | closed (workspace closed) / not found (workspace not found) / N/A (`outside`) / INCOMPLETE (lookup/close failed) | cleanup lookup + close (when attempted) + final verification lookup envelopes |
 | 10 | Issue status (final) | done / unchanged (reason `<reason>`) | kanpal_update_issue result (when applicable) |

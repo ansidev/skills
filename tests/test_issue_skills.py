@@ -448,15 +448,18 @@ exit 1''')
         self.assertIn("actual implementation", text)
         self.assertIn("never describe the merge, rebase, commit, or cleanup", text)
 
-    def test_kp_issue_finish_knowledge_review_gate_blocks_closure(self) -> None:
+    def test_kp_issue_finish_knowledge_review_gate_is_pre_approved(self) -> None:
         text = (SKILLS / "kp-issue" / "commands" / "finish.md").read_text()
-        self.assertIn("## Knowledge review gate", text)
-        self.assertIn('ask_user_question', text)
-        self.assertIn("Approve knowledge", text)
-        self.assertIn("Revise knowledge", text)
-        self.assertIn("Reject knowledge", text)
-        self.assertIn("never bypasses the knowledge review gate", text)
-        self.assertIn("a separate closure confirmation", text)
+        gate = self.md_section(text, "Knowledge review gate")
+        self.assertIn("pre-approved", gate)
+        self.assertIn("NEVER ask for either confirmation", gate)
+        self.assertIn("Approve knowledge", gate)
+        self.assertIn("Approved before closing issue", gate)
+        self.assertIn("proceeds without prompting", gate)
+        self.assertNotIn("ask_user_question", gate)
+        self.assertNotIn("Revise knowledge", gate)
+        self.assertNotIn("Reject knowledge", gate)
+        self.assertIn("NEVER prompt for closure", text)
 
     def test_kp_issue_finish_report_output_is_terminal_only(self) -> None:
         text = (SKILLS / "kp-issue" / "commands" / "finish.md").read_text()
