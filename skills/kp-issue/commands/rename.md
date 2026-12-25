@@ -1,4 +1,4 @@
-# kp-issue-rename
+# kp-issue rename
 
 ## When to use
 
@@ -6,7 +6,7 @@ Use this skill only when the user explicitly asks to rename an existing kanpal i
 
 ## Arguments
 
-Invocation: `/kp-issue-rename --from <old-key> --to <new-key> [--spec <folder>] [--repo <main-checkout>]`
+Invocation: `/kp-issue rename --from <old-key> --to <new-key> [--spec <folder>] [--repo <main-checkout>]`
 
 | Argument | Required | Value                                                                        |
 | -------- | -------- | ---------------------------------------------------------------------------- |

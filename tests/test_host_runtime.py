@@ -88,6 +88,7 @@ class HostRuntimeContractTests(unittest.TestCase):
             ROOT / "skills" / "kp-issue-start" / "lib" / "host-runtime",
             ROOT / "skills" / "kp-issue-finish" / "lib" / "host-runtime",
             ROOT / "skills" / "kp-issue-rename" / "lib" / "host-runtime",
+            ROOT / "skills" / "kp-issue" / "lib" / "host-runtime",
         )
         for adapter in adapters:
             with self.subTest(adapter=adapter):
@@ -981,7 +982,7 @@ exit 1''')
         self.assertFalse(result["data"]["reused"])
 
     def test_vendored_adapters_define_diagnostics_and_redact_launch_failures(self) -> None:
-        for skill in ("kp-issue-plan", "kp-issue-start", "kp-issue-finish", "kp-issue-rename"):
+        for skill in ("kp-issue-plan", "kp-issue-start", "kp-issue-finish", "kp-issue-rename", "kp-issue"):
             adapter = ROOT / "skills" / skill / "lib" / "host-runtime"
             with self.subTest(skill=skill):
                 self.assertIn(
@@ -1920,6 +1921,7 @@ exit 1''')
             ROOT / "skills" / "kp-issue-start" / "lib" / "host-runtime.sh",
             ROOT / "skills" / "kp-issue-finish" / "lib" / "host-runtime.sh",
             ROOT / "skills" / "kp-issue-rename" / "lib" / "host-runtime.sh",
+            ROOT / "skills" / "kp-issue" / "lib" / "host-runtime.sh",
         )
         canonical = hashlib.sha256(copies[0].read_bytes()).hexdigest()
         for copy in copies:

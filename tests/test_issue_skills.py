@@ -494,13 +494,13 @@ exit 1''')
         self.assertIn("lessons-learned", section)
 
     # ------------------------------------------------------------------
-    # kp-issue-rename: SKILL.md contract and script wrapper
+    # kp-issue rename: commands/rename.md contract and script wrapper
     # ------------------------------------------------------------------
 
     def test_kp_issue_rename_skill_document_contract(self) -> None:
-        text = (SKILLS / "kp-issue-rename" / "SKILL.md").read_text()
+        text = (SKILLS / "kp-issue" / "commands" / "rename.md").read_text()
         self.assertIn(
-            "Invocation: `/kp-issue-rename --from <old-key> --to <new-key> [--spec <folder>] [--repo <main-checkout>]`",
+            "Invocation: `/kp-issue rename --from <old-key> --to <new-key> [--spec <folder>] [--repo <main-checkout>]`",
             text,
         )
         self.assertIn("--spec <folder>", text)
@@ -513,11 +513,11 @@ exit 1''')
         self.assertIn("## Rename report — <old-key> -> <new-key>", text)
         self.assertIn("| Check | Result | Evidence |", text)
         self.assertIn("python3 -m unittest discover -s tests -p 'test_*.py'", text)
-        self.assertTrue((SKILLS / "kp-issue-rename" / "lib" / "host-runtime").is_file())
-        self.assertTrue((SKILLS / "kp-issue-rename" / "lib" / "host-runtime.sh").is_file())
+        self.assertTrue((SKILLS / "kp-issue" / "lib" / "host-runtime").is_file())
+        self.assertTrue((SKILLS / "kp-issue" / "lib" / "host-runtime.sh").is_file())
 
     def test_kp_issue_rename_skill_document_stop_conditions(self) -> None:
-        text = (SKILLS / "kp-issue-rename" / "SKILL.md").read_text()
+        text = (SKILLS / "kp-issue" / "commands" / "rename.md").read_text()
         # Missing --from/--to key must never be guessed.
         self.assertIn("stop immediately with a report naming the missing argument", text)
         # New key must exist in Kanpal before any mutation.
@@ -536,7 +536,7 @@ exit 1''')
         self.assertIn("Multiple matches: stop and ask the operator", text)
 
     def test_kp_issue_rename_skill_document_non_goals(self) -> None:
-        text = (SKILLS / "kp-issue-rename" / "SKILL.md").read_text()
+        text = (SKILLS / "kp-issue" / "commands" / "rename.md").read_text()
         self.assertIn("NEVER rewrite commit messages or git history", text)
         self.assertIn("NEVER renumber other stale issue keys repo-wide", text)
         self.assertIn(
@@ -545,22 +545,22 @@ exit 1''')
         )
 
     def test_kp_issue_rename_skill_document_has_no_direct_host_invocations(self) -> None:
-        text = (SKILLS / "kp-issue-rename" / "SKILL.md").read_text()
+        text = (SKILLS / "kp-issue" / "commands" / "rename.md").read_text()
         self.assertIsNone(re.search(r"herdr (workspace|pane|tab|worktree|agent)\b", text))
         self.assertIsNone(re.search(r"hc (ls|run|server|kill)\b", text))
 
     def test_kp_issue_rename_wrapper_accepts_new_ops(self) -> None:
         repo = self.fixture_repo()
-        rejection = "use ../../lib/host-runtime for host lifecycle operations"
+        rejection = "use ../lib/host-runtime for host lifecycle operations"
         completed, result = self.script_result(
-            "kp-issue-rename", "workspace-get", "--workspace-id", "w1", cwd=str(repo),
+            "kp-issue", "workspace-get", "--workspace-id", "w1", cwd=str(repo),
         )
         self.assertTrue(result["ok"], result)
         self.assertEqual(result["runtime"], "outside")
         self.assertEqual(result["op"], "workspace-get")
         self.assertEqual(result["data"]["state"], "unsupported")
         completed, result = self.script_result(
-            "kp-issue-rename", "workspace-rename", "--workspace-id", "w1",
+            "kp-issue", "workspace-rename", "--workspace-id", "w1",
             "--label", "ASK-30", cwd=str(repo),
         )
         self.assertTrue(result["ok"], result)
@@ -568,7 +568,7 @@ exit 1''')
         self.assertEqual(result["data"]["renamed"], 0)
         # The wrapper must hand worktree-rename to the adapter; the adapter's
         # own missing-argument error proves it was not rejected by the wrapper.
-        completed, result = self.script_result("kp-issue-rename", "worktree-rename", cwd=str(repo))
+        completed, result = self.script_result("kp-issue", "worktree-rename", cwd=str(repo))
         self.assertNotEqual(completed.returncode, 0)
         self.assertEqual(result["op"], "worktree-rename")
         self.assertEqual(result["error"]["code"], "INVALID_ARGS")
@@ -576,13 +576,13 @@ exit 1''')
         self.assertNotIn(rejection, result["error"]["message"])
 
     def test_kp_issue_rename_wrapper_rejects_unknown_op(self) -> None:
-        completed, result = self.script_result("kp-issue-rename", "bogus")
+        completed, result = self.script_result("kp-issue", "bogus")
         self.assertNotEqual(completed.returncode, 0)
         self.assertFalse(result["ok"])
         self.assertEqual(result["op"], "bogus")
         self.assertEqual(result["error"]["code"], "INVALID_ARGS")
         message = result["error"]["message"]
-        self.assertIn("use ../../lib/host-runtime for host lifecycle operations", message)
+        self.assertIn("use ../lib/host-runtime for host lifecycle operations", message)
         for op in (
             "detect",
             "worktree-lookup",
@@ -596,7 +596,7 @@ exit 1''')
 
     def test_kp_issue_rename_wrapper_still_accepts_existing_ops(self) -> None:
         repo = self.fixture_repo()
-        completed, detected = self.script_result("kp-issue-rename", "detect", cwd=str(repo))
+        completed, detected = self.script_result("kp-issue", "detect", cwd=str(repo))
         self.assertEqual(completed.returncode, 0)
         self.assertTrue(detected["ok"])
         self.assertEqual(detected["runtime"], "outside")
