@@ -39,7 +39,7 @@
   - _Depends: 1.3_
   - _Requirements: 1.1, 1.2, 1.3, 2.1, 2.2, 2.3, 2.4, 2.5, 3.1, 3.2, 3.3, 3.4, 4.1, 4.2, 4.3, 4.4, 5.1_
 
-- [ ] 2.2 Run scoped integration validation
+- [x] 2.2 Run scoped integration validation
   - Run the scoped unittest class specified by acceptance criterion 5.2 after workflow behavior and contract assertions are integrated.
   - Inspect passing assertions and confirm they explicitly exercise `--yes`, `-y`, and the no-flag path, including required knowledge review and separate closure confirmation.
   - Resolve failures caused by the approved behavior and rerun the scoped unittest class.
