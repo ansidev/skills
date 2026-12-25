@@ -31,7 +31,7 @@
   - _Requirements: 2.3, 2.5, 3.3, 3.4, 4.3, 4.4, 5.1_
 
 - [ ] 2. Integrate and validate the finish contract
-- [ ] 2.1 Integration task: reconcile instruction and test coverage
+- [x] 2.1 Integration task: reconcile instruction and test coverage
   - Compare the complete finish workflow with contract assertions for parsing, plan, knowledge, closure, required-input, and unsafe-state paths.
   - Resolve any mismatch between documented behavior and its contract assertions within the approved boundary.
   - Observable completion: each acceptance path in requirements 1–4 has matching workflow behavior and a corresponding contract assertion.
