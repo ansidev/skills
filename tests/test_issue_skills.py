@@ -354,7 +354,27 @@ exit 1''')
     def test_kp_issue_finish_document_contract(self) -> None:
         text = (SKILLS / "kp-issue" / "commands" / "finish.md").read_text()
         self.assertIn("# kp-issue finish", text)
-        self.assertIn("Invocation: `/kp-issue finish --issue <issue-key> --base <base-branch> [--cancel] [-y]`", text)
+        arguments = text.split("## Arguments\n", 1)[1].split("\n## Rules", 1)[0]
+        self.assertIn(
+            "Invocation: `/kp-issue finish --issue <issue-key> [--base <base-branch>] [--cancel] [--yes | -y]`",
+            arguments,
+        )
+        definitions, parsing = arguments.split("Parsing rules:", 1)
+        self.assertRegex(definitions, r"(?m)^\| `--yes` / `-y`\s+\| optional flag, takes no value")
+        self.assertIn("Set `AUTO_YES=true` if either `--yes` or `-y` appears anywhere", parsing)
+        self.assertIn("`AUTO_YES=false` if neither appears", parsing)
+        self.assertIn("a flag is not a value", parsing)
+        self.assertIn("If `--issue` is missing or has no value, ask the user for the issue key", parsing)
+        self.assertIn("If `--cancel` is given, `--base` is ignored and not required", parsing)
+        self.assertIn(
+            "If `--cancel` is not given and `--base` is missing or has no value, ask the user for the base branch",
+            parsing,
+        )
+        self.assertIn("Resolve missing required inputs before starting either workflow, even when `AUTO_YES=true`", parsing)
+
+        preflight = text.split("\n1. Pre-flight:\n", 1)[1].split("\n2. Commit:", 1)[0]
+        self.assertIn("**`AUTO_YES=true`**: State the plan and continue without calling `ask_user_question`", preflight)
+        self.assertIn("**`AUTO_YES=false`**: Ask the user to confirm the plan once before continuing", preflight)
         self.assertIn("<skill-directory>/lib/host-runtime", text)
         self.assertIn(".kp-issue-finish.json", text)
         self.assertIn("kp-issue start", text)

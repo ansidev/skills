@@ -6,26 +6,27 @@ Use this skill ONLY when the user explicitly asks to finish a kanpal issue, afte
 
 ## Arguments
 
-Invocation: `/kp-issue finish --issue <issue-key> --base <base-branch> [--cancel] [-y]`
+Invocation: `/kp-issue finish --issue <issue-key> [--base <base-branch>] [--cancel] [--yes | -y]`
 
 | Argument            | Required                          | Value                                                |
 | ------------------- | --------------------------------- | ---------------------------------------------------- |
 | `--issue`           | always                            | `<issue-key>`, e.g. `KAN-10`                         |
 | `--base`            | only when `--cancel` is NOT given | `<base-branch>`, e.g. `develop` or `origin/develop`  |
 | `--cancel`          | optional flag, takes no value     | when present, cancel the issue instead of merging it |
-| `-y`                | optional flag, takes no value     | when present, proceed automatically without confirmation prompts, given all required inputs are provided |
+| `--yes` / `-y`      | optional flag, takes no value     | when present, enable auto-approval if all required inputs are provided |
 
 Parsing rules:
 
-- Parse `<issue-key>` from the token after `--issue` and `<base-branch>` from the token after `--base`. Arguments may appear in any order.
+- Detect `--yes` and `-y` by presence anywhere in the invocation, independently of argument order. Set `AUTO_YES=true` if either `--yes` or `-y` appears anywhere; set `AUTO_YES=false` if neither appears.
+- Parse `<issue-key>` from the value token after `--issue` and `<base-branch>` from the value token after `--base`. Arguments may appear in any order; a flag is not a value.
 - `--cancel` is detected by its presence only. Set `IS_CANCEL=true` when given, otherwise `false`.
 - If `--issue` is missing or has no value, ask the user for the issue key (do not guess).
-- If `--cancel` is not given and `--base` is missing, ask the user for the base branch and get their confirmation (do not guess).
 - If `--cancel` is given, `--base` is ignored and not required.
-- `-y` is detected by its presence only. Set `AUTO_YES=true` when given, otherwise `false`.
-- When `AUTO_YES=true` and all required inputs (`--issue`, and `--base` unless `--cancel`) are provided, proceed automatically: skip the plan confirmation (Merge workflow step 1.1) and any other "confirm before continuing" prompt. Do not ask for approval, just run the workflow.
-- The knowledge approval (Knowledge review gate, Rule 11) and the closure confirmation are pre-approved by the user: NEVER ask for either confirmation; record both as pre-approved. This applies whether or not `-y` is given.
-- With `-y`, ask the user only when information is missing or a decision cannot be made safely, e.g. missing `--issue` or `--base`, unstaged/untracked changes, an unresolvable rebase conflict, a failed fast-forward, a dirty main checkout or worktree, a branch git refuses to delete, or an unknown repo path. `-y` never authorizes the forced operations forbidden in Rules; those still need explicit user confirmation.
+- If `--cancel` is not given and `--base` is missing or has no value, ask the user for the base branch (do not guess).
+- Resolve missing required inputs before starting either workflow, even when `AUTO_YES=true`.
+- When `AUTO_YES=true` and all required inputs (`--issue`, and `--base` unless `--cancel`) are provided, state the plan and continue without calling `ask_user_question` for plan confirmation (Merge workflow step 1.1).
+- When `AUTO_YES=false`, ask the user to confirm the plan once before continuing (Merge workflow step 1.1).
+- Auto-approval only skips confirmation prompts. Missing information and unsafe states still require user input; `--yes` and `-y` never authorize the forced operations forbidden in Rule 6.
 
 ## Rules
 
@@ -127,7 +128,7 @@ Use `<issue-key>` and `<base-branch>` from the arguments. Ask only for values th
 The skill may be started from ANY directory (main checkout, the worktree, or elsewhere). Never rely on the current directory: resolve `<main-checkout>` and `<worktree-path>` in step 1, then run every git command with `git -C <worktree-path> ...` (issue branch work) or `git -C <main-checkout> ...` (base branch work and cleanup). Do not `cd`.
 
 1. Pre-flight:
-   1. Confirm the plan with the user (once; when `AUTO_YES=true`, skip the confirmation, just state the plan and continue): rebase and fast-forward merge `<issue-key>` onto `<base-branch>`, then clean up its worktree, branch and Herdr workspace. NEVER rebase or merge onto a guessed base.
+   1. State the plan: rebase and fast-forward merge `<issue-key>` onto `<base-branch>`, then clean up its worktree, branch and Herdr workspace. NEVER rebase or merge onto a guessed base. **`AUTO_YES=true`**: State the plan and continue without calling `ask_user_question` for plan confirmation. **`AUTO_YES=false`**: Ask the user to confirm the plan once before continuing.
    2. Resolve `<main-checkout>`: `git rev-parse --path-format=absolute --git-common-dir`, strip the trailing `/.git`. If the current directory is not inside a git repo, ask the user for the repo path.
    3. Call `kanpal_get_issue` with `{"key": "<issue-key>"}`. If not found, stop and say so. Read `id` (<issue-id>). If the status is already `done` or `cancelled`, run **Terminal-status verification** and stop; do not return an unqualified completion report.
    4. Resolve `<worktree-path>`: `git -C <main-checkout> worktree list --porcelain`, the `worktree <path>` block whose `branch refs/heads/<issue-key>` matches. If none is found, stop and report (if the branch exists without a worktree, ask the user).
