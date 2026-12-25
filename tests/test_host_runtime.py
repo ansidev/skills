@@ -85,9 +85,6 @@ class HostRuntimeContractTests(unittest.TestCase):
 
         adapters = (
             CLI,
-            ROOT / "skills" / "kp-issue-start" / "lib" / "host-runtime",
-            ROOT / "skills" / "kp-issue-finish" / "lib" / "host-runtime",
-            ROOT / "skills" / "kp-issue-rename" / "lib" / "host-runtime",
             ROOT / "skills" / "kp-issue" / "lib" / "host-runtime",
         )
         for adapter in adapters:
@@ -788,10 +785,9 @@ exit 1''')
         self.assertIn("agent prompt issue-ask-3 start", calls)
 
     def test_each_issue_script_delegates_to_the_shared_runtime_boundary(self) -> None:
-        for skill in ("kp-issue-new", "kp-issue-start", "kp-issue-finish"):
-            script = (ROOT / "skills" / skill / "scripts" / "script.sh").read_text()
-            self.assertIn("host-runtime.sh", script, skill)
-            self.assertNotIn("function wt-switch()", script, skill)
+        script = (ROOT / "skills" / "kp-issue" / "scripts" / "script.sh").read_text()
+        self.assertIn("host-runtime.sh", script, "kp-issue")
+        self.assertNotIn("function wt-switch()", script, "kp-issue")
 
     def test_no_skill_md_references_removed_host_functions(self) -> None:
         import re
@@ -982,7 +978,7 @@ exit 1''')
         self.assertFalse(result["data"]["reused"])
 
     def test_vendored_adapters_define_diagnostics_and_redact_launch_failures(self) -> None:
-        for skill in ("kp-issue-plan", "kp-issue-start", "kp-issue-finish", "kp-issue-rename", "kp-issue"):
+        for skill in ("kp-issue",):
             adapter = ROOT / "skills" / skill / "lib" / "host-runtime"
             with self.subTest(skill=skill):
                 self.assertIn(
@@ -1917,10 +1913,6 @@ exit 1''')
     def test_all_vendored_host_runtime_copies_are_byte_identical_and_define_rename_ops(self) -> None:
         copies = (
             ROOT / "skills" / "lib" / "host-runtime.sh",
-            ROOT / "skills" / "kp-issue-plan" / "lib" / "host-runtime.sh",
-            ROOT / "skills" / "kp-issue-start" / "lib" / "host-runtime.sh",
-            ROOT / "skills" / "kp-issue-finish" / "lib" / "host-runtime.sh",
-            ROOT / "skills" / "kp-issue-rename" / "lib" / "host-runtime.sh",
             ROOT / "skills" / "kp-issue" / "lib" / "host-runtime.sh",
         )
         canonical = hashlib.sha256(copies[0].read_bytes()).hexdigest()

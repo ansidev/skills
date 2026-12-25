@@ -13,6 +13,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -656,12 +657,72 @@ exit 1''')
             "scripts/zx-import.sh",
         ):
             self.assertTrue((SKILLS / "kp-issue" / rel).is_file(), f"missing kp-issue/{rel}")
-        # Legacy kp-issue-* skills remain untouched with their own copies.
-        for skill in ("kp-issue-plan", "kp-issue-start", "kp-issue-finish", "kp-issue-rename"):
-            self.assertTrue((SKILLS / skill / "lib" / "host-runtime").is_file())
-            self.assertTrue((SKILLS / skill / "scripts" / "script.sh").is_file())
-        self.assertTrue((SKILLS / "kp-issue-new" / "scripts" / "script.sh").is_file())
+        for skill in (
+            "kp-issue-new",
+            "kp-issue-plan",
+            "kp-issue-start",
+            "kp-issue-finish",
+            "kp-issue-rename",
+        ):
+            self.assertFalse((SKILLS / skill / "lib").exists(), f"legacy lib present in {skill}")
+            self.assertFalse((SKILLS / skill / "scripts").exists(), f"legacy scripts present in {skill}")
         self.assertTrue((SKILLS / "lib" / "host-runtime").is_file())
+
+    def test_legacy_kp_issue_skills_are_thin_redirects(self) -> None:
+        descriptions = {
+            "new": 'Use this skill whenever the user wants to create a new issue in Kanpal. This includes requests to "file a bug", "create a issue", "log an issue", or any mention of tracking a new task or bug in Kanpal.',
+            "plan": "Use this skill when planning a Kanpal backlog issue before implementation. It creates an isolated issue worktree, launches a planning agent, guides kiro-discovery and the approved requirements/design/tasks workflow, then moves the issue to todo only after the specification is complete and approved.",
+            "start": "Use this skill to start working on the solution for the relevant kanpal issue. When the user asks to fix, correct, or start an issue in the kanpal, this skill will be activated.",
+            "finish": "Use this skill to finish a kanpal issue after the user has manually reviewed and approved the implementation. When the user asks to finish, close out, land, or wrap up a kanpal issue, this skill will be activated.",
+            "rename": "Use this skill to rename a kanpal issue key from an old key to a new key, updating the git branch, worktree, host workspace, specification folder, and tracked references. When the user asks to rename an issue key, change an issue identifier, or move an issue from one key to another, this skill will be activated.",
+        }
+        for command, description in descriptions.items():
+            legacy = f"kp-issue-{command}"
+            with self.subTest(skill=legacy):
+                path = SKILLS / legacy / "SKILL.md"
+                self.assertTrue(path.is_file(), f"missing legacy skill {legacy}")
+                text = path.read_text()
+                frontmatter = self.frontmatter_block(text)
+                self.assertIn(f"name: {legacy}", frontmatter.splitlines())
+                self.assertIn(f"description: {description}", frontmatter.splitlines())
+                self.assertIn("license: MIT", frontmatter.splitlines())
+                if command == "finish":
+                    self.assertIn(
+                        "    local-path: /Users/ansidev/projects/personal/agent-skills/skills/skills/kp-issue-finish",
+                        frontmatter.splitlines(),
+                    )
+                body = text.split("\n---\n", 1)[1].strip()
+                self.assertIn("# kp-issue-", body)
+                self.assertIn(f"/kp-issue {command}", body)
+                self.assertIn(f"skills/kp-issue/commands/{command}.md", body)
+                self.assertIn("compatibility entry point", body.lower())
+                self.assertIn("unchanged, in the same order", body)
+                self.assertNotIn("\n## ", f"\n{body}")
+                self.assertNotIn("Invocation:", body)
+                for legacy_asset in ("../lib", "../scripts", f"{legacy}/lib", f"{legacy}/scripts"):
+                    self.assertNotIn(legacy_asset, body)
+
+    def test_kp_issue_works_without_legacy_skill_directories(self) -> None:
+        copied = Path(self.temp.name) / "skills" / "kp-issue"
+        shutil.copytree(SKILLS / "kp-issue", copied)
+        for command in ("new", "plan", "start", "finish", "rename"):
+            command_file = copied / "commands" / f"{command}.md"
+            self.assertTrue(command_file.is_file(), f"missing {command_file}")
+            self.assertGreater(len(command_file.read_text().strip()), 0)
+        completed = subprocess.run(
+            ["bash", str(copied / "scripts" / "script.sh"), "detect"],
+            text=True,
+            capture_output=True,
+            env=self.base_env,
+            cwd=str(copied),
+            check=False,
+        )
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertEqual(len(completed.stdout.splitlines()), 1)
+        result = json.loads(completed.stdout)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["op"], "detect")
+        self.assertEqual(result["runtime"], "outside")
 
     def test_kp_issue_wrapper_accepts_union_ops_and_rejects_unknown(self) -> None:
         completed, result = self.script_result("kp-issue", "bogus")
