@@ -1,6 +1,6 @@
 # Implementation Plan
 
-- [ ] 1. Complete the portable `kp-issue` agent contract
+- [x] 1. Complete the portable `kp-issue` agent contract
 - [x] 1.1 Implement and verify invocation guidance, configured redirects, confirmation behavior, aliases, and their contract tests
   - Document Codex `$kp-issue`, OpenCode `@kp-issue`, common `/kp-issue`, and Pi/omp `/skill:kp-issue`; require the agent skill mechanism, not shell execution.
   - Restore all five config-installed legacy skill names as thin redirects with tested frontmatter, unchanged token forwarding, and no adapter or script copies.
