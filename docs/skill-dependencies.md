@@ -21,7 +21,7 @@ reader who wants one skill can jump straight to it.
 
 ## Scope
 
-- In scope: prerequisites of the 16 local skills in `skills/`, as those skills
+- In scope: prerequisites of the 11 local skills in `skills/`, as those skills
   themselves name them.
 - Out of scope: the prerequisites of non-local skills declared in `config.yaml`
   (Superpowers, Kiro, Open Knowledge, Stitch, Orca, Worktrunk, and the rest),
@@ -48,10 +48,10 @@ nowhere in any other form:
 `name` is always the identifier the skill itself uses: the MCP tool name, the
 sibling skill name, the CLI binary, or the environment variable.
 
-Verified against base commit `5e7a149` on 2026-12-24 (UTC) — inventory reproduced with `ls skills/`.
+Verified against base commit `06233fdd94` on 2026-12-26 (UTC) — inventory reproduced with `ls skills/`.
 
-`ls skills/` yields 16 skill directories plus `lib/`. `lib/` is the shared
-adapter source used by the `kp-issue-*` skills, it is not a skill, and it has
+`ls skills/` yields 11 skill directories plus `lib/`. `lib/` is the shared
+adapter source used by the unified `kp-issue` skill, it is not a skill, and it has
 no matrix row and no heading below. A skill named by a claim in this document
 but absent from `skills/` would be published as `absent from skills/` and its
 claim marked unverifiable; at this verification point no such skill exists.
@@ -66,12 +66,7 @@ claim marked unverifiable; at this verification point no such skill exists.
 | `ad-review-pr` | — none | `gh-axi` (optional) | `git` (required) | — none | — none |
 | `add-knowledge` | `kb-okf` (required) | `open-knowledge` (required) | — none | — none | — none |
 | `agent-read-session` | — none | — none | `find` (required), `python3` (required), `pi` (required), `opencode` (required) | — none | — none |
-| `kp-issue` | `kanpal` (required), `ask_user_question` (required) | `kiro-discovery` (required), `kiro-spec-init` (required), `kiro-spec-requirements` (required), `kiro-spec-design` (required), `kiro-spec-tasks` (required), `kiro-impl` (required), `wt-rebase` (required), `add-knowledge` (required) | `bash` (required), `git` (required), `pi` (required), `python3` (required), `zoxide` (required) | — none | vendored lib/host-runtime (required) |
-| `kp-issue-finish` | `kanpal` (required), `memory_add` (optional), `memory_search` (optional) | `wt-rebase` (required), `add-knowledge` (required) | `bash` (required), `git` (required), `wt` (optional) | — none | vendored lib/host-runtime (required) |
-| `kp-issue-new` | `kanpal` (required), `ask_user_question` (required) | `kiro-spec-tasks` (required), `kp-issue-plan` (required), `kp-issue-start` (required) | — none | — none | described in prose (required) |
-| `kp-issue-plan` | `kanpal` (required), `ask_user_question` (required) | `kiro-discovery` (required), `kiro-spec-init` (required), `kiro-spec-requirements` (required), `kiro-spec-design` (required), `kiro-spec-tasks` (required), `kp-issue-start` (required) | `bash` (required), `git` (required), `pi` (required), `zoxide` (required) | — none | vendored lib/host-runtime (required) |
-| `kp-issue-rename` | `kanpal` (required) | — none | `bash` (required), `git` (required), `python3` (required) | — none | vendored lib/host-runtime (required) |
-| `kp-issue-start` | `kanpal` (required) | `kiro-impl` (required) | `bash` (required), `git` (required), `pi` (required) | — none | vendored lib/host-runtime (required) |
+| `kp-issue` | `kanpal` (required), `ask_user_question` (required), `memory_add` (optional), `memory_search` (optional) | `kiro-discovery` (required), `kiro-spec-init` (required), `kiro-spec-requirements` (required), `kiro-spec-design` (required), `kiro-spec-tasks` (required), `kiro-impl` (required), `wt-rebase` (required), `add-knowledge` (required) | `bash` (required), `git` (required), `pi` (required), `python3` (required), `zoxide` (required), `wt` (optional) | — none | vendored lib/host-runtime (required) |
 | `kp-project-new` | `kanpal` (required), `ask_user_question` (required) | — none | — none | — none | — none |
 | `wt-commit` | — none | — none | `git` (required) | — none | — none |
 | `wt-github-pr` | — none | `wt-commit` (required) | `git` (required), `gh` (required) | — none | — none |
@@ -97,11 +92,11 @@ skill's dependency. No other declared repository is needed by a local skill.
 | Repository | Supplies | Local skills consuming it |
 |---|---|---|
 | `obra/superpowers` | `dispatching-parallel-agents`, `using-git-worktrees`, `test-driven-development`, `requesting-code-review`, `finishing-a-development-branch`, `systematic-debugging` | `ad-implement`, `ad-investigate` |
-| `ansidev/kiro` | `kiro-discovery`, `kiro-spec-init`, `kiro-spec-requirements`, `kiro-spec-design`, `kiro-spec-tasks` | `kp-issue-new`, `kp-issue-plan` |
+| `ansidev/kiro` | `kiro-discovery`, `kiro-spec-init`, `kiro-spec-requirements`, `kiro-spec-design`, `kiro-spec-tasks` | `kp-issue` |
 | `krzysztofdudek/ResearcherSkill` | `researcher` | `ad-research` |
 | `kunchenguid/gh-axi` | `gh-axi` | `ad-review-pr` |
 | `inkeep/open-knowledge-skills` | `open-knowledge` | `add-knowledge` |
-| `./` (this repository, `provider.type: local`) | the 16 local skills | — |
+| `./` (this repository, `provider.type: local`) | the 11 local skills | — |
 
 In `config.yaml`, a `state:` value defaults to `installed`; `state: uninstalled`
 removes that skill's managed links. Apply the whole configured state, or
@@ -117,8 +112,7 @@ skill-manager-cli uninstall --repo owner/repository --skill skill-name
 
 ### Kanpal MCP server
 
-Required by: `kp-issue`, `kp-issue-new`, `kp-issue-plan`, `kp-issue-start`, `kp-issue-finish`,
-`kp-issue-rename`, `kp-project-new`.
+Required by: `kp-issue`, `kp-project-new`.
 
 The server is registered in the agent's own MCP configuration — in this
 environment, `~/.pi/agent/mcp.json` inside that file's `mcpServers` map — and
@@ -140,7 +134,7 @@ authentication error does not. See [Troubleshooting](#5-troubleshooting).
 ### kb-okf MCP server
 
 Required by: `add-knowledge` (and, through it, `ad-research` and the knowledge
-step of `kp-issue-finish`).
+step of the `finish` command in `kp-issue`).
 
 Register the `kb-okf` server in the same MCP configuration as Kanpal. Two extra
 prerequisites come from the skill itself:
@@ -158,17 +152,16 @@ KB content directory (`knowledge/`), without a `knowledge/` prefix.
 
 `ask_user_question` is supplied by the agent harness, not by this repository and
 not by any repository declared in `config.yaml`. It is required by
-`kp-issue-new`, `kp-issue-plan`, and `kp-project-new`; on a host that lacks it,
+`kp-issue` and `kp-project-new`; on a host that lacks it,
 those skills cannot collect the confirmation or clarification they are required
 to obtain, and they stop instead of guessing.
 
 ### Host runtime
 
-Required by: `kp-issue`, `kp-issue-finish`, `kp-issue-new`, `kp-issue-plan`,
-`kp-issue-rename`, `kp-issue-start`.
+Required by: `kp-issue`.
 
-The `kp-issue-*` skills route every host detection, worktree, workspace, and
-agent-launch operation through the adapter CLI at `<skill-directory>/lib/host-runtime`.
+The unified `kp-issue` skill routes every host detection, worktree, workspace,
+and agent-launch operation through the adapter CLI at `<skill-directory>/lib/host-runtime`.
 It resolves one runtime id — `herdr-tui`, `herdr-desktop`, or `outside` — and
 an unresolved runtime (`runtime: "unknown"`, error code `DETECT_FAILED`) is a
 stop condition, never a reason to fall back to another host's commands.
@@ -184,14 +177,14 @@ sections below.
 
 | Binary | Required by | Why |
 |---|---|---|
-| `git` | `ad-review-pr`, `kp-issue`, `kp-issue-finish`, `kp-issue-plan`, `kp-issue-rename`, `kp-issue-start`, `wt-commit`, `wt-github-pr`, `wt-rebase` | branch and worktree inspection, rebase, commit, cleanup, and head-branch sync and push |
+| `git` | `ad-review-pr`, `kp-issue`, `wt-commit`, `wt-github-pr`, `wt-rebase` | branch and worktree inspection, rebase, commit, cleanup, and head-branch sync and push |
 | `gh` | `wt-github-pr` | syncing the head branch and creating the PR |
-| `bash` | `kp-issue`, `kp-issue-finish`, `kp-issue-plan`, `kp-issue-rename`, `kp-issue-start` | every adapter invocation is `bash <skill-directory>/lib/host-runtime …` |
-| `python3` | `agent-read-session`, `kp-issue`, `kp-issue-rename` | both bundled session parsers are Python scripts |
-| `zoxide` | `kp-issue`, `kp-issue-plan` | `scripts/zx-import.sh` exits 1 when `zoxide` is missing, before the planning agent launches |
-| `pi` | `agent-read-session` (session store), `kp-issue`, `kp-issue-plan`, and `kp-issue-start` (desktop launch path) | reads Pi sessions; launches the planning/implementation agent on `herdr-desktop` |
+| `bash` | `kp-issue` | every adapter invocation is `bash <skill-directory>/lib/host-runtime …` |
+| `python3` | `agent-read-session`, `kp-issue` | both bundled session parsers are Python scripts |
+| `zoxide` | `kp-issue` | `scripts/zx-import.sh` exits 1 when `zoxide` is missing, before the planning agent launches |
+| `pi` | `agent-read-session` (session store), `kp-issue` (desktop launch path) | reads Pi sessions; launches the planning/implementation agent on `herdr-desktop` |
 | `opencode` | `agent-read-session` (`-a opencode`) | the adapter shells out to `opencode session export` |
-| `wt` (Worktrunk) | `kp-issue-finish` (optional), `kp-issue-plan` and `kp-issue-start` (optional, via the adapter) | the adapter uses `wt` worktree commands when it is present and plain `git` otherwise |
+| `wt` (Worktrunk) | `kp-issue` (optional, via the adapter) | the adapter uses `wt` worktree commands when it is present and plain `git` otherwise |
 
 ## 3. Per-skill reference
 
@@ -336,8 +329,9 @@ Host runtime: none / no vendored adapter.
 
 Single entrypoint for the kp-issue family (`/kp-issue <command> <inputs>`). It
 dispatches to self-contained command files under its own `commands/`
-directory and bundles its own `lib/host-runtime` adapter and scripts; the
-legacy `kp-issue-*` skills remain independent until removed manually.
+directory and bundles its own `lib/host-runtime` adapter and scripts. The five
+legacy names remain in `config.yaml` with `state: uninstalled`; their local
+skill directories are removed and are not part of the inventory.
 
 Required:
 
@@ -350,193 +344,16 @@ Required:
 - `bash`, `git`, `python3`, `pi`, and `zoxide` — routed workflows run host,
   worktree, and script commands through the bundled adapter and scripts.
 
-Host runtime: vendored `lib/host-runtime` (required) — the bundled adapter and
-`scripts/` are copied inside this skill; a missing adapter is a stop condition.
-
-### kp-issue-finish
-
-Closes out a Kanpal issue: commit, rebase, fast-forward merge, knowledge, host
-cleanup, git cleanup, status.
-
-Required:
-
-- `kanpal` MCP server — Rules 7 and 8 and Merge workflow steps 1.3 and 8 cannot
-  read or update the issue, so closeout never starts and the status is never
-  closed.
-- `wt-rebase` — Merge workflow step 3.2 delegates the rebase to it; the skill is
-  explicitly forbidden from running `git rebase` directly, so the branch cannot
-  be rebased.
-- `add-knowledge` — Merge workflow step 5 records the issue's knowledge; without
-  it the knowledge checklist item has no result.
-- `bash` and `git` — Merge workflow steps 1 and 4–7 are shell and git
-  invocations; without them no commit, merge, verification, or cleanup runs.
-- the vendored `lib/host-runtime` adapter — Merge workflow steps 1.5 and 6 are
-  adapter calls. A missing adapter is reported as such, and the run continues
-  with the git-only steps instead of improvising with `herdr`/`hc`.
-
 Optional:
 
-- `memory_add` and `memory_search` — Merge workflow step 5.4 saves the issue's
-  lessons learned to project memory (`target: "project"`, tagged
-  `lessons-learned`) and verifies they are retrievable; without them the skill
-  warns, continues, and records the warning instead of blocking the closure.
-- `wt` — the adapter uses `wt remove` when Worktrunk is present and plain
-  `git worktree remove` plus `git branch -D` otherwise; cleanup succeeds either
-  way with the same evidence.
+- `memory_add` and `memory_search` — the `finish` command saves and verifies
+  project lessons tagged `lessons-learned`; without them it warns and records
+  the warning instead of blocking closure.
+- `wt` — the adapter uses `wt remove` when available and plain git cleanup
+  otherwise.
 
-Setup: see [Kanpal MCP server](#kanpal-mcp-server) and the dependency
-repositories above. Nothing needs installing for the adapter: the skill vendors
-its own copy at `lib/host-runtime` together with `lib/workspace-id-for-path.sh`.
-
-Host runtime: vendored `lib/host-runtime` (required) — operations `detect`,
-`worktree-lookup`, `workspace-lookup`, `workspace-close`, and `worktree-remove`.
-`runtime: "unknown"` is a stop condition; a missing adapter degrades to git-only
-cleanup with a reported warning; `outside` makes host cleanup N/A while git
-worktree and branch cleanup stay mandatory. The contract is
-[`docs/host-runtime.md`](host-runtime.md).
-
-### kp-issue-new
-
-Creates a Kanpal issue from a written draft, with dependencies, after an
-explicit confirmation.
-
-Required:
-
-- `kanpal` MCP server — Workflow step 4 cannot resolve the project prefix, and
-  steps 8.1–8.2 cannot create the issue or its dependency.
-- `ask_user_question` — Workflow step 6 cannot obtain the mandatory draft
-  confirmation, and step 10 cannot obtain the mandatory implementation decision,
-  so the skill must stop rather than create an issue or start work.
-- `kiro-spec-tasks` — Workflow step 2 cannot split the requirements into
-  smaller issues or evaluate their priority and dependencies.
-- `kp-issue-plan` — Workflow step 11 is the "Start planning" path; without
-  the skill the confirmed decision cannot reach an isolated worktree.
-- `kp-issue-start` — Workflow step 11 names it as the later implementation step
-  once `kp-issue-plan` has prepared and the user approved; without it the
-  handoff stops after planning.
-
-Optional: none.
-
-Setup: see [Kanpal MCP server](#kanpal-mcp-server) and
-[Harness-provided tools](#harness-provided-tools); install `kiro-spec-tasks`
-from `ansidev/kiro`.
-
-Host runtime: described in prose (required) — Rule 2 routes host lifecycle work
-through the adapter and states the `unknown` stop condition, but the skill ships
-no `lib/` copy of the adapter. The `scripts/script.sh` compatibility wrapper
-sources the shared adapter from the repository root, which an installed copy
-does not carry; treat
-[`docs/host-runtime.md`](host-runtime.md) as the contract.
-
-### kp-issue-plan
-
-Prepares an issue for implementation: isolated worktree, discovery, an approved
-requirements/design/tasks specification, then `todo`.
-
-Required:
-
-- `kanpal` MCP server — Rules 2 and 6 and Workflow steps 1, 4, and 8 cannot load
-  the issue, self-assign it, or move it to `todo`.
-- `ask_user_question` — Workflow steps 5.2 and 8.5 cannot obtain the direction
-  approval and the proceed decision, and step 3.3 cannot resolve an unproven
-  caller identity, so planning stops instead of guessing.
-- `kiro-discovery` — Workflow step 5 cannot classify the action path or produce
-  the discovery brief that the next phases consume.
-- `kiro-spec-init`, `kiro-spec-requirements`, `kiro-spec-design`,
-  `kiro-spec-tasks` — Workflow step 6 runs them in order; a missing phase means
-  no approved `spec.json`, `requirements.md`, `design.md`, or `tasks.md`, and
-  Workflow step 7 then blocks the status change.
-- `kp-issue-start` — Workflow step 8.5 offers it as the proceed path; without it
-  the approved specification cannot be implemented.
-- `git` — Workflow step 1.4 resolves the default branch, and steps 2.6 and 2.7
-  verify the linked worktree and its exact branch.
-- `bash` — every adapter and import invocation is a `bash …` call.
-- `zoxide` — Workflow step 2.7 runs `scripts/zx-import.sh`, which exits 1 when
-  `zoxide` is missing, so the run stops before the planning agent launches.
-- `pi` — required only for the `herdr-desktop` launch path in Workflow step 3,
-  which starts a background Pi agent.
-
-Optional: none.
-
-Setup: see [Kanpal MCP server](#kanpal-mcp-server),
-[Harness-provided tools](#harness-provided-tools), and the install commands for
-`ansidev/kiro`; install `zoxide` and `pi` once (see
-[Shared binaries](#shared-binaries)).
-
-Host runtime: vendored `lib/host-runtime` (required) — operations `detect`,
-`worktree-lookup`, `worktree-create`, `planning-context`, and `agent-start`. A
-missing adapter or `runtime: "unknown"` is a stop condition, and `outside` can
-create the worktree but cannot launch an agent (`NO_HOST_AGENT`), so the run
-stops there. The contract is [`docs/host-runtime.md`](host-runtime.md).
-
-### kp-issue-rename
-
-Renames an existing Kanpal issue key: branch, worktree, host workspace,
-specification folder, and tracked references.
-
-Required:
-
-- `kanpal` MCP server — Pre-flight verification step 3 calls
-  `kanpal_get_issue` to confirm `<new-key>` exists in Kanpal; without the server
-  the run stops before any artifact is renamed.
-- `bash` and `git` — every adapter invocation is a
-  `bash <skill-directory>/lib/host-runtime …` call, and the pre-flight checks,
-  spec-folder move, and tracked reference sweep are git and shell commands.
-- `python3` — the vendored adapter shells out to `python3` for its JSON
-  handling.
-- the vendored `lib/host-runtime` adapter — Rules 2 and the pre-flight and
-  rename steps route every host detection, lookup, rename, and workspace read
-  through the adapter. A missing adapter is a stop condition reported before any
-  mutation.
-
-Optional: none.
-
-Setup: see [Kanpal MCP server](#kanpal-mcp-server); `bash`, `git`, and `python3`
-are shared binaries (see [Shared binaries](#shared-binaries)). Nothing needs
-installing for the adapter: the skill vendors its own copy at `lib/host-runtime`
-together with `lib/host-runtime.sh`.
-
-Host runtime: vendored `lib/host-runtime` (required) — operations `detect`,
-`worktree-lookup`, `worktree-rename`, `workspace-get`, and `workspace-rename`
-(`worktree-rename` resolves the existing workspace and closes the old one
-internally, so `workspace-lookup` and `workspace-close` reach the host through
-it). A missing adapter or `runtime: "unknown"` is a stop condition;
-`host_relink: "unsupported"` on `outside` is reported as the runtime result,
-not a failure, while the branch and worktree rename still run with plain git.
-The contract is [`docs/host-runtime.md`](host-runtime.md).
-
-### kp-issue-start
-
-Implements an issue inside its existing worktree, from specification through
-commit and hand-off to review.
-
-Required:
-
-- `kanpal` MCP server — Instructions 2, 3–5 and 9–11 cannot read the issue,
-  self-assign it, post the specification pointer or progress comments, or
-  transition it to `in-progress`/`in-review`.
-- `kiro-impl` — Instructions step 8 hands the approved specification to it and
-  step 10 requires it to execute the approved tasks; without it the workflow
-  stops before implementation. Published by `ansidev/kiro` in `config.yaml`.
-- `git` and `bash` — the worktree gate, the adapter invocations, and the
-  commit all depend on them.
-- `pi` — required only for the `herdr-desktop` launch path in Instructions step
-  6, which starts a background Pi agent.
-
-Optional: none.
-
-`HERDR_ENV` is not a prerequisite here: Rule 8 explicitly states the worktree
-rule applies even when it is unset, and detection must go through the adapter
-rather than an environment-variable gate.
-
-Setup: see [Kanpal MCP server](#kanpal-mcp-server) and
-[Harness-provided tools](#harness-provided-tools) if needed.
-
-Host runtime: vendored `lib/host-runtime` (required) — operations `detect`,
-`worktree-lookup`, and `agent-start`. A missing adapter stops the run before the
-worktree gate; `runtime: "unknown"` is a stop condition; `outside` proceeds
-inline without launching an agent. The contract is
-[`docs/host-runtime.md`](host-runtime.md).
+Host runtime: vendored `lib/host-runtime` (required) — the bundled adapter and
+`scripts/` are copied inside this skill; a missing adapter is a stop condition.
 
 ### kp-project-new
 
@@ -635,7 +452,7 @@ and would mean changing `config.yaml` or files under `skills/`.
 | Required dependency installed as `uninstalled` | `finishing-a-development-branch` | `ad-implement` | `state: uninstalled` under `obra/superpowers` | the branch is never verified, merged, or cleaned up | `skill-manager-cli install --repo obra/superpowers --skill finishing-a-development-branch` |
 | Required dependency installed as `uninstalled` | `systematic-debugging` | `ad-investigate` | `state: uninstalled` under `obra/superpowers` | the `REQUIRED SUB-SKILL` gate cannot be satisfied, so no fix may be proposed | `skill-manager-cli install --repo obra/superpowers --skill systematic-debugging` |
 | Optional dependency unavailable as configured | `gh-axi` | `ad-review-pr` | `state: uninstalled` under `kunchenguid/gh-axi` | the GitHub review path is unavailable; the `git`-only path remains | `skill-manager-cli install --repo kunchenguid/gh-axi --skill gh-axi` |
-| Local skill itself `uninstalled` | `ad-implement`, `ad-investigate`, `ad-research`, `ad-review-pr` | — | `state: uninstalled` under the local `./` block | twelve of the sixteen local skills are installed; an uninstalled one is not linked into any agent skill directory, so invoking it by name fails until it is installed | `skill-manager-cli install --repo ./ --skill <name>` for each |
+| Local skill itself `uninstalled` | `ad-implement`, `ad-investigate`, `ad-research`, `ad-review-pr` | — | `state: uninstalled` under the local `./` block | seven of the eleven local skills are installed; an uninstalled one is not linked into any agent skill directory, so invoking it by name fails until it is installed | `skill-manager-cli install --repo ./ --skill <name>` for each |
 | Observed defect, not fixed | — | `ad-review-pr` | `skills/ad-review-output-format.md` does not exist; the file is at the repository root as `ad-review-output-format.md` | the documented output-format path cannot be read from an installed skill directory | — (a `skills/` fix, which this document does not make) |
 
 ## 5. Troubleshooting
@@ -665,7 +482,7 @@ requires, or that path is not an OpenKnowledge project.
 **Resolution:** retry the same call with `"cwd": "<your-checkout>"`, where the
 checkout contains `.ok/config.yml`. See [kb-okf MCP server](#kb-okf-mcp-server).
 
-### An installed `kp-issue-*` skill reports a missing adapter
+### The installed `kp-issue` skill reports a missing adapter
 
 **Symptom:** the skill stops with a message that
 `<skill-directory>/lib/host-runtime` is missing.
@@ -675,10 +492,10 @@ copy, which happens when the skill was installed without its `lib/` directory.
 
 **Resolution:** reinstall or re-link the skill through `skill-manager-cli` so the
 whole skill directory is copied. Until then, note the documented degradation:
-`kp-issue-finish` continues with git-only cleanup, while `kp-issue-plan` and
-`kp-issue-start` stop before any host or worktree operation.
+The unified `kp-issue` skill continues with the documented git-only cleanup or
+stop behavior for the selected command; see the host-runtime contract.
 
-### A `kp-issue-*` skill stops with `runtime: "unknown"`
+### The `kp-issue` host adapter stops with `runtime: "unknown"`
 
 **Symptom:** the adapter returns `runtime: "unknown"` with error code
 `DETECT_FAILED` even though the session sits inside a managed terminal UI.
@@ -692,7 +509,7 @@ skill outside the host. Detection rules, the exact probes, and the error codes
 live in [`docs/host-runtime.md`](host-runtime.md) → *Runtime detection* and
 *Error codes*; never substitute `herdr`/`hc` commands for the adapter.
 
-### `kp-issue-plan` fails at the zoxide import step
+### The `kp-issue` plan command fails at the zoxide import step
 
 **Symptom:** the skill stops at Workflow step 2.7 with
 `Error: zoxide is not installed`, before the planning agent launches.
@@ -736,7 +553,7 @@ these happens:
   disappears.
 
 Re-verifying means re-running the checks this document was written against: the
-16 headings and 16 matrix rows against `ls skills/`, every documented identifier
+11 headings and 11 matrix rows against `ls skills/`, every documented identifier
 against its `SKILL.md`, every `state:` claim against `config.yaml`, and both
 links against their targets. Then update the base commit and the date in the
 stamp. No script, CI job, or lint rule is added for this — verification stays a

@@ -2,7 +2,7 @@
 
 ## When to use
 
-Use this skill only when the user explicitly asks to rename an existing kanpal issue key, for example from `ASK-12` to `ASK-30`. The skill renames the artifacts that already exist for the old key — branch, worktree, host workspace, specification folder, and tracked references — and never creates a second branch, worktree, or workspace. It is the single place where an issue key may be changed; normal issue work stays in `kp-issue-start` and issue closeout stays in `kp-issue-finish`.
+Use this skill only when the user explicitly asks to rename an existing kanpal issue key, for example from `ASK-12` to `ASK-30`. The skill renames the artifacts that already exist for the old key — branch, worktree, host workspace, specification folder, and tracked references — and never creates a second branch, worktree, or workspace. It is the single place where an issue key may be changed; normal issue work stays in `kp-issue start` and issue closeout stays in `kp-issue finish`.
 
 ## Arguments
 

@@ -1,13 +1,13 @@
 # Design Document
 
 ## Overview
-This feature makes the existing `kp-issue` skill contract clear across supported agents. Users and agents will see each supported invocation form, configured legacy skill names will remain available as thin redirects, confirmation gates will specify a consistent question shape, and `finish` will document short aliases for issue and base arguments.
+This feature makes the existing `kp-issue` skill contract clear across supported agents. Users and agents will see each supported invocation form, five legacy command names will be disabled and removed from the repository, confirmation gates will specify a consistent question shape, and `finish` will document short aliases for issue and base arguments.
 
-The implementation remains in skill documents and repository contract tests. It restores the five configured legacy redirect files and isolates the no-marker host-detection test from inherited host markers, asserting the documented `unknown`/`DETECT_FAILED` result; no production runtime behavior or dependency changes.
+The implementation updates skill documents, local configuration, dependency inventory, and repository contract tests. It marks five legacy names uninstalled and removes their local directories. The no-marker host-detection test remains deterministic and asserts the documented `unknown`/`DETECT_FAILED` result; production runtime behavior stays unchanged.
 
 ### Goals
 - Document the supported agent-specific invocation forms and skill-loading rule.
-- Restore the five configured legacy skill names as thin redirects to the common dispatcher.
+- Mark the five legacy command skill names uninstalled and remove their local skill directories.
 - Align every interactive confirmation with the multiple-choice, recommended-first, Other contract.
 - Add `-i` and `-b` aliases while preserving finish behavior.
 - Keep checks aligned with the user-visible instructions.
@@ -21,7 +21,7 @@ The implementation remains in skill documents and repository contract tests. It 
 
 ### This Spec Owns
 - Invocation metadata and guidance in the shared `kp-issue` entrypoint.
-- The five configured legacy command redirects to the shared dispatcher.
+- The five legacy names set to uninstalled in `config.yaml`, with no corresponding local skill directories.
 - Confirmation instructions in existing command workflows.
 - Finish short-alias documentation and parsing guidance.
 - Contract tests for these instructions, aliases, legacy redirects, and deterministic no-marker host-detection behavior.
@@ -33,8 +33,8 @@ The implementation remains in skill documents and repository contract tests. It 
 
 ### Allowed Dependencies
 - Existing `kp-issue` dispatcher and command workflows.
-- The five legacy skill names already marked installed in `config.yaml` and their existing redirect tests.
-- The existing skill-dependency inventory that already documents 16 local skills.
+- The five legacy skill names in `config.yaml`, their uninstalled state, and the assertion that their local directories are absent.
+- The existing skill-dependency inventory, updated to 11 local skills.
 - Each supported agent's `ask_user_question` tool and skill-loading mechanism.
 - Existing test helpers and `tests/test_issue_skills.py`.
 
@@ -47,11 +47,11 @@ The implementation remains in skill documents and repository contract tests. It 
 ## Architecture
 
 ### Existing Architecture Analysis
-The skill entrypoint routes the command token to one existing command document and passes all remaining tokens unchanged. `config.yaml` already installs five legacy command-skill names as compatibility entrypoints, and `docs/skill-dependencies.md` includes them in its 16-skill inventory. The current checkout lacks those five redirect files, while contract tests already require them. `tests/test_issue_skills.py` also exercises the host-runtime shell adapter; its no-marker detection test inherits a Tern environment from the shared fixture and must isolate the child environment before checking the documented `unknown`/`DETECT_FAILED` result.
+The skill entrypoint routes the command token to one existing command document and passes all remaining tokens unchanged. Before this change, `config.yaml` marked five legacy command-skill names installed, local redirect directories existed, and `docs/skill-dependencies.md` counted them in a 16-skill inventory. The user directed that those names be uninstalled and their directories removed. `tests/test_issue_skills.py` also exercises the host-runtime shell adapter; its no-marker detection test inherits a Tern environment from the shared fixture and must isolate the child environment before checking the documented `unknown`/`DETECT_FAILED` result.
 
 ### Architecture Pattern & Boundary Map
-- **Selected pattern**: Update existing instruction contracts, restore configured thin compatibility redirects, and keep their contract tests deterministic.
-- **Responsibility boundary**: The shared skill and five compatibility redirects define user-facing invocation; command Markdown defines workflow confirmations and finish aliases; the Python test file checks these contracts and controls its own runtime-test environment.
+- **Selected pattern**: Update existing instruction contracts, explicitly uninstall legacy command names, remove their local directories, and keep contract tests deterministic.
+- **Responsibility boundary**: The shared skill defines user-facing invocation; the five old names are uninstalled and absent; command Markdown defines confirmations and finish aliases; the Python test file checks these contracts and controls its own runtime-test environment.
 - **Existing patterns preserved**: Exact command routing, fail-closed decisions, worktree enforcement, and finish auto-approval branches.
 - **No new runtime component or dependency**.
 
@@ -70,12 +70,10 @@ The skill entrypoint routes the command token to one existing command document a
 - `skills/kp-issue/commands/plan.md` — specify the portable shape for discovery, unknown-context, phase-approval, and final start decisions.
 - `skills/kp-issue/commands/finish.md` — add `-i`/`-b` aliases and apply the portable shape to interactive confirmations while preserving auto-approval.
 - `skills/kp-issue/commands/rename.md` — make the ambiguous-spec selection question follow the portable multiple-choice instructions when that question is required.
-- `skills/kp-issue-new/SKILL.md` — preserve the configured legacy `new` entrypoint as a thin redirect to the common command.
-- `skills/kp-issue-plan/SKILL.md` — preserve the configured legacy `plan` entrypoint as a thin redirect to the common command.
-- `skills/kp-issue-start/SKILL.md` — preserve the configured legacy `start` entrypoint as a thin redirect to the common command.
-- `skills/kp-issue-finish/SKILL.md` — preserve the configured legacy `finish` entrypoint as a thin redirect to the common command.
-- `skills/kp-issue-rename/SKILL.md` — preserve the configured legacy `rename` entrypoint as a thin redirect to the common command.
-- `tests/test_issue_skills.py` — assert invocation conventions, skill-loading guidance, compatibility redirects, confirmation shape across gates, finish aliases, unchanged routing/auto-approval, inventory parity, and no-marker detection behavior.
+- `config.yaml` — mark the five legacy command names uninstalled so `skill-manager-cli` removes their managed links.
+- `docs/skill-dependencies.md` — remove the five legacy skill rows and per-skill sections; update the installed skill inventory and consolidate command dependencies under `kp-issue`.
+- `tests/test_issue_skills.py` — assert invocation conventions, skill-loading guidance, legacy uninstalled state/absence, confirmation shape across gates, finish aliases, unchanged routing/auto-approval, and inventory parity.
+- `tests/test_host_runtime.py` — scan only existing local skill documents for removed host functions, so uninstalled directories are not opened.
 
 `skills/kp-issue/commands/start.md` has no confirmation gate; requests for a missing key or specification selection are input/clarification paths and remain outside the confirmation contract unless they are rewritten as confirmation decisions.
 
@@ -85,17 +83,17 @@ The skill entrypoint routes the command token to one existing command document a
 |---|---|---|---|---|---|
 | Skill invocation contract | Agent interface | Tell each agent how to load and invoke the shared skill | 1.1–1.3 | Existing agent skill mechanism (P0) | Markdown |
 | Confirmation contract | Workflow instructions | Define question tool, option order, recommendation text, and Other | 2.1–2.4 | Agent `ask_user_question` tool (P0) | Markdown decision contract |
-| Legacy compatibility contract | Agent interface | Keep configured command skill names as thin redirects to the common router | 1.4, 4.4 | Shared `kp-issue` skill (P0) | Markdown redirect contract |
+| Legacy removal contract | Configuration | Mark the five command names uninstalled and exclude their local directories | 1.4, 4.4 | `config.yaml` and local inventory (P0) | Config and directory-state contract |
 | Finish argument contract | Workflow instructions | Map short aliases to the existing long arguments | 3.1–3.3 | Existing finish parser guidance (P0) | Markdown argument contract |
-| Skill contract tests | Validation | Detect drift across invocation, compatibility, gates, aliases, and routing | 4.1–4.4 | Python unittest (P0) | Test assertions |
+| Skill contract tests | Validation | Detect drift across invocation, uninstall state, gates, aliases, and routing | 4.1–4.4 | Python unittest (P0) | Test assertions |
 
 ### Skill invocation contract
 - **Responsibilities**: Name Codex `$kp-issue`, OpenCode `@kp-issue`, common `/kp-issue`, and Pi/omp `/skill:kp-issue` forms in agent-specific contexts; require using the agent's skill mechanism, never shell execution of a skill name.
 - **Invariant**: The common router continues matching the same command tokens and forwarding the rest unchanged.
 
-### Legacy compatibility contract
-- **Responsibilities**: Provide the five configured `kp-issue-*` skill names as thin redirects to their shared `kp-issue` command; preserve each configured frontmatter contract; forward remaining input tokens unchanged; include no adapter or script copies.
-- **Invariant**: Installing a legacy entrypoint does not change common command routing or require duplicate runtime assets.
+### Legacy removal contract
+- **Responsibilities**: Keep the five command names in `config.yaml` with `state: uninstalled`; remove their local directories and exclude them from the dependency inventory.
+- **Invariant**: The unified `kp-issue` entrypoint and its command routing remain the only local interface for these workflows.
 
 ### Confirmation contract
 - **Responsibilities**: For each workflow confirmation, identify the agent's `ask_user_question` tool and require one multiple-choice question; put the recommended option first; start its description with `Recommended:` and explain why; include Other for a user-provided answer.
@@ -117,7 +115,7 @@ The skill entrypoint routes the command token to one existing command document a
 | 1.1 | Agent-specific invocation forms | Skill invocation contract | Metadata and Markdown | Entry |
 | 1.2 | Use agent skill mechanism, not shell | Skill invocation contract | Markdown | Entry |
 | 1.3 | Preserve token routing | Skill invocation contract, skill contract tests | Dispatcher contract | Entry |
-| 1.4 | Preserve configured legacy command entrypoints | Legacy compatibility contract | Thin skill redirects | Legacy entry |
+| 1.4 | Uninstall legacy command names and remove local directories | Legacy removal contract | Config and local directory inventory | Installer state |
 | 2.1 | Use `ask_user_question` for confirmations | Confirmation contract | Agent tool | Confirmation gates |
 | 2.2 | Multiple-choice, recommended first with rationale | Confirmation contract | Choice description contract | Confirmation gates |
 | 2.3 | Include Other | Confirmation contract | Choice contract | Confirmation gates |
@@ -128,15 +126,16 @@ The skill entrypoint routes the command token to one existing command document a
 | 4.1 | Check invocation guidance | Skill contract tests | Markdown assertions | Validation |
 | 4.2 | Check all confirmation gates | Skill contract tests | Markdown assertions | Validation |
 | 4.3 | Check aliases and routing | Skill contract tests | Markdown assertions | Validation |
-| 4.4 | Check compatibility and inventory parity | Legacy compatibility contract, skill contract tests | Redirects and dependency inventory | Validation |
+| 4.4 | Check legacy uninstall state and inventory parity | Legacy removal contract, skill contract tests | Config and dependency inventory | Validation |
 
 ## Testing Strategy
 
-Use the existing `tests/test_issue_skills.py` contract suite. Add or update focused assertions to cover:
+Use the existing `tests/test_issue_skills.py` contract suite and `tests/test_host_runtime.py` host-boundary checks. Add or update focused assertions to cover:
 - Each required invocation form and explicit no-shell skill loading.
 - Every confirmation gate's tool, multiple-choice shape, recommended-first order, `Recommended:` reason, and Other option.
 - Explicitly non-confirmation input collection separately from confirmation gates.
 - Both finish aliases, values in supported orderings, and `--cancel` base omission.
 - Existing dispatcher token forwarding and finish auto-approval behavior.
-- All five configured legacy redirects and dependency inventory parity.
+- All five legacy names are uninstalled, their directories are absent, and the dependency inventory matches the 11 local skills.
+- Host-runtime static scans inspect each existing local `SKILL.md` without opening uninstalled paths.
 - The no-marker fixture removes Tern and Herdr Desktop detection variables from the child environment, then verifies the documented `unknown`/`DETECT_FAILED` result; production detection remains unchanged.

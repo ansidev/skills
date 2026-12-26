@@ -924,9 +924,9 @@ exit 1''')
     def test_no_skill_md_references_removed_host_functions(self) -> None:
         import re
         removed = re.compile(r"wt-switch|ws-id|wt-del|start-issue|herdr-workspace\.sh")
-        for skill in ("kp-issue-new", "kp-issue-start", "kp-issue-finish"):
-            text = (ROOT / "skills" / skill / "SKILL.md").read_text()
-            self.assertIsNone(removed.search(text), skill)
+        for skill_file in (ROOT / "skills").glob("*/SKILL.md"):
+            with self.subTest(skill=skill_file.parent.name):
+                self.assertIsNone(removed.search(skill_file.read_text()), skill_file.parent.name)
 
     def test_every_result_is_a_single_normalized_json_envelope(self) -> None:
         completed = self.run_cli("agent-prompt", "--issue", "ASK-3", "--text", "hello")

@@ -258,7 +258,7 @@ skills:
     skills:
       - name: "*"
         state: uninstalled
-  # Local repository, install two named skills:
+  # Local repository, install configured skill states:
   - repo: ./
     provider:
       type: local

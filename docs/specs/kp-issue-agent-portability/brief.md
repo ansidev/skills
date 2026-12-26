@@ -5,24 +5,24 @@ People using `kp-issue` across Codex, OpenCode, Pi, omp, and other supported age
 
 ## Current State
 - The top-level skill presents `/kp-issue` as the invocation without documenting Codex `$kp-issue`, OpenCode `@kp-issue`, or Pi/omp `/skill:kp-issue` conventions.
-- `config.yaml` installs five legacy command skills (`kp-issue-new`, `kp-issue-plan`, `kp-issue-start`, `kp-issue-finish`, and `kp-issue-rename`), and the dependency guide and contract tests require thin redirect files for them. Those five directories are absent from the current checkout.
+- `config.yaml` marks five legacy command skill names installed, five redirect directories are present, and the dependency guide inventories 16 local skills. The user has directed that those names become uninstalled and the directories be removed.
 - Command workflows refer to `ask_user_question` inconsistently and do not establish the required multiple-choice shape, ordering, recommendation description, and Other response.
 - `finish.md` documents `--issue` and `--base` without the requested `-i` and `-b` aliases.
 - `tests/test_issue_skills.py` has contract coverage for issue workflows and finish behavior, providing an existing place to guard these instructions.
 - The completed `ask-39-finish-auto-approval` spec owns auto-approval behavior and is separate from this portability scope.
 
 ## Desired Outcome
-All `kp-issue` entry and command guidance names each agent's invocation convention, configured legacy command names remain thin redirects to the common dispatcher, every confirmation uses the portable multiple-choice contract, `finish` accepts `-i` and `-b`, and repository checks pass with a deterministic no-marker host-detection test that expects the adapter's documented `unknown`/`DETECT_FAILED` outcome.
+All `kp-issue` entry and command guidance names each agent's invocation convention, the five legacy names are marked uninstalled and have no local skill directories, every confirmation uses the portable multiple-choice contract, `finish` accepts `-i` and `-b`, and repository checks match the 11 remaining local skills and the deterministic no-marker host-detection contract.
 
 ## Approach
-Create one spec for the shared skill entrypoint, its five configured legacy compatibility redirects, command workflows, finish argument guidance, and contract tests. Keep command routing unchanged; restore only the existing thin redirects, clarify instructions, add aliases, and make the no-marker host-detection test independent of inherited host markers while checking the documented unknown-runtime error.
+Create one spec for the shared skill entrypoint, its configured legacy states, command workflows, finish argument guidance, and contract tests. Keep command routing unchanged; mark the five legacy names uninstalled, remove their local directories, clarify instructions, add aliases, update the dependency inventory, and make the no-marker host-detection test independent of inherited host markers while checking the documented unknown-runtime error.
 
 ## Scope
-- **In**: agent-specific invocation metadata and instructions; the five configured legacy command skill redirects; portable confirmation-question requirements at every confirmation step; `-i`/`-b` aliases for `finish`; contract checks and deterministic runtime-test setup.
+- **In**: agent-specific invocation metadata and instructions; setting the five legacy command skill names to `uninstalled` and removing their local directories; portable confirmation-question requirements at every confirmation step; `-i`/`-b` aliases for `finish`; contract checks and deterministic runtime-test setup.
 - **Out**: changing host-runtime behavior, changing Kanpal APIs or workflow semantics, adding a new issue command, or implementing issue work outside the existing isolated-worktree flow.
 
 ## Boundary Candidates
-- Skill metadata, the top-level `kp-issue` dispatcher, and the five configured legacy compatibility entrypoints.
+- Skill metadata, the top-level `kp-issue` dispatcher, the five legacy config states, and the absence of local directories for those names.
 - Command-specific confirmation steps across `new`, `plan`, `start`, `finish`, and `rename`.
 - Finish argument parsing guidance and its `-i`/`-b` aliases.
 - Contract checks for cross-agent invocation and confirmation consistency.

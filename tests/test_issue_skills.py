@@ -697,12 +697,12 @@ exit 1''')
         self.assertIn("append-only", text)
         self.assertIn("warn", text.lower())
 
-    def test_kp_issue_finish_dependency_reference_lists_memory_tools(self) -> None:
+    def test_kp_issue_dependency_reference_lists_memory_tools(self) -> None:
         text = (ROOT / "docs" / "skill-dependencies.md").read_text()
-        row = next(line for line in text.splitlines() if line.startswith("| `kp-issue-finish` |"))
+        row = next(line for line in text.splitlines() if line.startswith("| `kp-issue` |"))
         self.assertIn("`memory_add`", row)
         self.assertIn("`memory_search`", row)
-        section = text.split("### kp-issue-finish", 1)[1].split("### kp-issue-new", 1)[0]
+        section = text.split("### kp-issue\n", 1)[1].split("### kp-project-new", 1)[0]
         self.assertIn("memory_add", section)
         self.assertIn("lessons-learned", section)
 
@@ -723,6 +723,9 @@ exit 1''')
         self.assertIn("## Spec folder location", text)
         self.assertIn("## Verification checklist", text)
         self.assertIn("## Report", text)
+        self.assertIn("normal issue work stays in `kp-issue start` and issue closeout stays in `kp-issue finish`", text)
+        self.assertNotIn("kp-issue-start", text)
+        self.assertNotIn("kp-issue-finish", text)
         self.assertIn("## Rename report — <old-key> -> <new-key>", text)
         self.assertIn("| Check | Result | Evidence |", text)
         self.assertIn("python3 -m unittest discover -s tests -p 'test_*.py'", text)
@@ -867,50 +870,21 @@ exit 1''')
             "scripts/zx-import.sh",
         ):
             self.assertTrue((SKILLS / "kp-issue" / rel).is_file(), f"missing kp-issue/{rel}")
-        for skill in (
+        self.assertTrue((SKILLS / "lib" / "host-runtime").is_file())
+
+    def test_legacy_kp_issue_skills_are_uninstalled_and_absent(self) -> None:
+        legacy_skills = (
             "kp-issue-new",
             "kp-issue-plan",
             "kp-issue-start",
             "kp-issue-finish",
             "kp-issue-rename",
-        ):
-            self.assertFalse((SKILLS / skill / "lib").exists(), f"legacy lib present in {skill}")
-            self.assertFalse((SKILLS / skill / "scripts").exists(), f"legacy scripts present in {skill}")
-        self.assertTrue((SKILLS / "lib" / "host-runtime").is_file())
-
-    def test_legacy_kp_issue_skills_are_thin_redirects(self) -> None:
-        descriptions = {
-            "new": 'Use this skill whenever the user wants to create a new issue in Kanpal. This includes requests to "file a bug", "create a issue", "log an issue", or any mention of tracking a new task or bug in Kanpal.',
-            "plan": "Use this skill when planning a Kanpal backlog issue before implementation. It creates an isolated issue worktree, launches a planning agent, guides kiro-discovery and the approved requirements/design/tasks workflow, then moves the issue to todo only after the specification is complete and approved.",
-            "start": "Use this skill to start working on the solution for the relevant kanpal issue. When the user asks to fix, correct, or start an issue in the kanpal, this skill will be activated.",
-            "finish": "Use this skill to finish a kanpal issue after the user has manually reviewed and approved the implementation. When the user asks to finish, close out, land, or wrap up a kanpal issue, this skill will be activated.",
-            "rename": "Use this skill to rename a kanpal issue key from an old key to a new key, updating the git branch, worktree, host workspace, specification folder, and tracked references. When the user asks to rename an issue key, change an issue identifier, or move an issue from one key to another, this skill will be activated.",
-        }
-        for command, description in descriptions.items():
-            legacy = f"kp-issue-{command}"
-            with self.subTest(skill=legacy):
-                path = SKILLS / legacy / "SKILL.md"
-                self.assertTrue(path.is_file(), f"missing legacy skill {legacy}")
-                text = path.read_text()
-                frontmatter = self.frontmatter_block(text)
-                self.assertIn(f"name: {legacy}", frontmatter.splitlines())
-                self.assertIn(f"description: {description}", frontmatter.splitlines())
-                self.assertIn("license: MIT", frontmatter.splitlines())
-                if command == "finish":
-                    self.assertIn(
-                        "    local-path: /Users/ansidev/projects/personal/agent-skills/skills/skills/kp-issue-finish",
-                        frontmatter.splitlines(),
-                    )
-                body = text.split("\n---\n", 1)[1].strip()
-                self.assertIn("# kp-issue-", body)
-                self.assertIn(f"/kp-issue {command}", body)
-                self.assertIn(f"skills/kp-issue/commands/{command}.md", body)
-                self.assertIn("compatibility entry point", body.lower())
-                self.assertIn("unchanged, in the same order", body)
-                self.assertNotIn("\n## ", f"\n{body}")
-                self.assertNotIn("Invocation:", body)
-                for legacy_asset in ("../lib", "../scripts", f"{legacy}/lib", f"{legacy}/scripts"):
-                    self.assertNotIn(legacy_asset, body)
+        )
+        states = dict(self.local_config_skills())
+        for skill in legacy_skills:
+            with self.subTest(skill=skill):
+                self.assertEqual(states.get(skill), "uninstalled")
+                self.assertFalse((SKILLS / skill).exists(), f"uninstalled skill remains: {skill}")
 
     def test_kp_issue_works_without_legacy_skill_directories(self) -> None:
         copied = Path(self.temp.name) / "skills" / "kp-issue"
@@ -1431,7 +1405,7 @@ exit 1''')
 
     def test_wt_github_pr_dependency_doc_shared_binaries_and_counts_parity(self) -> None:
         doc = self.dependency_doc()
-        self.assertEqual(len(self.skill_inventory_order()), 16)
+        self.assertEqual(len(self.skill_inventory_order()), 11)
 
         shared = self.md_subsection(doc, "Shared binaries")
         git_row = next((line for line in shared.splitlines() if line.startswith("| `git` |")), None)
@@ -1445,11 +1419,11 @@ exit 1''')
         )
 
         for statement in (
-            "prerequisites of the 16 local skills",
-            "`ls skills/` yields 16 skill directories plus `lib/`",
-            "| `./` (this repository, `provider.type: local`) | the 16 local skills |",
-            "twelve of the sixteen local skills are installed",
-            "16 headings and 16 matrix rows against `ls skills/`",
+            "prerequisites of the 11 local skills",
+            "`ls skills/` yields 11 skill directories plus `lib/`",
+            "| `./` (this repository, `provider.type: local`) | the 11 local skills |",
+            "seven of the eleven local skills are installed",
+            "11 headings and 11 matrix rows against `ls skills/`",
         ):
             self.assertIn(statement, doc)
 
