@@ -69,7 +69,7 @@ template wins), falling back to plain git when wt fails.
 | `worktree-remove --issue K [--force]` | **refused** (`RUNTIME_UNSUPPORTED`) — close the Herdr workspace instead | `wt remove K` or `git worktree remove [+ --force]` + `git branch -D K` | same as Desktop |
 | `agent-start --issue K --workspace W --args "..."` (TUI) / `--args "..."` (desktop) | Herdr Pi agent reuse/launch with pane fallback | `hc run --bg --keep --label herdr.issue=K -- <args>` | refused (`RUNTIME_UNSUPPORTED`) |
 | `agent-start ... --no-reuse` | skip TUI reuse and launch fresh; no effect on Desktop | no effect (Desktop never reuses) | refused (`RUNTIME_UNSUPPORTED`) |
-| `planning-context --issue K --repo R --workspace W` (TUI) / `--repo R` (Desktop) | classify using checkout and verified pane identity | matching checkout → `unknown`; other checkout → `external` | `{context:"unknown"}` (Tern does not expose caller identity) |
+| `planning-context --issue K --repo R --workspace W` (TUI) / `--repo R` (Desktop and Tern) | classify using checkout and verified pane identity | matching checkout → `unknown`; other checkout → `external` | matching issue worktree path and branch → `current`; otherwise → `external` |
 | `agent-prompt --issue K --text "..."` | `herdr agent prompt issue-<lowercased K> "<text>"` | `hc send <terminal> <text>`; terminal resolved via `hc ls --label herdr.issue=K` | refused (`RUNTIME_UNSUPPORTED`) |
 | `workspace-close --issue K [--worktree-path P]` | resolve workspace id and close the Herdr workspace | `hc kill` matching issue terminals | refused (`RUNTIME_UNSUPPORTED`) |
 | `worktree-rename --from <old-key> --to <new-key> [--repo R] [--focus true\|false]` | resolve `<old-path>` for branch `<old-key>` (missing → `WORKTREE_NOT_FOUND`), refuse an existing `<dirname(old-path)>/<new-key>` (`WORKTREE_RENAME_FAILED`, `stage=destination-exists`) and a missing parent repo workspace (`REPO_WORKSPACE_NOT_FOUND`) before any mutation; snapshot the old workspace's panes (`herdr pane list --workspace <old-ws>`); `git branch -m <old> <new>` then `git worktree move <old-path> <new-path>` from the repo root; `herdr worktree open --workspace <parent> --path <new-path> --label <new-key> [--no-focus]`; `herdr pane move <pane-id> --new-tab --workspace <new-ws>` per old pane; `herdr tab close <stub-tab>`; `herdr workspace close <old-ws>` | **refused** (`RUNTIME_UNSUPPORTED`) before any mutation — rename the branch and move the worktree by hand with `git branch -m` / `git worktree move` | git-only: resolve `<old-path>` (missing → `WORKTREE_NOT_FOUND`), refuse an existing destination (`stage=destination-exists`), then `git branch -m <old> <new>` and `git worktree move <old-path> <new-path>`; reports `host_relink: "unsupported"` |
@@ -106,7 +106,7 @@ the single-attempt path; they never create a second pane.
 | agent-start | ✅ | ✅ | ❌ `RUNTIME_UNSUPPORTED` | ❌ `DETECT_FAILED` |
 | agent-prompt | ✅ | ✅ | ❌ `RUNTIME_UNSUPPORTED` | ❌ `DETECT_FAILED` |
 | workspace-close | ✅ | ✅ | ❌ `RUNTIME_UNSUPPORTED` | ❌ `DETECT_FAILED` |
-| planning-context | ✅ | ✅ | ✅ (`unknown`) | ❌ `DETECT_FAILED` |
+| planning-context | ✅ | ✅ | ✅ (`current` or `external`, verified by worktree path and branch) | ❌ `DETECT_FAILED` |
 | worktree-rename | ✅ | ❌ `RUNTIME_UNSUPPORTED` | ✅ (git-native) | ❌ `DETECT_FAILED` |
 | workspace-get | ✅ | ❌ `RUNTIME_UNSUPPORTED` | ❌ `RUNTIME_UNSUPPORTED` | ❌ `DETECT_FAILED` |
 | workspace-rename | ✅ | ❌ `RUNTIME_UNSUPPORTED` | ❌ `RUNTIME_UNSUPPORTED` | ❌ `DETECT_FAILED` |

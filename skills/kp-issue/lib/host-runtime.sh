@@ -661,6 +661,21 @@ hr_planning_context_desktop() {
   hr_ok herdr-desktop planning-context "{\"context\":\"unknown\",\"worktree_path\":\"$wt_path\",\"reason\":\"caller checkout matches but Desktop exposes no proven caller identity\"}"
 }
 
+# Tern can prove the caller from the canonical issue worktree path and branch.
+hr_planning_context_tern() {
+  local issue="$1" repo_arg="$2" root caller_root caller_branch wt_path caller_path
+  root=$(hr_repo_root "$repo_arg") || { hr_fail tern planning-context INVALID_ARGS "cannot resolve repo root; pass --repo"; return; }
+  wt_path=$(hr_git_worktree_path "$issue" "$repo_arg" 2>/dev/null) || { hr_fail tern planning-context WORKTREE_NOT_FOUND "no worktree on branch $issue for repo $root"; return; }
+  wt_path=$(cd "$wt_path" 2>/dev/null && pwd -P) || { hr_fail tern planning-context WORKTREE_NOT_FOUND "worktree for branch $issue does not exist on disk"; return; }
+  read -r caller_root caller_branch <<<"$(hr_caller_checkout)"
+  caller_path=$(pwd -P)
+  if [[ "$caller_root" != "$root" || ( "$caller_path" != "$wt_path" && "$caller_path" != "$wt_path"/* ) || "$caller_branch" != "$issue" ]]; then
+    hr_ok tern planning-context "{\"context\":\"external\",\"worktree_path\":\"$wt_path\",\"reason\":\"caller checkout is not the verified issue worktree on branch $issue\"}"
+    return
+  fi
+  hr_ok tern planning-context "{\"context\":\"current\",\"worktree_path\":\"$wt_path\",\"reason\":\"caller is in the verified issue worktree on branch $issue\"}"
+}
+
 # Prints "<pane-id>\t<agent-session>" for the first idle Pi agent that can be
 # reused in a workspace (and worktree context when one is known).
 hr_tui_reusable_agent() {
@@ -1320,7 +1335,7 @@ hr_run() {
       case "$runtime" in
         herdr-tui) hr_planning_context_tui "$issue" "$repo" "$workspace" ;;
         herdr-desktop) hr_planning_context_desktop "$issue" "$repo" ;;
-        tern) hr_ok tern planning-context '{"context":"unknown","reason":"Tern does not expose caller identity"}' ;;
+        tern) hr_planning_context_tern "$issue" "$repo" ;;
       esac ;;
     workspace-close)
       [[ -n "$issue" ]] || { hr_fail "$runtime" "$op" INVALID_ARGS "--issue is required"; return; }

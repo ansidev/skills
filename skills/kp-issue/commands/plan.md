@@ -60,18 +60,18 @@ A failed worktree creation is a hard stop. Never continue in the main checkout.
 
 ### 3. Open the workspace and launch the planning agent
 
-Before any launch, classify the caller context with the adapter's `planning-context` operation. For `herdr-tui`, pass the target workspace (`workspace_id` returned by `worktree-create`, or the exact match from `worktree-lookup`); for `herdr-desktop`, omit it:
+Before any launch, classify the caller context with the adapter's `planning-context` operation. For `herdr-tui`, pass the target workspace (`workspace_id` returned by `worktree-create`, or the exact match from `worktree-lookup`); for `herdr-desktop` and Tern, omit it. Tern proves `current` from the canonical issue worktree path and branch; it does not need a host workspace identity:
 
 ```bash
 bash <skill-directory>/lib/host-runtime planning-context --issue <issue-key> --repo <main-checkout> --workspace <workspace-id>   # herdr-tui
-bash <skill-directory>/lib/host-runtime planning-context --issue <issue-key> --repo <main-checkout>                              # herdr-desktop
+bash <skill-directory>/lib/host-runtime planning-context --issue <issue-key> --repo <main-checkout>                              # herdr-desktop or tern
 ```
 
 Route on `data.context` (any error envelope is a stop condition; report it and leave the issue status unchanged):
 
 1. `current` — this verified session is the intended planning session (including the recursive case where a launched planning agent runs this skill again). Do NOT launch another planner; jump to Step 4 and continue planning here.
 2. `external` — this invocation is from a different checkout. Launch a planning agent in the verified worktree as described below, always with `--no-reuse`.
-3. `unknown` — the caller checkout matches the issue worktree but the host caller identity cannot be proven. Ask the operator with `ask_user_question` whether this session is the intended planning session, scoped to this invocation and issue. On explicit confirmation, jump to Step 4 and continue here; on denial, cancellation, or no answer, stop without launching and without changing the issue status.
+3. `unknown` — the caller checkout matches the issue worktree but the host caller identity cannot be proven. Ask the operator with `ask_user_question` whether this session is the intended planning session, scoped to this invocation and issue. On explicit confirmation, jump to Step 4 and continue here; on denial, cancellation, or no answer, stop without launching and without changing the issue status. Tern does not use this branch: its adapter returns `current` for the verified issue worktree and `external` for other checkouts.
 
 1. For `herdr-tui`, use the `workspace_id` returned by `worktree-create` (or the exact match from `worktree-lookup`) and run the adapter's `agent-start` operation from the main checkout:
 

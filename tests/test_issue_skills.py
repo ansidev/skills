@@ -308,7 +308,25 @@ exit 1''')
         self.assertEqual(completed.stdout.count("\n"), 1)
         self.assertEqual(json.loads(completed.stdout)["error"]["code"], "WORKTREE_NOT_FOUND")
 
+    def test_kp_issue_plan_tern_context_is_current_in_issue_worktree(self) -> None:
+        repo = self.fixture_repo()
+        _, created = self.runtime_result(
+            "kp-issue", "worktree-create", "--issue", "KP-41",
+            "--base", "main", "--repo", str(repo), env=self.base_env, cwd=str(repo),
+        )
+        self.assertTrue(created["ok"], created)
+        wt_path = Path(created["data"]["worktree_path"]).resolve()
+        _, context = self.runtime_result(
+            "kp-issue", "planning-context", "--issue", "KP-41", "--repo", str(repo),
+            env=self.base_env, cwd=str(wt_path),
+        )
+        self.assertTrue(context["ok"], context)
+        self.assertEqual(context["runtime"], "tern")
+        self.assertEqual(context["data"]["context"], "current")
+        self.assertEqual(context["data"]["worktree_path"], str(wt_path))
+
     def test_kp_issue_plan_tui_current_context_matches_caller_pane(self) -> None:
+
         repo = self.fixture_repo()
         wt_path = os.path.realpath(self.worktree_root / repo.name / "KP-9")
         self.stub("herdr", f'''printf '%s\\n' "$*" >> /dev/null

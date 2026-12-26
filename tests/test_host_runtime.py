@@ -1062,7 +1062,18 @@ exit 1''')
         self.assertEqual(completed.returncode, 0)
         self.assertEqual(result["data"]["context"], "external")
 
-    def test_tern_planning_context_cannot_prove_caller_identity(self) -> None:
+    def test_tern_planning_context_is_current_from_issue_worktree(self) -> None:
+        repo, wt = self.planning_fixture()
+        completed, result = self.result(
+            "planning-context", "--issue", "ASK-3", "--repo", str(repo),
+            env=self.base_env, cwd=str(wt),
+        )
+        self.assertEqual(completed.returncode, 0)
+        self.assertEqual(result["runtime"], "tern")
+        self.assertEqual(result["data"]["context"], "current")
+        self.assertEqual(result["data"]["worktree_path"], str(wt))
+
+    def test_tern_planning_context_is_external_from_main_checkout(self) -> None:
         repo, _ = self.planning_fixture()
         completed, result = self.result(
             "planning-context", "--issue", "ASK-3", "--repo", str(repo),
@@ -1070,7 +1081,7 @@ exit 1''')
         )
         self.assertEqual(completed.returncode, 0)
         self.assertEqual(result["runtime"], "tern")
-        self.assertEqual(result["data"]["context"], "unknown")
+        self.assertEqual(result["data"]["context"], "external")
 
     def test_tui_planning_context_reports_failed_agent_list(self) -> None:
         repo, wt = self.planning_fixture()
