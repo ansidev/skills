@@ -6,6 +6,15 @@ license: MIT
 
 # kp-issue
 
+## Invocation
+
+Load this skill through each agent's skill mechanism; skill names are never executed as shell commands. Use the invocation form supported by the agent:
+
+- Codex: `$kp-issue <command> <inputs>`
+- OpenCode: `@kp-issue <command> <inputs>`
+- Common: `/kp-issue <command> <inputs>`
+- Pi/omp: `/skill:kp-issue <command> <inputs>`
+
 ## When to use
 
 Use this skill whenever the user invokes the kp-issue family through one entrypoint, for example `/kp-issue new "add feature"` or `/kp-issue plan ASK-33`, instead of calling a `kp-issue-<command>` skill directly. This skill is a thin dispatcher only: each command's workflow lives in its own file under `commands/` inside this skill.

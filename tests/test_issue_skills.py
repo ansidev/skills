@@ -22,8 +22,20 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SKILLS = ROOT / "skills"
 
-
 class IssueSkillBehaviorTests(unittest.TestCase):
+    def test_kp_issue_dispatcher_documents_agent_invocation_and_skill_loading(self) -> None:
+        text = (SKILLS / "kp-issue" / "SKILL.md").read_text()
+        for invocation in (
+            "Codex: `$kp-issue <command> <inputs>`",
+            "OpenCode: `@kp-issue <command> <inputs>`",
+            "Pi/omp: `/skill:kp-issue <command> <inputs>`",
+            "Common: `/kp-issue <command> <inputs>`",
+        ):
+            self.assertIn(invocation, text)
+        self.assertIn("Load this skill through each agent's skill mechanism", text)
+        self.assertIn("never executed as shell commands", text)
+        self.assertIn("forwards the remaining tokens unchanged", text)
+
     def setUp(self) -> None:
         self.temp = tempfile.TemporaryDirectory()
         self.bin = Path(self.temp.name) / "bin"
@@ -119,6 +131,58 @@ class IssueSkillBehaviorTests(unittest.TestCase):
         self.assertNotIn("Start implementation", text)
         self.assertIn("Not now", text)
         self.assertIn("does NOT start a worktree", text)
+        gate = text.split("Post-Creation Exit Gate", 1)[1]
+        self.assertIn("one multiple-choice question", gate)
+        self.assertIn("Other", gate)
+        self.assertIn("Recommended:", gate)
+        self.assertNotIn("allowOther` to `false", gate)
+        self.assertIn("without an explicit structured answer", gate)
+        self.assertIn("selecting `Start planning`", gate)
+
+    def assert_question_gate(self, command: str, gate_name: str, gate: str) -> None:
+        with self.subTest(command=command, gate=gate_name):
+            self.assertIn("ask_user_question", gate)
+            self.assertIn("one multiple-choice question", gate)
+            self.assertRegex(gate, r"(?i)(?:recommended option first|(?:put|place).{0,100}\bfirst\b)")
+            self.assertRegex(gate, r"(?i)description (?:must )?begin(?:ning)? (?:with )?`Recommended:`")
+            self.assertIn("explain", gate.lower())
+            self.assertIn("Other", gate)
+
+    def test_kp_issue_confirmation_gates_use_portable_question_contract(self) -> None:
+        def gate(text: str, start: str, end: str) -> str:
+            self.assertIn(start, text)
+            begin = text.index(start)
+            finish = text.find(end, begin + len(start)) if end else -1
+            return text[begin:finish if finish >= 0 else None]
+
+        new = (SKILLS / "kp-issue" / "commands" / "new.md").read_text()
+        self.assert_question_gate("new", "draft approval", gate(new, "5. Build the complete issue draft", "7. NEVER create"))
+        self.assert_question_gate("new", "post-create decision", gate(new, "10. **Post-Creation Exit Gate", "12. If issue creation"))
+
+        plan = (SKILLS / "kp-issue" / "commands" / "plan.md").read_text()
+        workflow = self.md_section(plan, "Workflow")
+        self.assert_question_gate("plan", "discovery direction", gate(workflow, "### 5. Run discovery", "### 6. Generate"))
+        self.assert_question_gate("plan", "unknown planning context", gate(plan, "`unknown` — the caller", "1. For `herdr-tui`"))
+        spec = gate(workflow, "### 6. Generate and get approval", "### 7. Verify files")
+        for phase in ("Requirements", "Design", "Tasks"):
+            self.assert_question_gate("plan", f"{phase.lower()} approval", gate(spec, f"**{phase}:**", f"**{ {'Requirements':'Design','Design':'Tasks','Tasks':'For Path D or E'}[phase]}"))
+        self.assert_question_gate("plan", "final start decision", gate(workflow, "5. Only after `todo` is verified", "### 7."))
+
+        finish = (SKILLS / "kp-issue" / "commands" / "finish.md").read_text()
+        self.assert_question_gate("finish", "interactive plan", gate(finish, "**`AUTO_YES=false`**: Ask with", "   2. Resolve `<main-checkout>`"))
+        knowledge = gate(finish, "## Knowledge review gate", "## Lessons learned")
+        self.assert_question_gate("finish", "knowledge review", gate(knowledge, "2. **`AUTO_YES=false`**", "3. `Revise knowledge`"))
+        self.assert_question_gate("finish", "closure confirmation", gate(knowledge, "5. `Approve knowledge`", "6. Log both approvals"))
+        self.assert_question_gate("finish", "unsafe-state decisions", gate(finish, "Every interactive confirmation gate", "1. MUST use"))
+        self.assertIn("AUTO_YES=true", finish)
+        self.assertIn("without calling `ask_user_question`", finish)
+        self.assertIn("record `Approved before closing issue`", finish)
+        self.assertIn("record `Approve knowledge` as pre-approved", finish)
+
+        rename = (SKILLS / "kp-issue" / "commands" / "rename.md").read_text()
+        location = gate(rename, "## Spec folder location", "## Host and git rename")
+        self.assert_question_gate("rename", "zero matches", gate(location, "- Zero matches:", "- Multiple matches:"))
+        self.assert_question_gate("rename", "multiple matches", gate(location, "- Multiple matches:", "- A folder that belongs"))
 
     # ------------------------------------------------------------------
     # kp-issue start across runtimes
@@ -270,7 +334,7 @@ exit 1''')
         # unknown → explicit operator confirmation
         self.assertIn("`unknown`", text)
         self.assertIn("ask_user_question", text)
-        self.assertIn("stop without launching", text)
+        self.assertIn("stops without launching", text)
         self.assertIn("<skill-directory>/lib/host-runtime", text)
         self.assertIn("<skill-directory>/scripts/zx-import.sh", text)
         self.assertIn("/kp-issue start <issue-key>", text)
@@ -374,25 +438,35 @@ exit 1''')
         self.assertIn("# kp-issue finish", text)
         arguments = text.split("## Arguments\n", 1)[1].split("\n## Rules", 1)[0]
         self.assertIn(
-            "Invocation: `/kp-issue finish --issue <issue-key> [--base <base-branch>] [--cancel] [--yes | -y]`",
+            "Invocation: `/kp-issue finish [--issue | -i] <issue-key> [--base | -b] <base-branch> [--cancel] [--yes | -y]`",
             arguments,
         )
         definitions, parsing = arguments.split("Parsing rules:", 1)
+        self.assertRegex(definitions, r"(?m)^\| `--issue` / `-i`\s+\| always")
+        self.assertRegex(definitions, r"(?m)^\| `--base` / `-b`\s+\| only when `--cancel` is NOT given")
         self.assertRegex(definitions, r"(?m)^\| `--yes` / `-y`\s+\| optional flag, takes no value")
+        self.assertIn("either `--issue` or `-i`", parsing)
+        self.assertIn("either `--base` or `-b`", parsing)
+        self.assertIn("If `--issue` or `-i` is missing or has no value", parsing)
+        self.assertIn("If `--cancel` is given, `--base` and `-b` are ignored and not required", parsing)
+        self.assertIn(
+            "If `--cancel` is not given and `--base` or `-b` is missing or has no value",
+            parsing,
+        )
         self.assertIn("Set `AUTO_YES=true` if either `--yes` or `-y` appears anywhere", parsing)
         self.assertIn("`AUTO_YES=false` if neither appears", parsing)
         self.assertIn("a flag is not a value", parsing)
-        self.assertIn("If `--issue` is missing or has no value, ask the user for the issue key", parsing)
-        self.assertIn("If `--cancel` is given, `--base` is ignored and not required", parsing)
+        self.assertIn("If `--issue` or `-i` is missing or has no value, ask the user for the issue key", parsing)
+        self.assertIn("If `--cancel` is given, `--base` and `-b` are ignored and not required", parsing)
         self.assertIn(
-            "If `--cancel` is not given and `--base` is missing or has no value, ask the user for the base branch",
+            "If `--cancel` is not given and `--base` or `-b` is missing or has no value, ask the user for the base branch",
             parsing,
         )
         self.assertIn("Resolve missing required inputs before starting either workflow, even when `AUTO_YES=true`", parsing)
 
         preflight = text.split("\n1. Pre-flight:\n", 1)[1].split("\n2. Commit:", 1)[0]
         self.assertIn("**`AUTO_YES=true`**: State the plan and continue without calling `ask_user_question`", preflight)
-        self.assertIn("**`AUTO_YES=false`**: Ask the user to confirm the plan once before continuing", preflight)
+        self.assertIn("**`AUTO_YES=false`**: Ask with the agent's `ask_user_question` tool as one multiple-choice question", preflight)
         self.assertIn("<skill-directory>/lib/host-runtime", text)
         self.assertIn(".kp-issue-finish.json", text)
         self.assertIn("kp-issue start", text)
@@ -845,20 +919,33 @@ exit 1''')
             command_file = copied / "commands" / f"{command}.md"
             self.assertTrue(command_file.is_file(), f"missing {command_file}")
             self.assertGreater(len(command_file.read_text().strip()), 0)
+        child_env = {
+            key: value
+            for key, value in self.base_env.items()
+            if key
+            not in {
+                "TERM_PROGRAM",
+                "TERN_PANE",
+                "TERN_EXE",
+                "HC_TERMINAL_ID",
+                "HC_TERMINAL_SOCKET",
+            }
+        }
         completed = subprocess.run(
             ["bash", str(copied / "scripts" / "script.sh"), "detect"],
             text=True,
             capture_output=True,
-            env=self.base_env,
+            env=child_env,
             cwd=str(copied),
             check=False,
         )
-        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertNotEqual(completed.returncode, 0)
         self.assertEqual(len(completed.stdout.splitlines()), 1)
         result = json.loads(completed.stdout)
-        self.assertTrue(result["ok"])
+        self.assertFalse(result["ok"])
         self.assertEqual(result["op"], "detect")
-        self.assertEqual(result["runtime"], "outside")
+        self.assertEqual(result["runtime"], "unknown")
+        self.assertEqual(result["error"]["code"], "DETECT_FAILED")
 
     def test_kp_issue_wrapper_accepts_union_ops_and_rejects_unknown(self) -> None:
         completed, result = self.script_result("kp-issue", "bogus")

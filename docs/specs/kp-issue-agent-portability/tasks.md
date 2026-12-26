@@ -1,7 +1,7 @@
 # Implementation Plan
 
 - [ ] 1. Complete the portable `kp-issue` agent contract
-- [ ] 1.1 Implement and verify invocation guidance, configured redirects, confirmation behavior, aliases, and their contract tests
+- [x] 1.1 Implement and verify invocation guidance, configured redirects, confirmation behavior, aliases, and their contract tests
   - Document Codex `$kp-issue`, OpenCode `@kp-issue`, common `/kp-issue`, and Pi/omp `/skill:kp-issue`; require the agent skill mechanism, not shell execution.
   - Restore all five config-installed legacy skill names as thin redirects with tested frontmatter, unchanged token forwarding, and no adapter or script copies.
   - Apply the portable `ask_user_question` multiple-choice contract to every confirmation: recommended option first with a description beginning `Recommended:` and a reason, plus Other. Preserve explicit-consent and finish `AUTO_YES` behavior.

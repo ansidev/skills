@@ -76,6 +76,8 @@ Run these checks in order. Every check reads state only; while verification has 
 
 Only after checks 1–6 pass does the rename workflow begin, in the sections that follow this one.
 
+
+For every ambiguity confirmation in this workflow, use the agent's `ask_user_question` tool as one multiple-choice question. Put the recommended option first; its description MUST begin with `Recommended:` and explain why. Include an `Other` option for user-provided input. Never continue with a rename based on an unrecognized answer or without explicit selection of a valid folder.
 ## Spec folder location
 
 Resolve the specification folder to rename, in this order:
@@ -93,8 +95,8 @@ Resolve the specification folder to rename, in this order:
 
 Stop conditions for this step:
 
-- Zero matches: stop and ask the operator which folder to use. When the `ask_user_question` tool is available, use it; otherwise report the ambiguity and stop.
-- Multiple matches: stop and ask the operator which folder to use, with the same `ask_user_question`-when-available rule; never pick one by directory order or file date.
+- Zero matches: stop and ask the operator which folder to use with the agent's `ask_user_question` tool as one multiple-choice question. Put `Stop and inspect` first with a description beginning `Recommended:` and explaining why choosing the correct owning folder is required for a safe rename; include `Other` for a user-provided folder or clarification. Do not rename until a valid owning folder is explicitly selected; any other, cancelled, unanswered, or unrecognized answer stops the run. If the tool is unavailable, report the ambiguity and stop.
+- Multiple matches: stop and ask the operator which folder to use with the agent's `ask_user_question` tool as one multiple-choice question. Put `Stop and inspect` first with a description beginning `Recommended:` and explaining why choosing the correct owning folder is required for a safe rename; include `Other` for a user-provided folder or clarification. Never pick one by directory order or file date; do not rename until a valid owning folder is explicitly selected. Any other, cancelled, unanswered, or unrecognized answer stops the run.
 - A folder that belongs to another issue key is NEVER renamed, even when it mentions `<old-key>` in passing. Only a folder that owns `<old-key>` is renamed.
 
 Record the resolved folder path as evidence: it is the folder the specification propagation step renames to `docs/specs/<new-key>/`.

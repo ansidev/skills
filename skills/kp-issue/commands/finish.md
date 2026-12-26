@@ -6,29 +6,31 @@ Use this skill ONLY when the user explicitly asks to finish a kanpal issue, afte
 
 ## Arguments
 
-Invocation: `/kp-issue finish --issue <issue-key> [--base <base-branch>] [--cancel] [--yes | -y]`
+Invocation: `/kp-issue finish [--issue | -i] <issue-key> [--base | -b] <base-branch> [--cancel] [--yes | -y]`
 
 | Argument            | Required                          | Value                                                |
 | ------------------- | --------------------------------- | ---------------------------------------------------- |
-| `--issue`           | always                            | `<issue-key>`, e.g. `KAN-10`                         |
-| `--base`            | only when `--cancel` is NOT given | `<base-branch>`, e.g. `develop` or `origin/develop`  |
+| `--issue` / `-i`    | always                            | `<issue-key>`, e.g. `KAN-10`                         |
+| `--base` / `-b`     | only when `--cancel` is NOT given | `<base-branch>`, e.g. `develop` or `origin/develop`  |
 | `--cancel`          | optional flag, takes no value     | when present, cancel the issue instead of merging it |
 | `--yes` / `-y`      | optional flag, takes no value     | when present, enable auto-approval if all required inputs are provided |
 
 Parsing rules:
 
 - Detect `--yes` and `-y` by presence anywhere in the invocation, independently of argument order. Set `AUTO_YES=true` if either `--yes` or `-y` appears anywhere; set `AUTO_YES=false` if neither appears.
-- Parse `<issue-key>` from the value token after `--issue` and `<base-branch>` from the value token after `--base`. Arguments may appear in any order; a flag is not a value.
+- Parse `<issue-key>` from the value token after either `--issue` or `-i` and `<base-branch>` from the value token after either `--base` or `-b`. Arguments may appear in any order; a flag is not a value.
 - `--cancel` is detected by its presence only. Set `IS_CANCEL=true` when given, otherwise `false`.
-- If `--issue` is missing or has no value, ask the user for the issue key (do not guess).
-- If `--cancel` is given, `--base` is ignored and not required.
-- If `--cancel` is not given and `--base` is missing or has no value, ask the user for the base branch (do not guess).
+- If `--issue` or `-i` is missing or has no value, ask the user for the issue key (do not guess).
+- If `--cancel` is given, `--base` and `-b` are ignored and not required.
+- If `--cancel` is not given and `--base` or `-b` is missing or has no value, ask the user for the base branch (do not guess).
 - Resolve missing required inputs before starting either workflow, even when `AUTO_YES=true`.
 - When `AUTO_YES=true` and all required inputs (`--issue`, and `--base` unless `--cancel`) are provided, state the plan and continue without calling `ask_user_question` for plan confirmation (Merge workflow step 1.1).
 - When `AUTO_YES=false`, ask the user to confirm the plan once before continuing (Merge workflow step 1.1).
 - Auto-approval only skips confirmation prompts. Missing information and unsafe states still require user input; `--yes` and `-y` never authorize the forced operations forbidden in Rule 6.
 
 ## Rules
+
+Every interactive confirmation gate in this workflow — plan confirmation, knowledge review, closure confirmation, and any user decision required by an unsafe state — MUST use the agent's `ask_user_question` tool as one multiple-choice question. Independently shape each question at the gate: put its recommended option first with a description beginning `Recommended:` and explaining why; include `Other` for user-provided input. A recognized approval advances only the corresponding gate. Other, cancellation, no answer, or an unrecognized answer does not advance it. For an unsafe state, ask one such structured question that names the state and offers the safe recommended action first; do not force the operation unless Rule 6 explicitly permits it. Missing required inputs are clarification requests, not confirmation gates: ask for the missing value and do not proceed until supplied. `AUTO_YES=true` keeps the documented no-prompt path and recorded pre-approval behavior when the required inputs are present; do not call `ask_user_question` for those auto-approved confirmations.
 
 1. MUST use available tools from `kanpal` MCP.
 2. Respond to the user in English only, regardless of the language the user writes in.
@@ -87,10 +89,10 @@ Run these steps in Merge workflow step 5 before writing any knowledge document:
 Knowledge is never written on unreviewed knowledge. After the draft knowledge exists (Merge workflow step 5):
 
 1. **`AUTO_YES=true`**: show the user the complete draft document (selected template, detected scope keywords, and full draft body) for visibility only, without calling `ask_user_question`. Record `Approve knowledge` as pre-approved (approver: user, timestamp, selected template, and scope keywords), then write the knowledge document without asking.
-2. **`AUTO_YES=false`**: show the user the complete draft document (selected template, detected scope, and the full draft body) and ask with `ask_user_question` (radio, `allowComment: true`) for exactly one of: `Approve knowledge`, `Revise knowledge`, `Reject knowledge`.
+2. **`AUTO_YES=false`**: show the user the complete draft document (selected template, detected scope, and the full draft body) and ask with `ask_user_question` (the agent's tool) as one multiple-choice question for exactly one of: `Approve knowledge`, `Revise knowledge`, `Reject knowledge`, or `Other` for user-provided input. Put the recommended `Approve knowledge` option first, with a description beginning `Recommended:` and explaining that approval allows the reviewed knowledge to be recorded. Only an explicit recognized `Approve knowledge` selection approves this gate; `Other`, cancellation, no answer, or an unrecognized answer does not.
 3. `Revise knowledge`: ask for the revisions, apply them, and show the draft again for another decision until the user chooses `Approve knowledge` or `Reject knowledge`.
 4. `Reject knowledge`: stop the closure. Do not write the document, do not change the issue status, and report that the issue stays unchanged (Cancel Closure of the process).
-5. `Approve knowledge`: record the approval (approver, timestamp, selected template, scope keywords) and write the knowledge document. Then ask a separate closure confirmation with `ask_user_question` (radio) before Merge workflow step 8: closing the issue is a separate closure confirmation, not part of the knowledge approval. If the user cancels that second step, stop without changing the status.
+5. `Approve knowledge`: record the approval (approver, timestamp, selected template, scope keywords) and write the knowledge document. Then ask a separate closure confirmation with the agent's `ask_user_question` tool as one multiple-choice question before Merge workflow step 8: closing the issue is a separate closure confirmation, not part of the knowledge approval. Put **Confirm closure** first, with a description beginning `Recommended:` and explaining why; include **Keep issue open** and `Other` for user-provided input. Only a recognized **Confirm closure** selection advances; any other, cancelled, unanswered, or unrecognized answer stops without changing status.
 6. Log both approvals with the issue key, decision, and timestamp in the run report so the audit trail exists; the issue stays unchanged if either step is missing.
 
 ## Lessons learned
@@ -129,7 +131,7 @@ Use `<issue-key>` and `<base-branch>` from the arguments. Ask only for values th
 The skill may be started from ANY directory (main checkout, the worktree, or elsewhere). Never rely on the current directory: resolve `<main-checkout>` and `<worktree-path>` in step 1, then run every git command with `git -C <worktree-path> ...` (issue branch work) or `git -C <main-checkout> ...` (base branch work and cleanup). Do not `cd`.
 
 1. Pre-flight:
-   1. State the plan: rebase and fast-forward merge `<issue-key>` onto `<base-branch>`, then clean up its worktree, branch and Herdr workspace. NEVER rebase or merge onto a guessed base. **`AUTO_YES=true`**: State the plan and continue without calling `ask_user_question` for plan confirmation. **`AUTO_YES=false`**: Ask the user to confirm the plan once before continuing.
+   1. State the plan: rebase and fast-forward merge `<issue-key>` onto `<base-branch>`, then clean up its worktree, branch and Herdr workspace. NEVER rebase or merge onto a guessed base. **`AUTO_YES=true`**: State the plan and continue without calling `ask_user_question` for plan confirmation. **`AUTO_YES=false`**: Ask with the agent's `ask_user_question` tool as one multiple-choice question. Put **Confirm plan** first with a description beginning `Recommended:` and explaining the verified base and planned closeout; include **Revise plan**, **Cancel**, and `Other` for user-provided input. Only a recognized **Confirm plan** selection proceeds; all other, cancelled, unanswered, or unrecognized answers stop before continuing.
    2. Resolve `<main-checkout>`: `git rev-parse --path-format=absolute --git-common-dir`, strip the trailing `/.git`. If the current directory is not inside a git repo, ask the user for the repo path.
    3. Call `kanpal_get_issue` with `{"key": "<issue-key>"}`. If not found, stop and say so. Read `id` (<issue-id>). If the status is already `done` or `cancelled`, run **Terminal-status verification** and stop; do not return an unqualified completion report.
    4. Resolve `<worktree-path>`: `git -C <main-checkout> worktree list --porcelain`, the `worktree <path>` block whose `branch refs/heads/<issue-key>` matches. If none is found, stop and report (if the branch exists without a worktree, ask the user).
