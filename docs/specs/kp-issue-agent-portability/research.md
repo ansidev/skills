@@ -6,15 +6,15 @@
 - **Key Findings**:
   - The skill has one shared dispatcher and five command workflows; command invocations currently use slash syntax as if universal.
   - `config.yaml` marks five legacy command skills installed, the dependency guide lists them, and existing contract tests require thin redirects; their files are missing from the current checkout.
-  - The outside-runtime test reuses a fixture that sets `TERM_PROGRAM=tern`, causing the adapter to report the Tern runtime instead of `outside`.
+  - The no-marker detection test reuses a fixture that sets `TERM_PROGRAM=tern`; after clearing those child-environment markers, the documented adapter result is `unknown` with `DETECT_FAILED`, not `outside`.
 
 ## Research Log
 
 ### Existing skill and test contracts
 - **Context**: Determine which existing files carry the behavior and where contract checks should live.
 - **Sources Consulted**: `skills/kp-issue/SKILL.md`; `skills/kp-issue/commands/{new,plan,start,finish,rename}.md`; `tests/test_issue_skills.py`; `docs/specs/ASK-29/requirements.md`; completed `docs/specs/ask-39-finish-auto-approval/`.
-- **Findings**: The dispatcher preserves the command and remaining input tokens. `config.yaml` lists five legacy command skill names as installed, while `docs/skill-dependencies.md` and existing tests expect all 16 local skill directories. The current checkout has only 11 skill directories, and the five missing `kp-issue-*` redirects account for the inventory gap. The outside-runtime test inherits Tern variables from its shared fixture. Confirmation flows are spread across `new`, `plan`, and `finish`; the `new` post-creation gate and its test currently prohibit Other, which conflicts with ASK-42. `start` has no confirmation gate.
-- **Implications**: Restore the five thin compatibility redirects, isolate the outside-runtime test by removing host-detection variables from its subprocess environment, and keep production host detection unchanged. Use one confirmation contract and preserve finish auto-approval.
+- **Findings**: The dispatcher preserves the command and remaining input tokens. `config.yaml` lists five legacy command skill names as installed, while `docs/skill-dependencies.md` and existing tests expect all 16 local skill directories. The current checkout has only 11 skill directories, and the five missing `kp-issue-*` redirects account for the inventory gap. The no-marker detection test inherits Tern variables from its shared fixture; the canonical runtime contract returns `unknown` with `DETECT_FAILED` when no supported marker is present. Confirmation flows are spread across `new`, `plan`, and `finish`; the `new` post-creation gate and its test currently prohibit Other, which conflicts with ASK-42. `start` has no confirmation gate.
+- **Implications**: Restore the five thin compatibility redirects, isolate the no-marker test by removing host-detection variables from its subprocess environment, assert the documented `unknown`/`DETECT_FAILED` outcome, and keep production host detection unchanged. Use one confirmation contract and preserve finish auto-approval.
 
 ### Portability and dependency assessment
 - **Context**: Check whether this work introduces technology, runtime, licensing, or external integration constraints.

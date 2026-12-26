@@ -3,7 +3,7 @@
 ## Overview
 This feature makes the existing `kp-issue` skill contract clear across supported agents. Users and agents will see each supported invocation form, configured legacy skill names will remain available as thin redirects, confirmation gates will specify a consistent question shape, and `finish` will document short aliases for issue and base arguments.
 
-The implementation remains in skill documents and repository contract tests. It restores the five configured legacy redirect files and isolates the outside-runtime test from inherited host markers; no production runtime behavior or dependency changes.
+The implementation remains in skill documents and repository contract tests. It restores the five configured legacy redirect files and isolates the no-marker host-detection test from inherited host markers, asserting the documented `unknown`/`DETECT_FAILED` result; no production runtime behavior or dependency changes.
 
 ### Goals
 - Document the supported agent-specific invocation forms and skill-loading rule.
@@ -24,7 +24,7 @@ The implementation remains in skill documents and repository contract tests. It 
 - The five configured legacy command redirects to the shared dispatcher.
 - Confirmation instructions in existing command workflows.
 - Finish short-alias documentation and parsing guidance.
-- Contract tests for these instructions, aliases, legacy redirects, and deterministic outside-runtime behavior.
+- Contract tests for these instructions, aliases, legacy redirects, and deterministic no-marker host-detection behavior.
 
 ### Out of Boundary
 - Host adapter implementation, Kanpal APIs, and runtime behavior.
@@ -47,7 +47,7 @@ The implementation remains in skill documents and repository contract tests. It 
 ## Architecture
 
 ### Existing Architecture Analysis
-The skill entrypoint routes the command token to one existing command document and passes all remaining tokens unchanged. `config.yaml` already installs five legacy command-skill names as compatibility entrypoints, and `docs/skill-dependencies.md` includes them in its 16-skill inventory. The current checkout lacks those five redirect files, while contract tests already require them. `tests/test_issue_skills.py` also exercises the host-runtime shell adapter; its outside-runtime case currently inherits a Tern environment from the shared test fixture.
+The skill entrypoint routes the command token to one existing command document and passes all remaining tokens unchanged. `config.yaml` already installs five legacy command-skill names as compatibility entrypoints, and `docs/skill-dependencies.md` includes them in its 16-skill inventory. The current checkout lacks those five redirect files, while contract tests already require them. `tests/test_issue_skills.py` also exercises the host-runtime shell adapter; its no-marker detection test inherits a Tern environment from the shared fixture and must isolate the child environment before checking the documented `unknown`/`DETECT_FAILED` result.
 
 ### Architecture Pattern & Boundary Map
 - **Selected pattern**: Update existing instruction contracts, restore configured thin compatibility redirects, and keep their contract tests deterministic.
@@ -75,7 +75,7 @@ The skill entrypoint routes the command token to one existing command document a
 - `skills/kp-issue-start/SKILL.md` — preserve the configured legacy `start` entrypoint as a thin redirect to the common command.
 - `skills/kp-issue-finish/SKILL.md` — preserve the configured legacy `finish` entrypoint as a thin redirect to the common command.
 - `skills/kp-issue-rename/SKILL.md` — preserve the configured legacy `rename` entrypoint as a thin redirect to the common command.
-- `tests/test_issue_skills.py` — assert invocation conventions, skill-loading guidance, compatibility redirects, confirmation shape across gates, finish aliases, unchanged routing/auto-approval, inventory parity, and isolated outside-runtime detection.
+- `tests/test_issue_skills.py` — assert invocation conventions, skill-loading guidance, compatibility redirects, confirmation shape across gates, finish aliases, unchanged routing/auto-approval, inventory parity, and no-marker detection behavior.
 
 `skills/kp-issue/commands/start.md` has no confirmation gate; requests for a missing key or specification selection are input/clarification paths and remain outside the confirmation contract unless they are rewritten as confirmation decisions.
 
@@ -139,4 +139,4 @@ Use the existing `tests/test_issue_skills.py` contract suite. Add or update focu
 - Both finish aliases, values in supported orderings, and `--cancel` base omission.
 - Existing dispatcher token forwarding and finish auto-approval behavior.
 - All five configured legacy redirects and dependency inventory parity.
-- The outside-runtime fixture removes Tern and Herdr Desktop detection variables before invoking the adapter, while production detection remains unchanged.
+- The no-marker fixture removes Tern and Herdr Desktop detection variables from the child environment, then verifies the documented `unknown`/`DETECT_FAILED` result; production detection remains unchanged.

@@ -12,10 +12,10 @@ People using `kp-issue` across Codex, OpenCode, Pi, omp, and other supported age
 - The completed `ask-39-finish-auto-approval` spec owns auto-approval behavior and is separate from this portability scope.
 
 ## Desired Outcome
-All `kp-issue` entry and command guidance names each agent's invocation convention, configured legacy command names remain thin redirects to the common dispatcher, every confirmation uses the portable multiple-choice contract, `finish` accepts `-i` and `-b`, and the repository checks pass with an isolated outside-runtime test environment.
+All `kp-issue` entry and command guidance names each agent's invocation convention, configured legacy command names remain thin redirects to the common dispatcher, every confirmation uses the portable multiple-choice contract, `finish` accepts `-i` and `-b`, and repository checks pass with a deterministic no-marker host-detection test that expects the adapter's documented `unknown`/`DETECT_FAILED` outcome.
 
 ## Approach
-Create one spec for the shared skill entrypoint, its five configured legacy compatibility redirects, command workflows, finish argument guidance, and contract tests. Keep command routing unchanged; restore only the existing thin redirects, clarify instructions, add aliases, and make the outside-runtime contract test independent of inherited host markers.
+Create one spec for the shared skill entrypoint, its five configured legacy compatibility redirects, command workflows, finish argument guidance, and contract tests. Keep command routing unchanged; restore only the existing thin redirects, clarify instructions, add aliases, and make the no-marker host-detection test independent of inherited host markers while checking the documented unknown-runtime error.
 
 ## Scope
 - **In**: agent-specific invocation metadata and instructions; the five configured legacy command skill redirects; portable confirmation-question requirements at every confirmation step; `-i`/`-b` aliases for `finish`; contract checks and deterministic runtime-test setup.
