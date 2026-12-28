@@ -114,7 +114,8 @@ If the issue is unassigned, call `kanpal_get_me` and then `kanpal_assign_issue` 
 1. Load and follow the complete `kiro-discovery` skill. Pass the issue title, description, and acceptance criteria as the user's idea. Follow its metadata-only scan, action-path classification, relevant context loading, clarification, approach comparison, and file-writing instructions.
 2. For Path C, D, or E, present the path and proposed direction/decomposition to the user and get explicit approval before proceeding. Use the agent's `ask_user_question` tool as one multiple-choice question: put the recommended direction first with a description beginning `Recommended:` that explains why; include an option to request a revision, an option to cancel, and `Other` for user-provided input. Incorporate requested revisions and repeat the same structured question until the user explicitly selects the recommended direction. Other, cancellation, no answer, or an unrecognized answer does not approve the direction. Although standalone `kiro-discovery` suggests a next command and stops, this issue-planning workflow continues into spec initialization and generation after the user approves the discovery direction.
 3. For Path A or B, follow `kiro-discovery`'s recommendation. Do not create a duplicate spec or move the issue to `todo` unless the existing-spec update or direct-work decision results in a complete, approved requirements/design/tasks set appropriate to this issue.
-4. Use `docs/specs/<feature>/brief.md` (and `docs/steering/roadmap.md` for multi-spec paths) written by discovery as the source for the next phase. Verify discovery files exist and read them back before continuing.
+4. Use `.kiro/specs/<feature>/brief.md` (and `.kiro/steering/roadmap.md` for multi-spec paths) written by discovery as the source for the next phase. Verify discovery files exist and read them back before continuing.
+5. If the issue's spec is still located under `docs/specs/<feature>/`, move it into the issue worktree's `.kiro/specs/` directory before use: run `git mv docs/specs/<feature> .kiro/specs/<feature>` (preserving the folder name) and apply the same move for any matching `docs/steering/` files. If the `git mv` fails or the destination already exists, stop and report the error; do not continue planning from the legacy `docs/specs/` path. When no `docs/specs/` spec exists for the issue, proceed with `.kiro/specs/` without error.
 
 ### 6. Generate and get approval for the specification
 
@@ -131,8 +132,8 @@ Follow the matching Kiro skills in order. Never use an automatic `-y` or `--auto
 
 Before changing issue status, inspect the worktree directly and verify for every spec required by the approved discovery:
 
-- `brief.md` exists for each new spec created by discovery (and roadmap exists for Path D/E when required).
-- `spec.json`, `requirements.md`, `design.md`, and `tasks.md` all exist and are readable.
+- `brief.md` exists for each new spec created by discovery under `.kiro/specs/<feature>/` (and roadmap exists for Path D/E when required under `.kiro/steering/`).
+- `spec.json`, `requirements.md`, `design.md`, and `tasks.md` all exist under `.kiro/specs/<feature>/` and are readable.
 - `spec.json` has `approvals.requirements.generated: true` and `approved: true`, `approvals.design.generated: true` and `approved: true`, and `approvals.tasks.generated: true` and `approved: true`.
 - The spec metadata phase indicates tasks are generated (or a later valid phase).
 - Requirements, design, and task review gates completed; task coverage and sanity review passed.
