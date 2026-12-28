@@ -10,7 +10,7 @@
   - _Boundary: InventoryAndSafetyGate_
   - _Requirements: 1.3, 2.3, 4.1_
 
-- [ ] 1.2 Verify candidate folders are safe to move with Git history
+- [x] 1.2 Verify candidate folders are safe to move with Git history
   - Confirm each candidate folder is tracked and contains no symlinks, submodules, nested repositories, or ignored/untracked payload that would be left behind.
   - Confirm no `.kiro/specs/<same-folder>` destination already exists for any movable folder.
   - Observable completion: a safety report lists every unsafe folder and reason, and every remaining folder is cleared for `git mv`.
