@@ -283,7 +283,7 @@ exit 1''')
         workspace = created["data"]["workspace_id"]
         text = (SKILLS / "kp-issue" / "commands" / "start.md").read_text()
         command = next(line.strip() for line in text.splitlines() if line.strip().startswith("bash <skill-directory>/lib/host-runtime agent-start"))
-        command = command.replace("<skill-directory>", str(SKILLS / "kp-issue"))
+        command = command.replace("<skill-directory>", shlex.quote(str(SKILLS / "kp-issue")))
         command = command.replace("<issue-key>", "KP-7").replace("<workspace-id>", workspace)
         completed = subprocess.run(shlex.split(command), env=env, cwd=str(repo), text=True, capture_output=True)
         self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
