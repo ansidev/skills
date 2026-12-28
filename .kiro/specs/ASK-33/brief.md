@@ -93,7 +93,7 @@ once consumers point at `lib/host-runtime`.
     `skills/kp-issue-*/scripts/script.sh`, and `skills/lib/`.
   - Path reference updates in kept `skills/kp-issue-*/SKILL.md` files,
     `AGENTS.md`, `docs/host-runtime.md`, and affected tests.
-  - `docs/specs/ASK-33/` (this brief and generated spec documents).
+  - `.kiro/specs/ASK-33/` (this brief and generated spec documents).
 - **Out**:
   - Removing or rewriting the `skills/kp-issue-<command>/` skill directories.
   - Changing host-runtime adapter behavior or adding operations.
@@ -138,4 +138,4 @@ once consumers point at `lib/host-runtime`.
 - Preserve existing skill frontmatter keys and Markdown style.
 - `AGENTS.md` currently says each skill vendors its own `lib/` copy; the brief
   direction changes that convention and the update must be reflected there.
-- Spec folder is `docs/specs/ASK-33/`.
+- Spec folder is `.kiro/specs/ASK-33/`.

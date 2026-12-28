@@ -46,7 +46,7 @@
   - _Depends: 2.1, 2.2, 2.3_
 
 - [x] 3.2 Confirm scope containment
-  - `git status --short` shows changes only in `skills/kp-issue/commands/rename.md`, `tests/test_issue_skills.py`, `tests/test_host_runtime.py`, and `docs/specs/ASK-36/`
+  - `git status --short` shows changes only in `skills/kp-issue/commands/rename.md`, `tests/test_issue_skills.py`, `tests/test_host_runtime.py`, and `.kiro/specs/ASK-36/`
   - Done when no change touches `skills/kp-issue-rename/`, `config.yaml`, `AGENTS.md`, `docs/skill-dependencies.md`, or `README.md`
   - _Requirements: 5.1, 5.2_
   - _Depends: 3.1_

@@ -155,7 +155,7 @@ encode exactly these commands and stop conditions.
   verification stamp.
 - `tests/test_issue_skills.py` (modify): static contract tests for the skill
   text, config registration, and dependency documentation entries.
-- `docs/specs/wt-github-pr/**` (create): `brief.md`, `requirements.md`,
+- `.kiro/specs/wt-github-pr/**` (create): `brief.md`, `requirements.md`,
   `research.md`, `design.md`, `tasks.md`, `spec.json`.
 
 ## Components and interfaces

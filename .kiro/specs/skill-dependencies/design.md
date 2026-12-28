@@ -204,7 +204,7 @@ Each entry: **Symptom → Cause → Resolution**.
 - `README.md` — add one short `### Skill dependencies` subsection at the end of `## Manage skills` (after the `install`/`uninstall` command block, before `## Skill desired state`), containing one sentence and a relative link to `docs/skill-dependencies.md`, so the link sits inside the section that covers installing and managing skills (Requirement 1.2). All existing lines are preserved verbatim; the change is additive only.
 - `AGENTS.md` — extend the existing `docs/` layout bullet (line 13) or add one bullet in `## Layout` linking `docs/skill-dependencies.md`; keep the existing `docs/host-runtime.md` reference intact.
 
-`docs/specs/skill-dependencies/` (this spec) is a byproduct of the workflow, not part of the feature's deliverable surface, but it ships in the same change.
+`.kiro/specs/skill-dependencies/` (this spec) is a byproduct of the workflow, not part of the feature's deliverable surface, but it ships in the same change.
 
 ## Requirements Traceability
 

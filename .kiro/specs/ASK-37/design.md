@@ -191,7 +191,7 @@ touched. Canonical scripts resolve their own directory, so no path inside
 - Final verification: `python3 -m unittest discover -s tests -p 'test_*.py'`,
   plus scope check via `git status --short` confirming no changes outside the
   five legacy `SKILL.md` files, deleted legacy `lib/`/`scripts/`, tests, and
-  `docs/specs/ASK-37/`.
+  `.kiro/specs/ASK-37/`.
 
 ## Risks & Mitigations
 

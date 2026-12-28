@@ -46,7 +46,7 @@ maintainers running the test suite.
 - Start/finish contract assertions and adapter/script tests in
   `tests/test_issue_skills.py`, plus the migrated-command invocation sample in
   `tests/test_host_runtime.py`.
-- Spec records under `docs/specs/ASK-35/`.
+- Spec records under `.kiro/specs/ASK-35/`.
 
 ### Out of Boundary
 
@@ -131,7 +131,7 @@ graph LR
 
 ### New Files
 
-- `docs/specs/ASK-35/brief.md`, `requirements.md`, `design.md`, `research.md`,
+- `.kiro/specs/ASK-35/brief.md`, `requirements.md`, `design.md`, `research.md`,
   `tasks.md`, `spec.json` — this specification.
 
 ## Requirements Traceability

@@ -212,7 +212,7 @@ expected unimplemented scope and are fully mapped above.
 
 ## Gap Re-validation (kiro-validate-loop, 2026-12-24)
 
-- Working tree checked fresh: only `docs/specs/ASK-33/` is untracked; no
+- Working tree checked fresh: only `.kiro/specs/ASK-33/` is untracked; no
   implementation files exist (`skills/kp-issue/` absent; `skills/lib/` and
   per-skill `lib/`/`scripts/` copies still present). Codebase state matches the
   gap analysis above.

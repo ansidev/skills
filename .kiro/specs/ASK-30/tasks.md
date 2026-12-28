@@ -16,7 +16,7 @@ skill contract exists; the skill test (task 4.3) is independent of the adapter
 tests (4.1, 4.2), which share `tests/test_host_runtime.py` and run sequentially.
 Task 5 is the acceptance gate.
 
-Spec: `docs/specs/ASK-30/` — `brief.md`, `requirements.md`, `design.md`,
+Spec: `.kiro/specs/ASK-30/` — `brief.md`, `requirements.md`, `design.md`,
 `research.md`.
 
 ## Tasks

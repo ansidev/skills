@@ -57,7 +57,7 @@ test and documentation references:
   step 10; matching branch name in step 11.
 - `tests/test_issue_skills.py` (modify): exit-gate regression assertion.
 - `docs/skill-dependencies.md` (modify): `kp-issue-plan` dependency phrase.
-- `docs/specs/ASK-29/**` (create): this specification set.
+- `.kiro/specs/ASK-29/**` (create): this specification set.
 
 ## Components and interfaces
 

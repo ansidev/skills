@@ -80,7 +80,7 @@ code to integrate.
   matching the file's existing `SKILL.md` text-assertion section, and also
   assert the `config.yaml` registration and `docs/skill-dependencies.md`
   parity entries (7.1–7.3).
-- **Spec location.** `docs/specs/wt-github-pr/` following the slug convention
+- **Spec location.** `.kiro/specs/wt-github-pr/` following the slug convention
   of `docs/specs/skill-dependencies/`.
 
 ## Risks

@@ -83,7 +83,7 @@ the issue goal that canonical subcommand instructions live under
   - `skills/kp-issue/commands/new.md` and `skills/kp-issue/commands/plan.md`.
   - `tests/test_issue_skills.py` new/plan behavioral tests.
   - `tests/test_kp_issue_plan_zoxide.py`.
-  - `docs/specs/ASK-34/` (this brief and generated spec documents).
+  - `.kiro/specs/ASK-34/` (this brief and generated spec documents).
 - **Out**:
   - Deleting or editing legacy `skills/kp-issue-{new,plan}/` directories
     (ASK-37).

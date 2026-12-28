@@ -123,7 +123,7 @@ would become issue-key-semantic instead of host-lifecycle-shaped.
   - Tests: host-runtime contract tests for the new ops and the vendored copies
     list, and skill behavior/script-wrapper tests following existing unittest
     helpers.
-  - `docs/specs/ASK-30/` (this brief and the generated spec documents).
+  - `.kiro/specs/ASK-30/` (this brief and the generated spec documents).
 - **Out**:
   - Rewriting commit messages or git history.
   - Renumbering other stale keys repo-wide.
@@ -180,5 +180,5 @@ would become issue-key-semantic instead of host-lifecycle-shaped.
 - Repository tests (`python3 -m unittest discover -s tests -p 'test_*.py'`) and
   `skill-manager-cli apply --dry-run` must pass.
 - Preserve existing `kp-issue-*` frontmatter keys and Markdown style.
-- Spec folder for this issue is `docs/specs/ASK-30/` (the current `ASK-<N>`
+- Spec folder for this issue is `.kiro/specs/ASK-30/` (the current `ASK-<N>`
   convention).

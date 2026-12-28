@@ -59,7 +59,7 @@ implementation and review are mechanical.
   `kp-issue-rename`.
 - Tests for the new ops, the synced copies, the skill document, and the script
   wrapper.
-- `docs/specs/ASK-30/`.
+- `.kiro/specs/ASK-30/`.
 
 ### Out of Boundary
 

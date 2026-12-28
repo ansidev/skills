@@ -6,7 +6,7 @@ Deliver `docs/skill-dependencies.md` — one prerequisite reference covering all
 
 All content tasks append to the same single file. Ordering is enforced rather than file locking: tasks run in sequence, each owns named sections, and no task rewrites or reorders content another task owns. No content task is marked `(P)`; only the two link edits on separate files are.
 
-Spec: `docs/specs/skill-dependencies/` — `requirements.md`, `design.md`, `research.md`, `brief.md`.
+Spec: `.kiro/specs/skill-dependencies/` — `requirements.md`, `design.md`, `research.md`, `brief.md`.
 
 ## Tasks
 

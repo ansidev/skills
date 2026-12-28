@@ -31,7 +31,7 @@
 
 - [x] 3. Verify migrated workflows and suite
   - Run `python3 -m unittest tests.test_issue_skills tests.test_host_runtime` and then `python3 -m unittest discover -s tests -p 'test_*.py'`.
-  - Confirm no spec file was written outside `docs/specs/ASK-35/` and legacy skill directories, `config.yaml`, and docs are unchanged.
+  - Confirm no spec file was written outside `.kiro/specs/ASK-35/` and legacy skill directories, `config.yaml`, and docs are unchanged.
   - Done when both affected modules and the full suite pass with fresh output.
   - _Boundary: BehavioralTests_
   - _Depends: 2.1_

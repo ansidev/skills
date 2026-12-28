@@ -43,7 +43,7 @@ change from disturbing the structures other documents and tests depend on.
 - The text of the `kp-issue-start` record in `docs/skill-dependencies.md`: matrix
   row, §3 section, one Known-gaps row, one Known-gaps subsection, one
   troubleshooting entry, one rule citation, and the verification stamp.
-- The specification artifacts under `docs/specs/ASK-28/`.
+- The specification artifacts under `.kiro/specs/ASK-28/`.
 
 ### Out of Boundary
 
@@ -254,12 +254,12 @@ Trace: Requirement 8.1, 8.2, 8.3.
 
 | File | Responsibility |
 |---|---|
-| `docs/specs/ASK-28/brief.md` | Discovery record: problem, current state, approach, scope. |
-| `docs/specs/ASK-28/requirements.md` | 9 requirements, EARS acceptance criteria. |
-| `docs/specs/ASK-28/design.md` | This document: exact replacement contracts. |
-| `docs/specs/ASK-28/research.md` | Grounding evidence and decisions. |
-| `docs/specs/ASK-28/tasks.md` | Implementation plan. |
-| `docs/specs/ASK-28/spec.json` | Phase and approval metadata. |
+| `.kiro/specs/ASK-28/brief.md` | Discovery record: problem, current state, approach, scope. |
+| `.kiro/specs/ASK-28/requirements.md` | 9 requirements, EARS acceptance criteria. |
+| `.kiro/specs/ASK-28/design.md` | This document: exact replacement contracts. |
+| `.kiro/specs/ASK-28/research.md` | Grounding evidence and decisions. |
+| `.kiro/specs/ASK-28/tasks.md` | Implementation plan. |
+| `.kiro/specs/ASK-28/spec.json` | Phase and approval metadata. |
 
 No file is deleted or moved.
 

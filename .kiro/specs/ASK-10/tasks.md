@@ -37,7 +37,7 @@
 
 **Tech Stack:** Bash, Python 3 standard-library JSON parser, Python `unittest`.
 
-**Spec:** `docs/specs/ASK-10/design.md`
+**Spec:** `.kiro/specs/ASK-10/design.md`
 
 ## Global Constraints
 
@@ -109,7 +109,7 @@ Expected: exit 0.
 - [x] **Step 4: Commit**
 
 ```bash
-git add docs/specs/ASK-10 docs/superpowers/plans/2026-11-04-ask-10-workspace-parsing.md tests/test_host_runtime.py skills/lib/host-runtime.sh skills/kp-issue-start/lib/host-runtime.sh skills/kp-issue-finish/lib/host-runtime.sh
+git add .kiro/specs/ASK-10 docs/superpowers/plans/2026-11-04-ask-10-workspace-parsing.md tests/test_host_runtime.py skills/lib/host-runtime.sh skills/kp-issue-start/lib/host-runtime.sh skills/kp-issue-finish/lib/host-runtime.sh
 git commit -m "fix(ASK-10): parse nested Herdr workspace paths"
 ```
 

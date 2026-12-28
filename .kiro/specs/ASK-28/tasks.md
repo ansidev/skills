@@ -6,7 +6,7 @@ Remove every live `spec-driven-development` claim from `skills/kp-issue-start/SK
 
 Ordering matters in two ways. The workflow contract is rewritten first so the reference document describes something that already exists. The stamp is refreshed last, after every claim it attests is in its final form. Tasks 1–3 touch the same files sequentially and are not `(P)`; no task rewrites content another task owns.
 
-Spec: `docs/specs/ASK-28/` — `requirements.md`, `design.md`, `research.md`, `brief.md`.
+Spec: `.kiro/specs/ASK-28/` — `requirements.md`, `design.md`, `research.md`, `brief.md`.
 
 ## Tasks
 

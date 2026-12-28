@@ -19,7 +19,7 @@ no external research). Findings:
 
 ## Design decisions
 
-- Keep the spec in `docs/specs/ASK-29/` per the recent per-issue convention.
+- Keep the spec in `.kiro/specs/ASK-29/` per the recent per-issue convention.
 - Do not touch `docs/specs/ASK-15/**` (explicitly out of scope).
 - Keep the description wording factual: planning via `kp-issue-plan`, spec in
   the isolated worktree, implementation `kp-issue-start` only after approval.

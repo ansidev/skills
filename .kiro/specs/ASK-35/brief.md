@@ -94,7 +94,7 @@ the issue goal that canonical subcommand instructions live under
     `skills/kp-issue/commands/finish.md`.
   - `tests/test_issue_skills.py` start/finish behavioral tests.
   - `tests/test_host_runtime.py` migrated-command invocation sample.
-  - `docs/specs/ASK-35/` (this brief and generated spec documents).
+  - `.kiro/specs/ASK-35/` (this brief and generated spec documents).
 - **Out**:
   - Deleting or editing legacy `skills/kp-issue-{start,finish}/` directories
     (ASK-37).

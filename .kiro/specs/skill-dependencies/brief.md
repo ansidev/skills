@@ -51,7 +51,7 @@ Rejected (by explicit non-goal): a generated or validated dependency matrix, e.g
 
 - **Extends**: none. This is a new documentation boundary; no existing spec owns it.
 - **Adjacent**: `docs/specs/ASK-3/`, `ASK-4/`, `ASK-5/` (host-runtime integration and its documentation), `docs/specs/ASK-14/` (metadata-driven skill uninstall — it changes install-state machinery, this document only reports today's states), `docs/specs/ASK-8/` (`kp-issue-finish` closeout verification).
-- **Preserved, not reused**: `docs/specs/ASK-6/` is a stale spec for unrelated work ("Pi hook reporting blocked state to Herdr on ask_user_question"). It stays untouched; this work lives in the feature-named directory `docs/specs/skill-dependencies/`.
+- **Preserved, not reused**: `docs/specs/ASK-6/` is a stale spec for unrelated work ("Pi hook reporting blocked state to Herdr on ask_user_question"). It stays untouched; this work lives in the feature-named directory `.kiro/specs/skill-dependencies/`.
 
 ## Constraints
 

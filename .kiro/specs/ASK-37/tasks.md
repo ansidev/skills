@@ -37,7 +37,7 @@
 
 - [x] 3.3 Verify full suite and scope containment
   - Run `python3 -m unittest discover -s tests -p 'test_*.py'`
-  - Confirm `git status --short` shows only the five legacy `SKILL.md` files, deleted legacy `lib/` and `scripts/` entries, the two test modules, and `docs/specs/ASK-37/`
+  - Confirm `git status --short` shows only the five legacy `SKILL.md` files, deleted legacy `lib/` and `scripts/` entries, the two test modules, and `.kiro/specs/ASK-37/`
   - Confirm `config.yaml`, active docs, historical `docs/specs/`, `skills/kp-issue/**`, and the five legacy directories remain unchanged/present
   - Done when the suite exits 0 and the status contains no out-of-scope paths
   - _Boundary: verification_

@@ -39,7 +39,7 @@ unified syntax and bundled `kp-issue` asset paths instead of legacy entrypoints.
   `skills/kp-issue/commands/plan.md`.
 - New/plan contract assertions and plan adapter/import tests in
   `tests/test_issue_skills.py` and `tests/test_kp_issue_plan_zoxide.py`.
-- Spec records under `docs/specs/ASK-34/`.
+- Spec records under `.kiro/specs/ASK-34/`.
 
 ### Out of Boundary
 
@@ -120,7 +120,7 @@ graph LR
 
 ### New Files
 
-- `docs/specs/ASK-34/brief.md`, `requirements.md`, `design.md`, `research.md`,
+- `.kiro/specs/ASK-34/brief.md`, `requirements.md`, `design.md`, `research.md`,
   `tasks.md`, `spec.json` — this specification.
 
 ## Requirements Traceability

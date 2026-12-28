@@ -36,7 +36,7 @@
   - _Requirements: 1.1, 4.1_
 
 - [ ] 3. Self-referential path updates
-- [ ] 3.1 Update only same-folder `docs/specs/` literals inside moved markdown files
+- [x] 3.1 Update only same-folder `docs/specs/` literals inside moved markdown files
   - For each moved folder with self-references, replace boundary-aware `docs/specs/<same-folder>` literals with `.kiro/specs/<same-folder>` only under `.kiro/specs/<same-folder>/`.
   - Use an exact folder-name match with a boundary check so `ASK-3` does not match inside `ASK-30` or `ASK-33`.
   - Do not edit `spec.json` schema fields, cross-spec references, historical narrative, or missing-folder references.
