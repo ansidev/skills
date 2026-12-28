@@ -3,7 +3,7 @@
 ## Task Format Template
 
 - [ ] 1. Migration safety inventory
-- [ ] 1.1 Enumerate the legacy and canonical spec trees and build the authoritative move plan
+- [x] 1.1 Enumerate the legacy and canonical spec trees and build the authoritative move plan
   - List every `docs/specs/*` folder and every existing `.kiro/specs/*` destination.
   - Classify each source folder as movable, skipped, or deferred with a reason; do not mutate files.
   - Observable completion: the plan accounts for all 28 current `docs/specs/` folders and names any skip/defer reason before any move runs.
