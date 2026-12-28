@@ -35,6 +35,147 @@ Rules that are part of the contract:
 - Tern uses git-native worktree operations. Host workspace and agent operations
   return `RUNTIME_UNSUPPORTED` until Tern provides those capabilities.
 
+## wsm-backed contract
+
+The sections below define the target contract for running host-runtime
+operations through the `wsm` CLI (v0.0.0 observed surface) instead of calling
+host binaries directly. They describe the contract the adapter must satisfy
+after the wsm migration; the per-runtime tables under "Operations and command
+mappings" continue to describe the current implementation until that migration
+lands. Nothing in this section changes runtime behavior by itself.
+
+### wsm tool selection
+
+Once a runtime is detected, wsm-backed operations invoke `wsm` with a fixed
+`--tool` value derived only from the detection result (or explicit adapter
+configuration). The mapping is total and never falls back to another host:
+
+| Detected runtime | wsm invocation |
+|---|---|
+| `herdr-tui`, `herdr-desktop` | `wsm --tool herdr …` |
+| `tern` | `wsm --tool tern …` |
+| `outside` | no wsm call; the existing outside path is unchanged |
+| `unknown` / detection failure | no wsm call; the existing `unknown`/`DETECT_FAILED` outcome is returned |
+
+- Selection never probes another host's state to pick a tool.
+- `--host` and `--namespace` are fixed by adapter configuration, not supplied
+  per call by callers.
+- If the `wsm` binary is absent for a wsm-backed runtime, the operation fails
+  with `WSM_FAILED`; there is no silent fallback to host-native commands except
+  inside the documented agent-operations bridge.
+
+### Identifier model
+
+wsm identifies objects by a `ref` object
+`{host, namespace, native_id}`; `native_id` is already scope-qualified by the
+tool (observed herdr forms: `wMS` for a space, `wMS:t1` for a tab,
+`wMS:p1` for a pane). The adapter contract is:
+
+- Caller-facing IDs (`workspace_id`, terminal/pane addresses) are the wsm
+  `native_id` values verbatim. Callers never see or construct `ref.host` or
+  `ref.namespace`.
+- Operations that address an object by target accept the
+  `<kind>:<native_id>` form with `kind` ∈ `space`, `tab`, `pane`
+  (e.g. `wsm rename space:wMS New-Label`, `wsm close pane:wMS:p1`).
+- Lookup-style operations (`workspace-lookup`, `workspace-get`,
+  `planning-context`) accept a bare `native_id` or the workspace label.
+- Spaces, tabs, and panes created for an issue are named with the issue key
+  (`<ISSUE-KEY>`, e.g. `ASK-43`), preserving the existing naming convention.
+- Tern pane `native_id` format is provisional in this contract; the
+  implementation must verify it with `wsm list --tool tern --json` before
+  locking examples.
+
+### Operation dispositions
+
+Every adapter op has exactly one disposition per wsm tool family. The
+vocabulary is fixed: `wsm:<command>` (backed by a wsm command and listed
+capability), `bridge:<path>` (transitional adapter-owned host-native path),
+`refuse:<CODE>` (typed refusal), `n/a` (adapter-internal; no host call).
+
+| Op | `--tool herdr` | `--tool tern` |
+|---|---|---|
+| `detect` | n/a — env/probe detection, unchanged | n/a |
+| `worktree-create` | git/worktrunk for the repo worktree; `wsm new space <ISSUE-KEY> --dir <worktree_path>` for the host workspace | same |
+| `worktree-lookup` | git/worktrunk lookup; `wsm list --json` matched by checkout dir/name to resolve `workspace_id` | same |
+| `worktree-rename` | git/worktrunk rename; `wsm rename space:<native_id> <new-key>` when the space exists | same |
+| `worktree-remove` | git/worktrunk remove; `wsm close space:<native_id>` for the host workspace | same |
+| `workspace-lookup` | `wsm list --json` filtered by `native_id`/name | same |
+| `workspace-get` | `wsm list --json` + filter — composite; wsm has no dedicated get | same |
+| `workspace-rename` | `wsm rename space:<native_id> <name>` | same |
+| `workspace-close` | `wsm close space:<native_id>` | same |
+| `planning-context` | `wsm list --json` for workspace/pane state; agent busy detail requires the `agent_status` capability | `agent_status` absent → agent-level busy fields report `unknown`; workspace/pane state still resolved from `list` |
+| `agent-start` | `bridge:` herdr native launch (TRANSITIONAL) | `bridge:` tern native launch (TRANSITIONAL) |
+| `agent-prompt` | `bridge:` herdr/hc native send (TRANSITIONAL) | `bridge:` tern native send (TRANSITIONAL) |
+
+Composite and partial coverage, explicitly:
+
+- `workspace-get` is a `wsm list` + client-side filter composite, not a
+  dedicated wsm command; the contract fixes the filter semantics so
+  implementations agree on `found`/`not_found`.
+- `planning-context` on `tern` is partial: without `agent_status`, agent-busy
+  detail degrades to `unknown` rather than refusing the whole op.
+- `worktree-create`/`lookup`/`rename`/`remove` keep git/worktrunk as the
+  authority for the repository worktree; wsm only manages the host workspace
+  half. Git failure refuses the op before any wsm call.
+
+Worked examples (herdr tool; tern identical except `--tool tern`):
+
+```bash
+# create the host workspace for an issue worktree
+wsm --tool herdr --json new space ASK-43 --dir /path/to/worktrees/skills/ASK-43
+
+# resolve a workspace id
+wsm --tool herdr --json list            # find ref.native_id == "wMS"
+
+# rename / close by target
+wsm --tool herdr --json rename space:wMS ASK-44
+wsm --tool herdr --json close space:wMS
+
+# planning-context pane state
+wsm --tool herdr --json list            # tabs[].layout panes carry surface.status
+```
+
+Note: `wsm split`'s `--dir` flag means split *direction* (`row`/`column`), not
+a working directory — do not confuse it with `new space|tab --dir`.
+
+### wsm capabilities matrix
+
+Observed against wsm v0.0.0 via `wsm capabilities --json`. This matrix is
+version-sensitive; re-verify on wsm upgrades.
+
+| Capability | `herdr` | `tern` |
+|---|---|---|
+| `agent_status` | yes | no |
+| `close` | yes | yes |
+| `create_space` | yes | yes |
+| `create_tab` | yes | yes |
+| `floating_panes` | no | yes |
+| `focus` | yes | yes |
+| `namespaces` | yes | no |
+| `rename` | yes | yes |
+| `split` | yes | yes |
+| `subscribe` | yes | yes |
+
+When an operation requires a capability the selected tool lacks, the adapter
+returns `RUNTIME_UNSUPPORTED` (or the documented partial degradation, as for
+`planning-context` on `tern`).
+
+### Agent operations bridge (transitional)
+
+wsm v0.0.0 exposes no agent launch or prompt-send capability, so
+`agent-start` and `agent-prompt` remain `bridge:` dispositions: the adapter
+invokes the detected host's own native commands (the same `herdr`/`hc` paths
+the current implementation uses for `herdr-tui`/`herdr-desktop`, and the tern
+equivalents for `tern`).
+
+- The bridge may only call the detected runtime's own host commands; it must
+  never substitute another host's binaries.
+- The bridge is TRANSITIONAL. Removal condition: wsm reports an agent
+  launch/send capability in `wsm capabilities` output; at that point the
+  dispositions change to `wsm:<command>` and the bridge code is deleted.
+- If neither wsm nor the host bridge can perform the operation for the
+  detected runtime, the adapter returns `RUNTIME_UNSUPPORTED`.
+
 ## The envelope contract
 
 Every invocation prints exactly one JSON line on stdout:
@@ -120,6 +261,7 @@ or a wrong-host command.
 | Code | Meaning | Caller guidance |
 |---|---|---|
 | `DETECT_FAILED` | host signals are contradictory or incomplete | stop and report the message; never fall back to another host's commands |
+| `WSM_FAILED` | a `wsm` invocation failed: non-zero exit, malformed JSON output, or a missing expected field | report the embedded redacted diagnostic; do not retry blindly and do not fall back to another host's commands |
 | `INVALID_ARGS` | unknown op, unknown option, or a required option is missing | fix the invocation |
 | `RUNTIME_UNSUPPORTED` | this runtime deliberately does not implement the op | report it and use the documented alternative |
 | `WORKTREE_CREATE_FAILED` | `git worktree add` / `wt switch` / `herdr worktree create` failed | report the embedded message; the worktree HARD RULE means you stop, not fall back to the main checkout |
@@ -165,6 +307,14 @@ or a wrong-host command.
   target with a confirmed delivery result.
 - **No inference.** The base branch is always caller-supplied; IDs (pane,
   workspace, terminal) are always read from command output, never assumed.
+- **wsm boundary.** Under the wsm-backed contract, git/worktrunk remain the
+  sole authority for repository worktree create/remove/rename; wsm manages
+  only the host workspace half. wsm stderr and diagnostics pass through the
+  same `hr_diagnostic` redaction and truncation as host-command output.
+- **wsm close policy.** `wsm close` is invoked without `--force` unless the
+  operation being replaced already performed an unconditional close; a
+  confirmation-blocking close surfaces as `WSM_FAILED`, never as a silent
+  forced close.
 - **Repo workspace grouping.** TUI worktree workspaces are created/opened
   with `herdr worktree create`/`worktree open` under the parent repository's
   workspace id; the adapter never falls back to `herdr workspace create`,
@@ -208,12 +358,21 @@ the only place runtime ids are selected per op).
    full lifecycle per op with stubbed host binaries and call-log assertions
    on the exact commands, and the refusal paths. A runtime that fails these
    tests does not ship.
-6. **Document it here**: add the runtime to the detection table, both op
-   tables, and the capabilities matrix, and list any new error codes.
+6. **Register the wsm tool**: the runtime's host must be a registered `wsm`
+   tool (`wsm tool list`) exposing the capabilities the ops need; map the
+   detected runtime id to its `--tool` value in the wsm tool-selection table.
+   Ops wsm cannot cover keep `bridge:` or `refuse:` dispositions — never a
+   silent host-native fallback outside the agent-operations bridge.
+7. **Document it here**: add the runtime to the detection table, both op
+   tables, the wsm capabilities matrix, and the error codes, and list any new
+   error codes.
 
 ### Checklist for a new adapter
 
 - [ ] runtime id added to `hr_detect_runtime` with an actionable ambiguous-state error
+- [ ] runtime mapped to a `wsm --tool` value (or explicitly excluded from wsm-backed ops)
+- [ ] wsm capabilities for the tool recorded in the capabilities matrix; missing capabilities have typed outcomes
+- [ ] identifier format (`native_id` shapes for space/tab/pane) verified against `wsm list --tool <tool> --json`
 - [ ] `hr_<op>_<runtime>` for every supported op; refusals for the rest
 - [ ] `hr_run` dispatch arms with argument validation
 - [ ] contract + behavior tests with stubbed binaries and call-log assertions
