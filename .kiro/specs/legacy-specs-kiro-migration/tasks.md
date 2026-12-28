@@ -18,7 +18,7 @@
   - _Requirements: 1.3, 2.3, 4.1_
 
 - [ ] 2. History-preserving spec tree moves
-- [ ] 2.1 Move every approved folder into `.kiro/specs/` without changing names or bytes
+- [x] 2.1 Move every approved folder into `.kiro/specs/` without changing names or bytes
   - For each folder in the approved move list, relocate `docs/specs/<folder>/` to `.kiro/specs/<folder>/` using Git rename semantics.
   - Preserve folder names exactly; do not normalize `spec.json`, backfill missing files, or edit content during the move.
   - If any move fails, stop the batch and report the folders already moved instead of guessing rollback.
