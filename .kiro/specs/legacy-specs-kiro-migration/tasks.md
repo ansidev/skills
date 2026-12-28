@@ -52,7 +52,7 @@
   - _Depends: 3.1_
   - _Requirements: 3.2_
 
-- [ ] 4. Verification and migration report
+- [x] 4. Verification and migration report
 - [x] 4.1 Run repository tests and classify remaining legacy path references
   - Run `python3 -m unittest discover -s tests -p 'test_*.py'` in the issue worktree.
   - Sweep the repo for `docs/specs` references and classify each remaining hit as deferred live contract (`skills/kp-issue/commands/rename.md`), historical/spec-content mention, or unexpected live dependency.
@@ -61,7 +61,7 @@
   - _Depends: 3.1, 3.2_
   - _Requirements: 5.1, 5.2_
 
-- [ ] 4.2 Collect history evidence and report the migration outcome
+- [x] 4.2 Collect history evidence and report the migration outcome
   - Run `git log --follow` for representative moved folders/files and capture the evidence.
   - Produce the final moved, skipped, and deferred folder report with reasons.
   - Observable completion: the report lists every folder outcome and includes `git log --follow` evidence for representative moved paths.
