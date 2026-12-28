@@ -250,6 +250,10 @@ skills:
   - repo: max-sixty/worktrunk
     skills:
       - name: "*"
+  - repo: LeoLiang-zihao/agent-skills
+    skills:
+      - name: "youtube-content"
+        base_path: ./
   - repo: Fission-AI/OpenSpec
     skills:
       - name: "*"
@@ -274,15 +278,15 @@ skills:
       - name: kp-issue
         state: installed
       - name: kp-issue-new
-        state: installed
+        state: uninstalled
       - name: kp-issue-plan
-        state: installed
+        state: uninstalled
       - name: kp-issue-start
-        state: installed
+        state: uninstalled
       - name: kp-issue-finish
-        state: installed
+        state: uninstalled
       - name: kp-issue-rename
-        state: installed
+        state: uninstalled
       - name: kp-project-new
         state: installed
       - name: wt-commit
