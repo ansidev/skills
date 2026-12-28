@@ -10,7 +10,7 @@
 
 ---
 
-- [ ] 1. Update kp-issue command files to the .kiro specification layout
+- [x] 1. Update kp-issue command files to the .kiro specification layout
 - [x] 1.1 (P) Update `skills/kp-issue/commands/plan.md` to the .kiro layout
   - Step 5 item 4: change the discovery-read paths to `.kiro/specs/<feature>/brief.md` and `.kiro/steering/roadmap.md`.
   - Step 5: add the opportunistic migration rule — when the issue's spec is found under `docs/specs/`, move it to `.kiro/specs/` with `git mv` inside the issue worktree (preserve the folder name) before use; on failure stop and report rather than continuing with the legacy path.
@@ -26,8 +26,8 @@
   - _Boundary: start.md_
   - _Requirements: 3.1, 3.2_
 
-- [ ] 2. Verify contract tests and path references
-- [ ] 2.1 Run the repository verification for the changed files
+- [x] 2. Verify contract tests and path references
+- [x] 2.1 Run the repository verification for the changed files
   - Run `python3 -m unittest discover -s tests` inside the issue worktree; all tests pass with no edits to `tests/`.
   - Run a final `grep` over `skills/kp-issue/commands/plan.md` and `start.md` confirming no stray `docs/specs`/`docs/steering` references remain outside the migration rule.
   - Observable completion: unittest suite exits 0 and the grep evidence is clean.
