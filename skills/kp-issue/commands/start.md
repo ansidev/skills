@@ -78,7 +78,7 @@ Before implementing:
 7. Run the Worktree gate for issue branch `<issue-key>` (see above). This step MUST pass before any implementation step. All remaining steps run inside the worktree directory.
 8. Specification handoff (HARD RULE): the specification for this issue was produced and approved during `kp-issue plan`. This skill implements it and does not repeat requirements, design, or task planning.
 
-   Locate the approved specification under `docs/specs/<feature>/`: the directory whose `spec.json` was created for this issue during planning and whose `approvals.tasks.approved` is `true`. If exactly one directory is unambiguously this issue's specification, use it. If none matches, or more than one could, stop and ask the user which directory to use; never implement without a specification and never guess.
+   Locate the approved specification under `.kiro/specs/<feature>/`: the directory whose `spec.json` was created for this issue during planning and whose `approvals.tasks.approved` is `true`. If exactly one directory is unambiguously this issue's specification, use it. If none matches, or more than one could, stop and ask the user which directory to use; never implement without a specification and never guess.
 
    Read `requirements.md`, `design.md`, and `tasks.md`, then verify `spec.json` reports all three of:
    - `approvals.requirements.approved` is `true`

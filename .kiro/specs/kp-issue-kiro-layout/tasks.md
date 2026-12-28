@@ -19,7 +19,7 @@
   - _Boundary: plan.md_
   - _Requirements: 1.1, 1.2, 2.1, 2.2, 4.1, 4.2_
 
-- [ ] 1.2 (P) Update `skills/kp-issue/commands/start.md` spec handoff to the .kiro layout
+- [x] 1.2 (P) Update `skills/kp-issue/commands/start.md` spec handoff to the .kiro layout
   - Step 8 "Specification handoff": change `docs/specs/<feature>/` to `.kiro/specs/<feature>/` in the locate-the-approved-spec instruction.
   - Preserve verbatim the unambiguous-match rule, the stop-and-ask behavior on zero or multiple candidates, and the three `approvals.*.approved` checks.
   - Observable completion: `grep -n "docs/specs" skills/kp-issue/commands/start.md` returns no matches, and `.kiro/specs/<feature>/` appears in step 8.
