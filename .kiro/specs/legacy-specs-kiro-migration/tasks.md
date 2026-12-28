@@ -53,14 +53,13 @@
   - _Requirements: 3.2_
 
 - [ ] 4. Verification and migration report
-- [ ] 4.1 Run repository tests and classify remaining legacy path references
+- [x] 4.1 Run repository tests and classify remaining legacy path references
   - Run `python3 -m unittest discover -s tests -p 'test_*.py'` in the issue worktree.
   - Sweep the repo for `docs/specs` references and classify each remaining hit as deferred live contract (`skills/kp-issue/commands/rename.md`), historical/spec-content mention, or unexpected live dependency.
   - Observable completion: the unittest suite passes and the sweep shows no unexpected live `docs/specs/` dependency.
   - _Boundary: VerificationReporter_
   - _Depends: 3.1, 3.2_
   - _Requirements: 5.1, 5.2_
-  - _Blocked: unittest fails in this space-containing worktree path; tests/test_issue_skills.py reconstructs the documented launch command with an unquoted <skill-directory> substitution, so bash receives /Users/ansidev/Library/Application and exits 127 (test_documented_tui_launch_uses_created_workspace). Fix requires an out-of-scope test/doc change or a space-free checkout._
 
 - [ ] 4.2 Collect history evidence and report the migration outcome
   - Run `git log --follow` for representative moved folders/files and capture the evidence.
@@ -69,3 +68,6 @@
   - _Boundary: VerificationReporter_
   - _Depends: 3.1, 3.2_
   - _Requirements: 2.1, 4.2, 5.3_
+
+## Implementation Notes
+- Task 4.1 verification required a user-approved test-only remediation: `tests/test_issue_skills.py` now shell-quotes the substituted `<skill-directory>` path so the documented launch command works in checkouts whose path contains spaces. Full suite result after the fix: 166/166 tests passing.
