@@ -2,7 +2,7 @@
 
 ## Task Format Template
 
-- [ ] 1. Migration safety inventory
+- [x] 1. Migration safety inventory
 - [x] 1.1 Enumerate the legacy and canonical spec trees and build the authoritative move plan
   - List every `docs/specs/*` folder and every existing `.kiro/specs/*` destination.
   - Classify each source folder as movable, skipped, or deferred with a reason; do not mutate files.
@@ -17,7 +17,7 @@
   - _Boundary: InventoryAndSafetyGate_
   - _Requirements: 1.3, 2.3, 4.1_
 
-- [ ] 2. History-preserving spec tree moves
+- [x] 2. History-preserving spec tree moves
 - [x] 2.1 Move every approved folder into `.kiro/specs/` without changing names or bytes
   - For each folder in the approved move list, relocate `docs/specs/<folder>/` to `.kiro/specs/<folder>/` using Git rename semantics.
   - Preserve folder names exactly; do not normalize `spec.json`, backfill missing files, or edit content during the move.
@@ -27,7 +27,7 @@
   - _Depends: 1.1, 1.2_
   - _Requirements: 1.1, 1.2, 2.1, 2.2_
 
-- [ ] 2.2 Remove the legacy spec root only when it is empty
+- [x] 2.2 Remove the legacy spec root only when it is empty
   - After the move batch, remove `docs/specs/` only if no deferred or skipped folders remain there.
   - If any folder remains, leave `docs/specs/` in place for those deferred folders.
   - Observable completion: `docs/specs/` is absent when fully migrated, or contains only explicitly deferred folders.
