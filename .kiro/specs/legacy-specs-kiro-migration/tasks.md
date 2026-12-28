@@ -60,6 +60,7 @@
   - _Boundary: VerificationReporter_
   - _Depends: 3.1, 3.2_
   - _Requirements: 5.1, 5.2_
+  - _Blocked: unittest fails in this space-containing worktree path; tests/test_issue_skills.py reconstructs the documented launch command with an unquoted <skill-directory> substitution, so bash receives /Users/ansidev/Library/Application and exits 127 (test_documented_tui_launch_uses_created_workspace). Fix requires an out-of-scope test/doc change or a space-free checkout._
 
 - [ ] 4.2 Collect history evidence and report the migration outcome
   - Run `git log --follow` for representative moved folders/files and capture the evidence.
