@@ -1,31 +1,26 @@
 ---
 name: project-goals
-description: Defines measurable project outcomes, subsystem pass bars, and eval checks required before any task is marked done.
+description: Defines how to use documented project outcomes and scorecards, handle unavailable measurements, and choose task verification proportional to changed behavior and risk.
 ---
 
-## 1. North-Star Outcome
+## Use documented project context
 
-- Primary goal: **[1 concrete user or revenue outcome]** measured by **[exact metric + target]**.
-- Explicit non-goals for this quarter: **[list 3 tempting side quests to reject immediately]**.
+- Find the relevant project goals, subsystem scorecards, targets, evals, commands, user flows, or autonomy policies in the repository's authoritative project context. Use only values that are documented there, and identify the source when reporting or applying them.
+- Do not fill gaps with assumed project facts. If a value is not documented or cannot be verified, say so. Mark any unverified example as **illustrative**, not as a project goal or configured check.
+- Do not treat examples in this skill as repository facts or instructions to configure a project.
 
-## 2. Subsystem Scorecards (Measure Every Layer)
+## Keep scorecards and task checks distinct
 
-| Subsystem | Target Metric | Pass Bar | Eval Command |
-|---|---|---|---|
-| **[Core API]** | p95 latency / errors | <120ms · 0% 5xx | `npm run test:api` |
-| **[UI / UX]** | Visual & mobile QA | 0 clip · 60fps | `playwright verify` |
-| **[Agent / AI]** | Task eval pass rate | >=95% pass | `npm run evals` |
-| **[Cost]** | Token / infra burn | <$X / 1K runs | `cost-audit script` |
+- Project or subsystem scorecards describe ongoing outcomes and how the project measures them over time. Apply documented scorecards when relevant; a task does not need to define or pass every scorecard.
+- Task verification provides evidence that a particular change meets its expected behavior and avoids relevant regressions. Choose checks for the changed behavior and the callers and failure paths it can affect.
 
-## 3. Observable Done Contract
+## Handle unavailable measurements
 
-- Never claim "done" or "should work" without raw proof: passing test logs, before/after benchmarks, or live screenshots.
-- Spend **70% of effort verifying** against these scorecards, not just generating fresh code.
+- When no relevant metric or eval is documented or configured, state that the measurement is unavailable. Do not invent a target, pass bar, or command.
+- Still verify the task with other available evidence suited to the change, such as focused automated checks or observable manual review. Explain what the evidence covers and any relevant limitation.
 
-## 4. Zero-Regression Gate
+## Scale verification to scope and risk
 
-- Reject any edit that improves one subsystem while silently breaking another (e.g. faster speed that drops eval pass rate).
-
-## 5. Autonomy Unlock Threshold
-
-- Stay human-in-the-loop while calibrating metrics. Once automated evals cover **[top 10 user flows]** cleanly, run unattended.
+- For a limited, low-risk change, focused checks that directly cover the changed behavior and relevant callers or failure paths can be sufficient.
+- For broader-impact or higher-risk changes, add checks for affected integrations, likely regressions, and operational effects relevant to that risk.
+- Base the verification scope on the behavior changed, affected callers and failure paths, scope, and risk. Do not impose a fixed effort percentage or an unsupported universal numeric pass bar.

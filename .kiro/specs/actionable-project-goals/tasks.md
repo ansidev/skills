@@ -9,7 +9,7 @@
   - Observable completion: both inventory parity tests pass; the summary rows and per-skill headings exactly match the sorted 14 directories excluding `lib/`, and the added prerequisite/install-state descriptions match their sources.
   - _Boundary: Skill dependency inventory, Inventory parity tests_
   - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5_
-- [ ] 1.2 (P) Implement documented-goal and risk-proportional verification behavior in the project-goals skill
+- [x] 1.2 (P) Implement documented-goal and risk-proportional verification behavior in the project-goals skill
   - Replace unresolved placeholders and unsupported universal examples with instructions to use documented project context, identify its source, and label illustrative examples.
   - Distinguish ongoing project/subsystem scorecards from per-task verification; when metrics or evals are absent, state that they are unavailable and direct readers to other evidence appropriate to the change without inventing values or skipping task checks.
   - Remove the fixed verification percentage and unconditional raw-proof/top-10-flow requirements; require focused checks for changed behavior and relevant callers/failure paths, with broader checks for broader impact or higher risk.
