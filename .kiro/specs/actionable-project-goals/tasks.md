@@ -17,7 +17,7 @@
   - Observable completion: `skills/project-goals/SKILL.md` expresses the approved agent behavior and has no unresolved placeholders or unsupported universal targets/quotas.
   - _Boundary: Project-goals skill_
   - _Requirements: 1.1, 1.2, 1.3, 2.1, 2.2, 2.3, 3.1, 3.2, 3.3, 4.1, 4.2, 4.3, 4.4_
-- [ ] 1.3 Verify expanded issue acceptance criteria and repository suite
+- [x] 1.3 Verify expanded issue acceptance criteria and repository suite
   - Check configured-metric, missing-metric, low-risk, and higher-risk behavior against the project-goals skill instructions.
   - Check all 14 dependency rows and headings, prerequisite descriptions, local config counts, and the verification stamp against repository sources.
   - Run `python3 -m unittest discover -s tests -p 'test_*.py'` after all implementation tasks.
