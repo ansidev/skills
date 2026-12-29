@@ -21,7 +21,7 @@ reader who wants one skill can jump straight to it.
 
 ## Scope
 
-- In scope: prerequisites of the 11 local skills in `skills/`, as those skills
+- In scope: prerequisites of the 14 local skills in `skills/`, as those skills
   themselves name them.
 - Out of scope: the prerequisites of non-local skills declared in `config.yaml`
   (Superpowers, Kiro, Open Knowledge, Stitch, Orca, Worktrunk, and the rest),
@@ -48,9 +48,9 @@ nowhere in any other form:
 `name` is always the identifier the skill itself uses: the MCP tool name, the
 sibling skill name, the CLI binary, or the environment variable.
 
-Verified against base commit `06233fdd94` on 2026-12-26 (UTC) — inventory reproduced with `ls skills/`.
+Verified against base commit `e87cbe3860` on 2026-12-29 (UTC) — inventory reproduced with `ls skills/`.
 
-`ls skills/` yields 11 skill directories plus `lib/`. `lib/` is the shared
+`ls skills/` yields 14 skill directories plus `lib/`. `lib/` is the shared
 adapter source used by the unified `kp-issue` skill, it is not a skill, and it has
 no matrix row and no heading below. A skill named by a claim in this document
 but absent from `skills/` would be published as `absent from skills/` and its
@@ -66,8 +66,11 @@ claim marked unverifiable; at this verification point no such skill exists.
 | `ad-review-pr` | — none | `gh-axi` (optional) | `git` (required) | — none | — none |
 | `add-knowledge` | `kb-okf` (required) | `open-knowledge` (required) | — none | — none | — none |
 | `agent-read-session` | — none | — none | `find` (required), `python3` (required), `pi` (required), `opencode` (required) | — none | — none |
+| `design-principles` | — none | — none | — none | — none | — none |
+| `empirical-research` | — none | `design-principles` (required), `project-goals` (required) | — none | — none | — none |
 | `kp-issue` | `kanpal` (required), `ask_user_question` (required), `memory_add` (optional), `memory_search` (optional) | `kiro-discovery` (required), `kiro-spec-init` (required), `kiro-spec-requirements` (required), `kiro-spec-design` (required), `kiro-spec-tasks` (required), `kiro-impl` (required), `wt-rebase` (required), `add-knowledge` (required) | `bash` (required), `git` (required), `pi` (required), `python3` (required), `zoxide` (required), `wt` (optional) | — none | vendored lib/host-runtime (required) |
 | `kp-project-new` | `kanpal` (required), `ask_user_question` (required) | — none | — none | — none | — none |
+| `project-goals` | — none | — none | — none | — none | — none |
 | `wt-commit` | — none | — none | `git` (required) | — none | — none |
 | `wt-github-pr` | — none | `wt-commit` (required) | `git` (required), `gh` (required) | — none | — none |
 | `wt-rebase` | — none | — none | `git` (required) | — none | — none |
@@ -96,7 +99,11 @@ skill's dependency. No other declared repository is needed by a local skill.
 | `krzysztofdudek/ResearcherSkill` | `researcher` | `ad-research` |
 | `kunchenguid/gh-axi` | `gh-axi` | `ad-review-pr` |
 | `inkeep/open-knowledge-skills` | `open-knowledge` | `add-knowledge` |
-| `./` (this repository, `provider.type: local`) | the 11 local skills | — |
+| `./` (this repository, `provider.type: local`) | the 14 local skills | — |
+
+Three local skill directories are not listed in this config block:
+`design-principles`, `empirical-research`, and `project-goals`. They are omitted
+from configured state, distinct from entries explicitly marked `uninstalled`.
 
 In `config.yaml`, a `state:` value defaults to `installed`; `state: uninstalled`
 removes that skill's managed links. Apply the whole configured state, or
@@ -325,6 +332,27 @@ Setup: install `python3` (and `find`, part of coreutils) system-wide; install th
 
 Host runtime: none / no vendored adapter.
 
+### design-principles
+
+Provides reusable design principles for local skills and project work.
+
+No declared external prerequisites.
+
+Host runtime: none / no vendored adapter.
+
+### empirical-research
+
+Conducts empirical research using sibling design and project-goal guidance.
+
+Required:
+
+- `design-principles` — required as the design-principles guidance used by the
+  research workflow.
+- `project-goals` — required to ground research and recommendations in
+  documented project goals.
+
+Host runtime: none / no vendored adapter.
+
 ### kp-issue
 
 Single entrypoint for the kp-issue family (`/kp-issue <command> <inputs>`). It
@@ -371,6 +399,15 @@ Optional: none.
 
 Setup: see [Kanpal MCP server](#kanpal-mcp-server) and
 [Harness-provided tools](#harness-provided-tools).
+
+Host runtime: none / no vendored adapter.
+
+### project-goals
+
+Provides guidance for documented project goals, scorecards, and task
+verification.
+
+No declared external prerequisites.
 
 Host runtime: none / no vendored adapter.
 
@@ -452,7 +489,8 @@ and would mean changing `config.yaml` or files under `skills/`.
 | Required dependency installed as `uninstalled` | `finishing-a-development-branch` | `ad-implement` | `state: uninstalled` under `obra/superpowers` | the branch is never verified, merged, or cleaned up | `skill-manager-cli install --repo obra/superpowers --skill finishing-a-development-branch` |
 | Required dependency installed as `uninstalled` | `systematic-debugging` | `ad-investigate` | `state: uninstalled` under `obra/superpowers` | the `REQUIRED SUB-SKILL` gate cannot be satisfied, so no fix may be proposed | `skill-manager-cli install --repo obra/superpowers --skill systematic-debugging` |
 | Optional dependency unavailable as configured | `gh-axi` | `ad-review-pr` | `state: uninstalled` under `kunchenguid/gh-axi` | the GitHub review path is unavailable; the `git`-only path remains | `skill-manager-cli install --repo kunchenguid/gh-axi --skill gh-axi` |
-| Local skill itself `uninstalled` | `ad-implement`, `ad-investigate`, `ad-research`, `ad-review-pr` | — | `state: uninstalled` under the local `./` block | seven of the eleven local skills are installed; an uninstalled one is not linked into any agent skill directory, so invoking it by name fails until it is installed | `skill-manager-cli install --repo ./ --skill <name>` for each |
+| Local skill itself `uninstalled` | `ad-implement`, `ad-investigate`, `ad-research`, `ad-review-pr` | — | `state: uninstalled` under the local `./` block | seven of the fourteen local skills are installed; an uninstalled one is not linked into any agent skill directory, so invoking it by name fails until it is installed | `skill-manager-cli install --repo ./ --skill <name>` for each |
+| Directories not listed in the local config | `design-principles`, `empirical-research`, `project-goals` | — | no entry in the local `./` block | these three local skill directories are omitted from configured state, distinct from the four entries explicitly marked uninstalled | add each skill to the local `./` block in `config.yaml` |
 | Observed defect, not fixed | — | `ad-review-pr` | `skills/ad-review-output-format.md` does not exist; the file is at the repository root as `ad-review-output-format.md` | the documented output-format path cannot be read from an installed skill directory | — (a `skills/` fix, which this document does not make) |
 
 ## 5. Troubleshooting
@@ -553,7 +591,7 @@ these happens:
   disappears.
 
 Re-verifying means re-running the checks this document was written against: the
-11 headings and 11 matrix rows against `ls skills/`, every documented identifier
+14 headings and 14 matrix rows against `ls skills/`, every documented identifier
 against its `SKILL.md`, every `state:` claim against `config.yaml`, and both
 links against their targets. Then update the base commit and the date in the
 stamp. No script, CI job, or lint rule is added for this — verification stays a

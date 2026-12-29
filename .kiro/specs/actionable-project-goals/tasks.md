@@ -1,0 +1,27 @@
+# Implementation Plan
+
+- [ ] 1. Align dependency inventory and parity assertions
+- [x] 1.1 Integrate dependency inventory documentation and its parity assertions
+  - First update `tests/test_issue_skills.py` so the inventory tests expect 14 ordered skill directories, the accurate local configured-install counts, and the three added prerequisite entries; retain wt-github-pr dependency assertions.
+  - Run the two inventory parity tests and capture the expected failure against the current 11-skill dependency document.
+  - Update `docs/skill-dependencies.md` with all 14 local skill rows and per-skill sections, accurate prerequisites for design-principles, empirical-research, and project-goals, and counts that distinguish 7 installed, 4 explicitly uninstalled, and 3 directories omitted from the local config.
+  - Refresh the verification stamp with the base commit and date used for the inventory check; do not change `config.yaml` or other skill bodies.
+  - Observable completion: both inventory parity tests pass; the summary rows and per-skill headings exactly match the sorted 14 directories excluding `lib/`, and the added prerequisite/install-state descriptions match their sources.
+  - _Boundary: Skill dependency inventory, Inventory parity tests_
+  - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5_
+- [ ] 1.2 (P) Implement documented-goal and risk-proportional verification behavior in the project-goals skill
+  - Replace unresolved placeholders and unsupported universal examples with instructions to use documented project context, identify its source, and label illustrative examples.
+  - Distinguish ongoing project/subsystem scorecards from per-task verification; when metrics or evals are absent, state that they are unavailable and direct readers to other evidence appropriate to the change without inventing values or skipping task checks.
+  - Remove the fixed verification percentage and unconditional raw-proof/top-10-flow requirements; require focused checks for changed behavior and relevant callers/failure paths, with broader checks for broader impact or higher risk.
+  - Preserve the skill identity and existing empirical-research reference.
+  - Observable completion: `skills/project-goals/SKILL.md` expresses the approved agent behavior and has no unresolved placeholders or unsupported universal targets/quotas.
+  - _Boundary: Project-goals skill_
+  - _Requirements: 1.1, 1.2, 1.3, 2.1, 2.2, 2.3, 3.1, 3.2, 3.3, 4.1, 4.2, 4.3, 4.4_
+- [ ] 1.3 Verify expanded issue acceptance criteria and repository suite
+  - Check configured-metric, missing-metric, low-risk, and higher-risk behavior against the project-goals skill instructions.
+  - Check all 14 dependency rows and headings, prerequisite descriptions, local config counts, and the verification stamp against repository sources.
+  - Run `python3 -m unittest discover -s tests -p 'test_*.py'` after all implementation tasks.
+  - Observable completion: record PASS/FAIL against all five requirements; all acceptance criteria pass, the inventory parity tests pass, and the canonical suite exits 0.
+  - _Boundary: Project-goals skill, Skill dependency inventory, Inventory parity tests_
+  - _Depends: 1.1, 1.2_
+  - _Requirements: 1.1, 1.2, 1.3, 2.1, 2.2, 2.3, 3.1, 3.2, 3.3, 4.1, 4.2, 4.3, 4.4, 5.1, 5.2, 5.3, 5.4, 5.5_

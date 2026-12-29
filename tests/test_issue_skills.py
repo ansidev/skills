@@ -1385,18 +1385,27 @@ exit 1''')
     def test_wt_github_pr_dependency_doc_inventory_order_parity(self) -> None:
         doc = self.dependency_doc()
         expected = self.skill_inventory_order()
+        self.assertEqual(len(expected), 14)
 
         matrix = self.md_section(doc, "1. Summary matrix")
         matrix_rows = re.findall(r"^\| `([^`]+)` \|", matrix, re.M)
         self.assertEqual(matrix_rows, expected)
-        self.assertIn(
+        for row in (
+            "| `design-principles` | — none | — none | — none | — none | — none |",
+            "| `empirical-research` | — none | `design-principles` (required), `project-goals` (required) | — none | — none | — none |",
+            "| `project-goals` | — none | — none | — none | — none | — none |",
             "| `wt-github-pr` | — none | `wt-commit` (required) | `git` (required), `gh` (required) | — none | — none |",
-            matrix.splitlines(),
-        )
+        ):
+            self.assertIn(row, matrix.splitlines())
 
         reference = self.md_section(doc, "3. Per-skill reference")
         headings = re.findall(r"^### (.+?)\s*$", reference, re.M)
         self.assertEqual(headings, expected)
+        self.assertRegex(self.md_subsection(doc, "design-principles"), r"(?i)no declared external prerequisites")
+        empirical = self.md_subsection(doc, "empirical-research")
+        self.assertIn("`design-principles`", empirical)
+        self.assertIn("`project-goals`", empirical)
+        self.assertRegex(self.md_subsection(doc, "project-goals"), r"(?i)no declared external prerequisites")
 
         section = self.md_subsection(doc, "wt-github-pr")
         self.assertIn("`git`", section)
@@ -1405,7 +1414,12 @@ exit 1''')
 
     def test_wt_github_pr_dependency_doc_shared_binaries_and_counts_parity(self) -> None:
         doc = self.dependency_doc()
-        self.assertEqual(len(self.skill_inventory_order()), 11)
+        inventory = self.skill_inventory_order()
+        self.assertEqual(len(inventory), 14)
+        configured = {name: state for name, state in self.local_config_skills() if name in inventory}
+        self.assertEqual(sum(state == "installed" for state in configured.values()), 7)
+        self.assertEqual(sum(state == "uninstalled" for state in configured.values()), 4)
+        self.assertEqual(set(inventory) - configured.keys(), {"design-principles", "empirical-research", "project-goals"})
 
         shared = self.md_subsection(doc, "Shared binaries")
         git_row = next((line for line in shared.splitlines() if line.startswith("| `git` |")), None)
@@ -1419,16 +1433,20 @@ exit 1''')
         )
 
         for statement in (
-            "prerequisites of the 11 local skills",
-            "`ls skills/` yields 11 skill directories plus `lib/`",
-            "| `./` (this repository, `provider.type: local`) | the 11 local skills |",
-            "seven of the eleven local skills are installed",
-            "11 headings and 11 matrix rows against `ls skills/`",
+            "prerequisites of the 14 local skills",
+            "`ls skills/` yields 14 skill directories plus `lib/`",
+            "| `./` (this repository, `provider.type: local`) | the 14 local skills |",
+            "seven of the fourteen local skills are installed",
+            "14 headings and 14 matrix rows against `ls skills/`",
+            "Three local skill directories are not listed in this config block:",
         ):
             self.assertIn(statement, doc)
 
-        self.assertNotRegex(doc, r"(?i)\bthirteen\b")
-        self.assertNotRegex(doc, r"\b13 (?:local skills|skill directories|headings|matrix rows)\b")
+        gaps = self.md_section(doc, "4. Known gaps")
+        self.assertIn("Directories not listed in the local config", gaps)
+        for skill in ("design-principles", "empirical-research", "project-goals"):
+            self.assertIn(f"`{skill}`", gaps)
+        self.assertNotRegex(doc, r"(?i)\b11 local skills\b|\b11 skill directories\b|\b11 headings\b|\b11 matrix rows\b")
 
     def test_wt_github_pr_dependency_doc_stamp_is_current(self) -> None:
         doc = self.dependency_doc()
@@ -1438,9 +1456,10 @@ exit 1''')
             re.M,
         )
         self.assertIsNotNone(match, "missing or malformed verification stamp line")
-        _, stamp_date = match.groups()
+        stamp_commit, stamp_date = match.groups()
+        self.assertEqual(stamp_commit, "e87cbe3860")
         datetime.date.fromisoformat(stamp_date)
-        self.assertNotEqual(stamp_date, "2026-12-15", "verification stamp date is stale")
+        self.assertEqual(stamp_date, "2026-12-29")
 
 
 if __name__ == "__main__":
