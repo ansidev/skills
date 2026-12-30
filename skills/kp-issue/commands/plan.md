@@ -1,6 +1,6 @@
 # kp-issue plan
 
-Prepare an issue for implementation by producing and getting approval for its specification. Once the issue is verified in `todo`, ask whether to proceed with `kp-issue start`.
+Prepare an issue for implementation by generating and approving a specification when discovery determines one is needed. When discovery explicitly determines no specification is needed, complete a direct implementation handoff. For the spec-backed path, ask whether to proceed with `kp-issue start` after the issue is verified in `todo`.
 
 ## Arguments
 
@@ -17,7 +17,7 @@ Invoke with an issue key: `/kp-issue plan <issue-key>` (for example, `KP-12`). D
 
 ## Rules
 
-Every confirmation gate in this workflow — discovery direction, an unknown planning context, each requirements/design/tasks approval, and the final start decision — MUST use the agent's `ask_user_question` tool as one multiple-choice question. Put the recommended option first; its description MUST begin with `Recommended:` and explain why. Include an `Other` option that permits a user-provided answer. Treat Other, cancellation, no answer, and unrecognized answers as no approval; do not advance status or start implementation without the gate's explicit recognized approval response.
+Every confirmation gate in this workflow — discovery direction, an unknown planning context, each requirements/design/tasks approval, and the spec-backed final start decision — MUST use the agent's `ask_user_question` tool as one multiple-choice question. Put the recommended option first; its description MUST begin with `Recommended:` and explain why. Include an `Other` option that permits a user-provided answer. Treat Other, cancellation, no answer, and unrecognized answers as no approval; do not pass a confirmation gate without its explicit recognized approval response. The Path B direct handoff does not invoke implementation.
 
 1. Use the available Kanpal MCP tools for issue reads, assignment, and status changes.
 2. Call `kanpal_get_issue` with `{"key":"<issue-key>"}` and retain the returned issue `id` and full requirements/description.
@@ -25,9 +25,9 @@ Every confirmation gate in this workflow — discovery direction, an unknown pla
 4. All specification work must happen in a git worktree whose branch and directory name are exactly `<issue-key>`. Never write specification files in the main checkout.
 5. Route all host detection, worktree lifecycle, and agent launch operations through the vendored `lib/host-runtime` adapter. Inspect every normalized JSON envelope. Missing adapter or `runtime: "unknown"` is a stop condition; never call host binaries directly as a fallback.
 6. Preserve an existing assignee. If the issue is unassigned, self-assign before attempting the `todo` transition. Resolve the current agent with `kanpal_get_me`; do not ask the user to choose an assignee.
-7. Do not move the issue to `todo` until the user has approved the discovery direction and the requirements, design, and tasks, and verification confirms all required files and approval metadata.
+7. For spec-backed paths, do not move the issue to `todo` until the user has approved the discovery direction and the requirements, design, and tasks, and verification confirms all required files and approval metadata. For explicit Path B, follow the separate no-spec-needed handoff below.
 8. Stop without advancing status when a clarification, user approval, generation, review gate, verification, or Kanpal operation fails. Report the exact blocker and the existing issue status.
-9. Do not start implementation or invoke `kp-issue start` until the issue is verified in `todo` and the user explicitly selects Yes in the final question. Do not claim implementation readiness beyond the verified specification.
+9. Do not start implementation or invoke `kp-issue start` until a spec-backed issue is verified in `todo` and the user explicitly selects Yes in the final question. The Path B handoff reports direct implementation and does not invoke or ask to invoke `kp-issue start`.
 
 ## Workflow
 
@@ -113,13 +113,23 @@ If the issue is unassigned, call `kanpal_get_me` and then `kanpal_assign_issue` 
 
 1. Load and follow the complete `kiro-discovery` skill. Pass the issue title, description, and acceptance criteria as the user's idea. Follow its metadata-only scan, action-path classification, relevant context loading, clarification, approach comparison, and file-writing instructions.
 2. For Path C, D, or E, present the path and proposed direction/decomposition to the user and get explicit approval before proceeding. Use the agent's `ask_user_question` tool as one multiple-choice question: put the recommended direction first with a description beginning `Recommended:` that explains why; include an option to request a revision, an option to cancel, and `Other` for user-provided input. Incorporate requested revisions and repeat the same structured question until the user explicitly selects the recommended direction. Other, cancellation, no answer, or an unrecognized answer does not approve the direction. Although standalone `kiro-discovery` suggests a next command and stops, this issue-planning workflow continues into spec initialization and generation after the user approves the discovery direction.
-3. For Path A or B, follow `kiro-discovery`'s recommendation. Do not create a duplicate spec or move the issue to `todo` unless the existing-spec update or direct-work decision results in a complete, approved requirements/design/tasks set appropriate to this issue.
-4. Use `.kiro/specs/<feature>/brief.md` (and `.kiro/steering/roadmap.md` for multi-spec paths) written by discovery as the source for the next phase. Verify discovery files exist and read them back before continuing.
+3. For Path A, follow `kiro-discovery`'s recommendation and update the existing spec through the applicable approval path; do not create a duplicate spec. For Path B, use only the explicit no-spec-needed handoff below. Do not treat a missing or unclear discovery result as Path B.
+4. For Paths C, D, and E, use `.kiro/specs/<feature>/brief.md` (and `.kiro/steering/roadmap.md` for multi-spec paths) written by discovery as the source for the next phase. Verify discovery files exist and read them back before continuing. Path B does not create a brief, roadmap, or spec.
 5. If the issue's spec is still located under `docs/specs/<feature>/`, move it into the issue worktree's `.kiro/specs/` directory before use: run `git mv docs/specs/<feature> .kiro/specs/<feature>` (preserving the folder name) and apply the same move for any matching `docs/steering/` files. If the `git mv` fails or the destination already exists, stop and report the error; do not continue planning from the legacy `docs/specs/` path. When no `docs/specs/` spec exists for the issue, proceed with `.kiro/specs/` without error.
+
+### No-spec-needed handoff
+
+This path applies only when discovery explicitly identifies Path B and states that no specification is needed. Do not use it for Path A, C, D, or E, or when the discovery result is missing, failed, or ambiguous.
+
+- Do not initialize a spec or require `brief.md`, `spec.json`, `requirements.md`, `design.md`, `tasks.md`, or requirements/design/tasks approval metadata for Path B.
+- Preserve the existing assignee. If the issue is unassigned, self-assign before the status transition using the current agent resolved through `kanpal_get_me`.
+- In the final planning report, identify the explicit Path B result, state that no specification was created, include the discovery rationale, label the outcome as a direct implementation handoff, and state the verified final issue status.
+- If discovery is missing, fails, or does not explicitly state that no spec is needed, stop without advancing issue status and report the actual issue status.
+- After the Path B issue is verified in `todo`, finish with the direct implementation handoff report. Do NOT ask whether to invoke `kp-issue start` or invoke it for this path.
 
 ### 6. Generate and get approval for the specification
 
-Follow the matching Kiro skills in order. Never use an automatic `-y` or `--auto` option because this workflow requires user approval at each phase.
+Skip this phase for the explicit Path B no-spec-needed handoff. For each spec-backed path, follow the matching Kiro skills in order. Never use an automatic `-y` or `--auto` option because this workflow requires user approval at each phase.
 
 1. **Initialize:** Use `kiro-spec-init` for each new spec identified by discovery. For existing specs, follow the applicable update path without creating a duplicate spec. Verify each spec directory has a valid `spec.json` and the needed discovery brief.
 2. **Requirements:** Use `kiro-spec-requirements`. Wait for its review gate to pass and for `requirements.md` to be written. Present the requirements summary and ask with the agent's `ask_user_question` tool as one multiple-choice question: put **Approve requirements** first, with a description beginning `Recommended:` and explaining that approval authorizes the next phase; include **Request changes**, **Reject**, and `Other` for user-provided input. Revise and repeat when changes are requested. Only an explicit **Approve requirements** answer records `approvals.requirements.approved: true`; all other, cancelled, unanswered, or unrecognized answers leave it unapproved and stop advancement.
@@ -130,8 +140,9 @@ Follow the matching Kiro skills in order. Never use an automatic `-y` or `--auto
 
 ### 7. Verify files and approvals
 
-Before changing issue status, inspect the worktree directly and verify for every spec required by the approved discovery:
+Before changing issue status, inspect the worktree directly and verify the applicable path.
 
+For spec-backed paths, verify every spec required by the approved discovery:
 - `brief.md` exists for each new spec created by discovery under `.kiro/specs/<feature>/` (and roadmap exists for Path D/E when required under `.kiro/steering/`).
 - `spec.json`, `requirements.md`, `design.md`, and `tasks.md` all exist under `.kiro/specs/<feature>/` and are readable.
 - `spec.json` has `approvals.requirements.generated: true` and `approved: true`, `approvals.design.generated: true` and `approved: true`, and `approvals.tasks.generated: true` and `approved: true`.
@@ -139,14 +150,17 @@ Before changing issue status, inspect the worktree directly and verify for every
 - Requirements, design, and task review gates completed; task coverage and sanity review passed.
 - All spec files are inside the issue worktree. No spec document was written into the main checkout.
 
-Use fresh filesystem/Git evidence. If any check fails, keep the issue in `backlog`, report the exact missing path or metadata, and stop.
+For Path B, verify the retained discovery result explicitly says no specification is needed and includes a rationale. Do not require spec files or approval metadata for this path.
+
+Use fresh filesystem/Git and issue-state evidence. If any applicable check fails, keep the issue in `backlog`, report the exact blocker, and stop.
 
 ### 8. Move the issue to todo and report
 
 1. Retrieve the issue again with `kanpal_get_issue` and confirm its `id` and current status are still `backlog`.
 2. Call `kanpal_update_issue` with `{"id":"<issue-id>","status":"todo"}`. If Kanpal rejects the transition, diagnose the returned constraint (for example, assignment), address only that constraint, then retry once with fresh state. Do not repeat an unchanged failing request.
 3. Call `kanpal_get_issue` again to verify the final status is `todo`.
-4. Report a concise completion summary with the issue key, final status, issue worktree/branch, every generated spec path, the approvals verified, and evidence from the final Kanpal read plus filesystem checks. If status verification fails, state that the issue was not verified as `todo` and show its actual status.
-5. Only after `todo` is verified, ask with the agent's `ask_user_question` tool as one multiple-choice question: “Do you want to proceed with `/kp-issue start <issue-key>`?” Put **Yes** first with a description beginning `Recommended:` and explaining that implementation can begin now that the specification is verified; include **No** to leave implementation for later and `Other` for user-provided input. Only an explicit recognized **Yes** answer invokes `kp-issue start <issue-key>`. No, Other, cancellation, no answer, tool failure, or an unrecognized answer does not start implementation and leaves it available for later.
+4. Report a concise completion summary with the issue key, final status, issue worktree/branch, and the applicable handoff evidence. For spec-backed paths, include every generated spec path and approvals verified. For Path B, include the no-spec discovery rationale and label the result as a direct implementation handoff. If status verification fails, state that the issue was not verified as `todo` and show its actual status.
+5. For Path B, stop after the verified direct implementation handoff report; do not ask or invoke `kp-issue start`.
+6. For spec-backed paths only, after `todo` is verified, ask with the agent's `ask_user_question` tool as one multiple-choice question: “Do you want to proceed with `/kp-issue start <issue-key>`?” Put **Yes** first with a description beginning `Recommended:` and explaining that implementation can begin now that the specification is verified; include **No** to leave implementation for later and `Other` for user-provided input. Only an explicit recognized **Yes** answer invokes `kp-issue start <issue-key>`. No, Other, cancellation, no answer, tool failure, or an unrecognized answer does not start implementation and leaves it available for later.
 
    If the question is cancelled, unanswered, or the tool is unavailable, do not invoke `kp-issue start`; report that the user can run it manually later.

@@ -166,7 +166,7 @@ class IssueSkillBehaviorTests(unittest.TestCase):
         spec = gate(workflow, "### 6. Generate and get approval", "### 7. Verify files")
         for phase in ("Requirements", "Design", "Tasks"):
             self.assert_question_gate("plan", f"{phase.lower()} approval", gate(spec, f"**{phase}:**", f"**{ {'Requirements':'Design','Design':'Tasks','Tasks':'For Path D or E'}[phase]}"))
-        self.assert_question_gate("plan", "final start decision", gate(workflow, "5. Only after `todo` is verified", "### 7."))
+        self.assert_question_gate("plan", "final start decision", gate(workflow, "6. For spec-backed paths only, after `todo` is verified", "If the question is cancelled"))
 
         finish = (SKILLS / "kp-issue" / "commands" / "finish.md").read_text()
         self.assert_question_gate("finish", "interactive plan", gate(finish, "**`AUTO_YES=false`**: Ask with", "   2. Resolve `<main-checkout>`"))
@@ -398,6 +398,28 @@ exit 1''')
             self.assertNotIn(legacy, text)
         for legacy_asset in ("skills/kp-issue-new/", "skills/kp-issue-plan/", "../kp-issue-"):
             self.assertNotIn(legacy_asset, text)
+
+    def test_kp_issue_plan_has_explicit_no_spec_handoff(self) -> None:
+        text = (SKILLS / "kp-issue" / "commands" / "plan.md").read_text()
+        self.assertIn("### No-spec-needed handoff", text)
+        handoff = text.split("### No-spec-needed handoff", 1)[1].split("### 6.", 1)[0]
+        self.assertIn("Path B", handoff)
+        self.assertIn("direct implementation handoff", handoff)
+        self.assertIn("state that no specification was created", handoff)
+        self.assertIn("include the discovery rationale", handoff)
+        self.assertIn("require `brief.md`, `spec.json`, `requirements.md`, `design.md`, `tasks.md`", handoff)
+        self.assertIn("Preserve the existing assignee", handoff)
+        self.assertIn("self-assign before the status transition", handoff)
+        self.assertIn("todo", handoff)
+        self.assertIn("Do NOT ask whether to invoke `kp-issue start`", handoff)
+        self.assertIn("missing, fails, or does not explicitly state", handoff)
+        self.assertIn("stop without advancing issue status and report the actual issue status", handoff)
+        self.assertIn("If status verification fails, state that the issue was not verified as `todo` and show its actual status.", text)
+        self.assertIn("For Path A, follow `kiro-discovery`'s recommendation and update the existing spec through the applicable approval path", text)
+        self.assertIn("For Paths C, D, and E, use `.kiro/specs/<feature>/brief.md`", text)
+        self.assertIn("Only an explicit **Approve tasks** answer", text)
+        rules = self.md_section(text, "Rules")
+        self.assertIn("For spec-backed paths, do not move the issue to `todo` until the user has approved the discovery direction and the requirements, design, and tasks", rules)
 
     def test_kp_issue_plan_launches_with_reuse_disabled(self) -> None:
         text = (SKILLS / "kp-issue" / "commands" / "plan.md").read_text()
@@ -1496,7 +1518,7 @@ exit 1''')
         self.assertEqual(matrix_rows, expected)
         for row in (
             "| `design-principles` | — none | — none | — none | — none | — none |",
-            "| `empirical-research` | — none | `design-principles` (required), `project-goals` (required) | — none | — none | — none |",
+            "| `empirical-research` | — none | `design-principles` (required), `project-goals` (required), installed repo skills (required) | — none | — none | — none |",
             "| `project-goals` | — none | — none | — none | — none | — none |",
             "| `wt-github-pr` | — none | `wt-commit` (required) | `git` (required), `gh` (required) | — none | — none |",
         ):
@@ -1510,13 +1532,17 @@ exit 1''')
         self.assertIn("documented principles", design_principles)
         self.assertIn("evidence-based tradeoffs", design_principles)
         self.assertNotRegex(design_principles, r"(?i)priority ladder|invariants")
+        self.assertIn("Required: none.", design_principles)
         empirical = self.md_subsection(doc, "empirical-research")
         self.assertIn("`design-principles`", empirical)
         self.assertIn("`project-goals`", empirical)
         self.assertIn("documented principles", empirical)
         self.assertIn("evidence-based tradeoffs", empirical)
         self.assertNotRegex(empirical, r"(?i)invariants and priority ladder")
-        self.assertRegex(self.md_subsection(doc, "project-goals"), r"(?i)required: none")
+        self.assertIn("Installed repository skills", empirical)
+        self.assertIn("primary web sources", empirical)
+        project_goals = self.md_subsection(doc, "project-goals")
+        self.assertRegex(project_goals, r"(?i)required: none")
 
         section = self.md_subsection(doc, "wt-github-pr")
         self.assertIn("`git`", section)
@@ -1525,12 +1551,12 @@ exit 1''')
 
     def test_wt_github_pr_dependency_doc_shared_binaries_and_counts_parity(self) -> None:
         doc = self.dependency_doc()
-        inventory = self.skill_inventory_order()
-        self.assertEqual(len(inventory), 14)
-        configured = {name: state for name, state in self.local_config_skills() if name in inventory}
+        expected = self.skill_inventory_order()
+        self.assertEqual(len(expected), 14)
+        configured = {name: state for name, state in self.local_config_skills() if name in expected}
         self.assertEqual(sum(state == "installed" for state in configured.values()), 7)
         self.assertEqual(sum(state == "uninstalled" for state in configured.values()), 4)
-        self.assertEqual(set(inventory) - configured.keys(), {"design-principles", "empirical-research", "project-goals"})
+        self.assertEqual(set(expected) - configured.keys(), {"design-principles", "empirical-research", "project-goals"})
 
         shared = self.md_subsection(doc, "Shared binaries")
         git_row = next((line for line in shared.splitlines() if line.startswith("| `git` |")), None)
@@ -1547,7 +1573,7 @@ exit 1''')
             "prerequisites of the 14 local skills",
             "`ls skills/` yields 14 skill directories plus `lib/`",
             "| `./` (this repository, `provider.type: local`) | the 14 local skills |",
-            "seven of the fourteen local skills are installed",
+            "seven of the 14 local skills have `state: installed`",
             "14 headings and 14 matrix rows against `ls skills/`",
             "Three local skill directories are not listed in this config block:",
         ):
@@ -1557,7 +1583,17 @@ exit 1''')
         self.assertIn("Directories not listed in the local config", gaps)
         for skill in ("design-principles", "empirical-research", "project-goals"):
             self.assertIn(f"`{skill}`", gaps)
-        self.assertNotRegex(doc, r"(?i)\b11 local skills\b|\b11 skill directories\b|\b11 headings\b|\b11 matrix rows\b")
+        config_states = dict(self.local_config_skills())
+        explicit_uninstalled = sorted(name for name, state in config_states.items() if state == "uninstalled" and name in expected)
+        unconfigured = sorted(set(expected) - set(config_states))
+        state_row = next(line for line in doc.splitlines() if line.startswith("| Local skill itself `uninstalled` |"))
+        for name in explicit_uninstalled + unconfigured:
+            self.assertIn(name, state_row)
+        self.assertIn("explicitly uninstalled", state_row)
+        self.assertIn("not listed in the local `./` block", state_row)
+
+        self.assertNotRegex(doc, r"(?i)\beleven\b|\bthirteen\b")
+        self.assertNotRegex(doc, r"\b(?:11|13) (?:local skills|skill directories|headings|matrix rows)\b")
 
     def test_wt_github_pr_dependency_doc_stamp_is_current(self) -> None:
         doc = self.dependency_doc()
