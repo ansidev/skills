@@ -48,7 +48,7 @@ nowhere in any other form:
 `name` is always the identifier the skill itself uses: the MCP tool name, the
 sibling skill name, the CLI binary, or the environment variable.
 
-Verified against base commit `2898dfe` on 2026-12-30 (UTC) — inventory reproduced with `ls skills/`.
+Verified against base commit `e87cbe3` on 2026-12-30 (UTC) — inventory reproduced with `ls skills/`.
 
 `ls skills/` yields 14 skill directories plus `lib/`. `lib/` is the shared
 adapter source used by the unified `kp-issue` skill, it is not a skill, and it has

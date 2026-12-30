@@ -44,11 +44,11 @@
 - [x] 3. Document the skill in the dependency reference
   - _Boundary: docs/skill-dependencies.md entries_
   - _Depends: 1, 2_
-  - Update every local-skill count statement to 14: the scope sentence ("the 13 local skills"), the directory-count sentence ("`ls skills/` yields 13 skill directories plus `lib/`"), the `./` local-skills row, the Known-gaps row ("nine of the thirteen local skills are installed" → "ten of the fourteen"), and the maintenance parity statement ("13 headings and 13 matrix rows against `ls skills/`").
+  - Update every local-skill inventory count to 14: the scope sentence (from 11), the directory-count sentence (from 11), the `./` local-skills row, the Known-gaps row ("seven of the eleven local skills are installed" → "seven of the fourteen"), and the maintenance parity statement (from 11 headings and matrix rows).
   - Add the dependency matrix row for `wt-github-pr` (sibling `wt-commit` required; CLI `git` and `gh` required; no MCP servers, env vars, or host runtime) in `ls skills/` order between `wt-commit` and `wt-rebase`; add `wt-github-pr` to the shared `git` binaries row and add a `gh` shared-binaries row listing `wt-github-pr` with the purpose "syncing the head branch and creating the PR".
   - Add a `### wt-github-pr` section (required `git` and `gh` citing failing steps, sibling `wt-commit`, setup, `Host runtime: none / no vendored adapter.`).
   - Refresh the stamp at line 51 following `docs/specs/skill-dependencies/design.md` "Inventory and verification stamp", keeping the existing exact punctuation: backticks around the short sha, and a bare (unbackticked) date — `Verified against base commit `<short-sha>` on <YYYY-MM-DD> (UTC) — inventory reproduced with `ls skills/`.`, where `<short-sha>` is the authoring-time base commit (`git rev-parse --short HEAD`, equivalently `--short main` while nothing is committed in the worktree — never a commit that contains this change) and the date is the authoring UTC date.
-  - Done when `docs/skill-dependencies.md` has the matrix row and `### wt-github-pr` heading in `ls skills/` order, the `gh` shared-binaries row, all five count statements read 14 (including Known-gaps "ten of the fourteen"), no stale "thirteen" local-skill statement remains, and the stamp shows the authoring-time base commit and UTC date in that exact punctuation.
+  - Done when `docs/skill-dependencies.md` has the matrix row and `### wt-github-pr` heading in `ls skills/` order, the `gh` shared-binaries row, all count statements read 14 (including Known-gaps "seven of the fourteen"), no stale "thirteen" local-skill statement remains, and the stamp shows the authoring-time base commit and UTC date in that exact punctuation.
   - _Requirements: 7.2_
 
 - [x] 4. Add contract tests for the skill instructions
@@ -66,7 +66,7 @@
   - _Depends: 2, 3, 4_
   - Must run after task 4: tasks 4 and 5 both edit `tests/test_issue_skills.py` (`IssueSkillBehaviorTests`), so they never run concurrently.
   - Assert that `config.yaml` registers `wt-github-pr` with `state: installed` between `wt-commit` and `wt-rebase`.
-  - Assert that `docs/skill-dependencies.md` has the matrix row and `### wt-github-pr` heading in `ls skills/` order, the `gh` shared-binaries row, count 14 in every count statement including Known-gaps "ten of the fourteen", and no "thirteen" local-skill statement.
+  - Assert that `docs/skill-dependencies.md` has the matrix row and `### wt-github-pr` heading in `ls skills/` order, the `gh` shared-binaries row, count 14 in every inventory statement including Known-gaps "seven of the fourteen", and no "thirteen" local-skill statement.
   - Assert a stamp line matching the backticked-sha, bare-date pattern ``Verified against base commit `[0-9a-f]{7,}` on \d{4}-\d{2}-\d{2} \(UTC\) — inventory reproduced with `ls skills/`.`` whose date is not the stale `2026-12-15` (format and freshness only — never require the short sha to be the commit that adds this change, per the stamp rule).
   - Done when the parity tests pass against the implemented config and docs and fail if an entry, count, ordering, or stamp detail is missing or stale.
   - _Requirements: 7.3, 7.1, 7.2_
