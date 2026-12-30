@@ -71,8 +71,8 @@
   - Done when the parity tests pass against the implemented config and docs and fail if an entry, count, ordering, or stamp detail is missing or stale.
   - _Requirements: 7.3, 7.1, 7.2_
 
-- [ ] 6. Repository verification
-- [ ] 6.1 Run repository tests and config validation
+- [x] 6. Repository verification
+- [x] 6.1 Run repository tests and config validation
   - _Boundary: verification run (full test suite and config dry-run)_
   - _Depends: 2, 3, 4, 5_
   - Run `python3 -m unittest discover -s tests -p 'test_*.py'`.
