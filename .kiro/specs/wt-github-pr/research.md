@@ -106,10 +106,15 @@ code to integrate.
   `tests/test_issue_skills.py`.
 - **Findings**: The skill is prose-driven. Its current output contract is
   expressed in the skill text, and focused tests assert that contract rather
-  than running a separate generator.
+  than running a separate generator. The dependency reference listed 11 rows
+  while `skills/` contains 14 local skill directories; `design-principles`,
+  `empirical-research`, and `project-goals` were omitted. The local installer
+  block still has 11 registered entries, of which seven are installed.
 - **Implications**: Keep the existing files and dependencies. Update the
-  contract and its focused assertions; preserve the current head/base selection
-  and non-interactive PR creation path.
+  description contract and focused assertions; align the dependency reference
+  with all 14 repository skill directories while preserving the distinct
+  installer registration count; preserve current PR branch selection and
+  non-interactive creation.
 
 ### Decision: Keep description guidance in the skill
 - **Context**: No runtime generator exists, and ASK-53 does not call for one.

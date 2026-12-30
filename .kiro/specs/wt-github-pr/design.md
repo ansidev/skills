@@ -96,8 +96,12 @@ encode exactly these commands and stop conditions.
 
 - `config.yaml`: add `- name: wt-github-pr` with `state: installed` inside the
   `repo: ./` local block, alphabetically between `wt-commit` and `wt-rebase`.
-- `docs/skill-dependencies.md`: update the local-skill counts (13 → 14 in scope
-  and directory-count lines), add the matrix row
+- `docs/skill-dependencies.md`: update the inventory to all 14 skill
+  directories, including the previously unlisted `design-principles`,
+  `empirical-research`, and `project-goals` rows and per-skill sections. Record
+  `design-principles` and `project-goals` as required siblings of
+  `empirical-research`; update the known-gaps installed count to seven of
+  fourteen based on the local config; add the matrix row
   `| \`wt-github-pr\` | — none | \`wt-commit\` (required) | \`git\` (required), \`gh\` (required) | — none | — none |`,
   add `wt-github-pr` to the shared `git` binaries row, add a `gh` row listing
   `wt-github-pr` with the purpose of syncing the head branch and creating the
@@ -243,9 +247,9 @@ there is no script to execute. Each item is derived from requirements:
 - **Registration and docs (7.1–7.2):** `config.yaml` contains the entry with
   `state: installed` between `wt-commit` and `wt-rebase`;
   `docs/skill-dependencies.md` has the matrix row, the `### wt-github-pr`
-  heading, the `gh` shared-binaries row, count 14 in every count statement
-  (including the Known-gaps row "ten of the fourteen"), the refreshed
-  verification stamp (base commit, date, `ls skills/` inventory), and no
+  heading, the `gh` shared-binaries row, all 14 directory rows/headings and
+  count statements (including the Known-gaps row "seven of the fourteen"), the
+  refreshed verification stamp (base commit, date, `ls skills/` inventory), and no
   stale "thirteen" local-skill statement.
 - **Suite (7.4):** `python3 -m unittest discover -s tests -p 'test_*.py'` passes;
   `skill-manager-cli apply --dry-run` reports no config error.
@@ -299,8 +303,9 @@ there is no script to execute. Each item is derived from requirements:
 - 6.3 → GitHub-only scope; test: out-of-scope wording.
 - 6.4 → no auto review/merge/linking; test: prohibition text.
 - 7.1 → `config.yaml` entry; test: config placement/state assertion.
-- 7.2 → `docs/skill-dependencies.md` entries; test: matrix row, section
-  heading, `gh` row, count 14 in all count statements (including Known-gaps
-  "ten of the fourteen"), no stale "thirteen" statement, refreshed stamp.
+- 7.2 → `docs/skill-dependencies.md` entries; test: all 14 matrix rows and
+  per-skill headings, `gh` row, count 14 in all inventory statements (including
+  Known-gaps "seven of the fourteen"), no stale "thirteen" statement, and a
+  refreshed stamp.
 - 7.3 → tests above exist in `tests/test_issue_skills.py`.
 - 7.4 → full suite command passes; run after implementation.

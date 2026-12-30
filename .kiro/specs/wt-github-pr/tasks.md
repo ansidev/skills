@@ -25,22 +25,14 @@
     - Done when the sync step names the probe, both push paths, the lease-guarded push only on the rebase path, and the failure stop (including showing `git status` and not aborting a conflicted rebase).
     - _Requirements: 4.1, 4.2, 4.3, 4.5_
 
-  - [ ] 1.4 Add test-first assertions for the PR description contract
-    - _Boundary: tests/test_issue_skills.py skill-contract assertions_
-    - Extend the existing `wt-github-pr` contract test to require a clear summary and relevant change details, factual claims grounded in commits and the selected base diff, evidence-backed verification only, no passing claims for unrun checks, and a usable minimal fallback without fabricated claims or filler.
-    - Keep assertions focused on the stable behavior contract rather than requiring exact full-body wording.
-    - Done when the focused test fails against the current skill because the new description contract is absent, and the failure identifies that contract.
-    - _Requirements: 5.3, 5.7, 5.8, 5.9, 7.3_
-
-  - [ ] 1.5 Encode pull request creation and the safety rules
-    - _Boundary: skills/wt-github-pr/SKILL.md_
-    - Derive the title from commits in `<base-ref>..HEAD` (one commit subject as-is; multiple commits → Conventional Commits title). Generate the body with a concise, consistent GitHub Markdown structure containing a clear summary and relevant change details; use commit subjects and `git diff --stat <base-ref>..HEAD` as source evidence where useful.
-    - Ground every factual statement in the current branch commits and diff against the selected base. Include verification information only when supported by available evidence; never present unrun checks as passing. When source material is empty or unclear, produce a minimal usable description without fabricated claims or filler.
-    - Preserve existing head/base branch selection and PR creation behavior. Run `gh pr create --head <head-branch> --base <base-branch> --title "<title>" --body-file -` with the body piped via stdin heredoc; report the printed PR URL; on failure report the error verbatim with no blind retry and no success claim.
-    - State explicitly that no step may leave `gh` or git waiting on interactive input, and that `gh` is always invoked with explicit non-interactive arguments.
-    - Add a Safety rules block naming the prohibitions explicitly: no `git push --force` / `-f`, no pushing to the base branch, no `git reset --hard`, no `gh-axi`, GitHub hosting only (no GitLab/Bitbucket), no automatic review/merge/issue linking, no edits to other local skills; no workflow step may present those prohibited commands as an allowed invocation.
-    - Done when the PR step specifies the body structure, evidence sources, verification and unclear-source behavior, title rules, explicit creation flags, URL report, failure handling, and non-interactive behavior, while the Safety rules block states every prohibition above without any workflow step invoking them.
-    - _Requirements: 4.4, 4.6, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9, 5.10, 6.1, 6.2, 6.3, 6.4_
+  - [ ] 1.4 Update PR description and dependency inventory contracts
+    - _Boundary: tests/test_issue_skills.py, skills/wt-github-pr/SKILL.md, docs/skill-dependencies.md (explicit integration across skill behavior and repository inventory)_
+    - First extend the existing `wt-github-pr` contract test to require a clear summary and relevant change details, factual claims grounded in commits and the selected-base diff, evidence-backed verification only, no passing claims for unrun checks, and a usable minimal fallback without fabricated claims or filler. Keep assertions focused on the stable behavior contract rather than exact full-body wording.
+    - Update the inventory assertions to cover all 14 directories, including the 11 currently registered skills and the unregistered `design-principles`, `empirical-research`, and `project-goals` directories. Confirm the test fails against the current 11-entry documentation.
+    - Update `docs/skill-dependencies.md` with the three missing matrix rows and per-skill sections, the `empirical-research` sibling dependencies, all 14 inventory counts, the accurate seven-of-fourteen installed count, and a fresh verification stamp.
+    - Update the skill body guidance to satisfy the description assertions while preserving existing commit title derivation, head/base selection, changed-file evidence, explicit non-interactive PR creation, URL reporting, failure handling, and Safety rules.
+    - Done when the focused PR test demonstrates the missing description behavior before the skill update, the inventory test demonstrates the missing rows before the doc update, and the complete `test_issue_skills.py` module passes after all updates.
+    - _Requirements: 4.4, 4.6, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9, 5.10, 6.1, 6.2, 6.3, 6.4, 7.2, 7.3_
 
 - [x] 2. Register the skill in the local installer configuration
   - _Boundary: config.yaml local registration_
@@ -79,7 +71,8 @@
   - Done when the parity tests pass against the implemented config and docs and fail if an entry, count, ordering, or stamp detail is missing or stale.
   - _Requirements: 7.3, 7.1, 7.2_
 
-- [ ] 6. Run repository verification
+- [ ] 6. Repository verification
+- [ ] 6.1 Run repository tests and config validation
   - _Boundary: verification run (full test suite and config dry-run)_
   - _Depends: 2, 3, 4, 5_
   - Run `python3 -m unittest discover -s tests -p 'test_*.py'`.
