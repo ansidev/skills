@@ -1,0 +1,49 @@
+# skill-manager-cli config
+#
+# install_mode: where a stored skill is linked.
+#   universal-only  - copy into the store only; create no symlink in any dir.
+#                     Agents that already read the store see the skill once.
+#   agent-specific  - copy into the store and link into every configured dir
+#                     below, minus any per-skill excluded_dirs (default).
+# Omit the key to keep the agent-specific default.
+# See docs/install-target-mode.md for the duplicate-discovery problem and --prune.
+#install_mode: universal-only
+#
+# dirs: agent identifier -> that agent's skill directory.
+dirs:
+  pi: ~/.pi/skills
+  codex: ~/.codex/skills
+
+# skills: repositories to manage.
+# provider.type is one of:
+#   github (default)  - repo "owner/name" resolves to https://github.com/owner/name
+#   local             - repo is a filesystem path, no clone
+#   custom            - repo "owner/name" resolves to <base_url>/owner/name
+skills:
+  # GitHub repository, install every skill under skills/:
+  - repo: owner/repo
+    provider:
+      type: github
+    skills:
+      - name: "*"          # every immediate subdirectory of base_path
+        base_path: skills  # default: skills
+        state: installed   # default: installed; use "uninstalled" to remove
+        # excluded_dirs:   # agent identifiers above that must not receive a
+        #   - pi           # symlink for this skill (agent-specific mode only)
+
+  # Local repository, install two named skills:
+  - repo: /path/to/repo
+    provider:
+      type: local
+    skills:
+      - name: my-skill     # found at skills/my-skill
+      - name: other-skill
+        base_path: pi/skills  # found at pi/skills/other-skill
+
+  # Custom git host:
+  - repo: owner/repo
+    provider:
+      type: custom
+      base_url: https://git.example.com
+    skills:
+      - name: "*"
