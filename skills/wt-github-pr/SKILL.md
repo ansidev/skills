@@ -162,14 +162,13 @@ git log --format=%s <base-ref>..HEAD
 - **Exactly one commit in `<base-ref>..HEAD`** → use that single commit's subject as-is; do not rewrite, re-prefix, or reformat it.
 - **Multiple commits in `<base-ref>..HEAD`** → synthesize a Conventional Commits title of the form `<type>(<scope>): <summary>` (for example `feat(wt-github-pr): open pull request non-interactively`), taking the dominant commit type and scope across the commit subjects and summarizing the change.
 
-**Body.** Build the Markdown body from the branch's commits and the diff against the base branch:
-
-- a bullet list of the commit subjects, one `- <subject>` bullet per commit returned by `git log --format=%s <base-ref>..HEAD`, and
-- a changed-files summary taken from the diff stat:
+**Body.** Build a concise, consistent GitHub Markdown body from the branch's commits and the diff against the selected base branch. Include a clear summary and relevant change details. All claims must be grounded in the commits and diff against `<base-ref>`; derive them from commit subjects and the diff stat, using its changed-files summary as supporting detail:
 
 ```sh
 git diff --stat <base-ref>..HEAD
 ```
+
+Include verification information only when available evidence supports the named check and its result. Unrun checks must not be reported as passing. If the commits or diff provide little or unclear source material, use a minimal, usable description without fabricated claims or filler.
 
 **Create the pull request non-interactively.** Pass every value explicitly and pipe the body through stdin with a heredoc so `gh` never opens an editor or prompts:
 

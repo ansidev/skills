@@ -1,6 +1,6 @@
 # wt-github-pr — Tasks
 
-- [ ] 1. Author the `wt-github-pr` skill document
+- [x] 1. Author the `wt-github-pr` skill document
   - [x] 1.1 Establish the skill frontmatter, arguments, and `gh` prerequisite
     - _Boundary: skills/wt-github-pr/SKILL.md_
     - Create `skills/wt-github-pr/SKILL.md` with frontmatter in order `name: wt-github-pr`, a `description` containing `/wt-github-pr --head-branch <head-branch> --base-branch <base-branch>` and trigger signals for syncing a branch and opening a GitHub pull request, and `license: MIT`.
@@ -25,7 +25,7 @@
     - Done when the sync step names the probe, both push paths, the lease-guarded push only on the rebase path, and the failure stop (including showing `git status` and not aborting a conflicted rebase).
     - _Requirements: 4.1, 4.2, 4.3, 4.5_
 
-  - [ ] 1.4 Update PR description and dependency inventory contracts
+  - [x] 1.4 Update PR description and dependency inventory contracts
     - _Boundary: tests/test_issue_skills.py, skills/wt-github-pr/SKILL.md, docs/skill-dependencies.md (explicit integration across skill behavior and repository inventory)_
     - First extend the existing `wt-github-pr` contract test to require a clear summary and relevant change details, factual claims grounded in commits and the selected-base diff, evidence-backed verification only, no passing claims for unrun checks, and a usable minimal fallback without fabricated claims or filler. Keep assertions focused on the stable behavior contract rather than exact full-body wording.
     - Update the inventory assertions to cover all 14 directories, including the 11 currently registered skills and the unregistered `design-principles`, `empirical-research`, and `project-goals` directories. Confirm the test fails against the current 11-entry documentation.

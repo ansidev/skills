@@ -48,7 +48,7 @@ nowhere in any other form:
 `name` is always the identifier the skill itself uses: the MCP tool name, the
 sibling skill name, the CLI binary, or the environment variable.
 
-Verified against base commit `e87cbe3860` on 2026-12-29 (UTC) — inventory reproduced with `ls skills/`.
+Verified against base commit `2898dfe` on 2026-12-30 (UTC) — inventory reproduced with `ls skills/`.
 
 `ls skills/` yields 14 skill directories plus `lib/`. `lib/` is the shared
 adapter source used by the unified `kp-issue` skill, it is not a skill, and it has
@@ -334,22 +334,33 @@ Host runtime: none / no vendored adapter.
 
 ### design-principles
 
-Provides reusable design principles for local skills and project work.
+Loads before any design, architecture, or tradeoff decision and supplies the
+project's priority ladder, invariants, and ask-human gate.
 
-No declared external prerequisites.
+Required: none.
+
+Optional: none.
+
+Setup: no additional setup; this is a local repository skill.
 
 Host runtime: none / no vendored adapter.
 
 ### empirical-research
 
-Conducts empirical research using sibling design and project-goal guidance.
+Evaluates new asks and feature ideas against the design principles and project
+goals using primary-source research and empirical checks.
 
 Required:
 
-- `design-principles` — required as the design-principles guidance used by the
-  research workflow.
-- `project-goals` — required to ground research and recommendations in
-  documented project goals.
+- `design-principles` — its invariants and priority ladder are required before
+  brainstorming or writing code.
+- `project-goals` — its outcomes and pass bars are required to evaluate whether
+  an idea is worth building.
+
+Optional: none.
+
+Setup: keep both sibling skills available and provide access to primary sources
+and the repository tools needed for a small isolated spike or benchmark.
 
 Host runtime: none / no vendored adapter.
 
@@ -404,10 +415,15 @@ Host runtime: none / no vendored adapter.
 
 ### project-goals
 
-Provides guidance for documented project goals, scorecards, and task
-verification.
+Defines measurable project outcomes, subsystem pass bars, and evaluation checks
+used before work is marked done.
 
-No declared external prerequisites.
+Required: none.
+
+Optional: none.
+
+Setup: no additional setup; evaluation commands are project-specific examples
+and are not dependencies of this skill.
 
 Host runtime: none / no vendored adapter.
 

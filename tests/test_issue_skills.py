@@ -1286,10 +1286,22 @@ exit 1''')
         self.assertIn("Conventional Commits title", pr)
         self.assertIn("`<type>(<scope>): <summary>`", pr)
 
-        # 5.3 body derivation: commit subjects plus changed-files summary
-        self.assertIn("bullet list of the commit subjects", pr)
-        self.assertIn("changed-files summary", pr)
+        # 5.3, 5.7-5.9 description contract: clear structure, evidence, and honest fallback
+        self.assertRegex(pr, r"(?i)\bsummary\b")
+        self.assertRegex(pr, r"(?i)\b(?:relevant|meaningful)\b.{0,100}\b(?:change details|changes|details)\b")
+        self.assertIn("git log --format=%s <base-ref>..HEAD", pr)
         self.assertIn("git diff --stat <base-ref>..HEAD", pr)
+        self.assertRegex(
+            pr,
+            r"(?is)(?:factual (?:claims|statements)|claims|statements).{0,180}"
+            r"(?:ground|based|supported).{0,180}(?:commit|diff).{0,180}(?:diff|commit)",
+        )
+        self.assertRegex(pr, r"(?i)verification.{0,120}(?:evidence|supported)")
+        self.assertRegex(pr, r"(?i)unrun.{0,100}(?:not|never|must not).{0,60}passing")
+        self.assertRegex(pr, r"(?i)(?:little|unclear|empty).{0,120}(?:source|material)")
+        self.assertRegex(pr, r"(?i)minimal.{0,100}(?:usable|useful)")
+        self.assertRegex(pr, r"(?i)(?:without|no).{0,80}(?:fabricat|invent).{0,80}(?:claim|detail)")
+        self.assertRegex(pr, r"(?i)(?:without|no).{0,80}filler")
 
         # 5.4 non-interactive guarantee
         self.assertIn("pipe the body through stdin with a heredoc", pr)
