@@ -1,6 +1,6 @@
 # wt-github-pr — Tasks
 
-- [x] 1. Author the `wt-github-pr` skill document
+- [ ] 1. Author the `wt-github-pr` skill document
   - [x] 1.1 Establish the skill frontmatter, arguments, and `gh` prerequisite
     - _Boundary: skills/wt-github-pr/SKILL.md_
     - Create `skills/wt-github-pr/SKILL.md` with frontmatter in order `name: wt-github-pr`, a `description` containing `/wt-github-pr --head-branch <head-branch> --base-branch <base-branch>` and trigger signals for syncing a branch and opening a GitHub pull request, and `license: MIT`.
@@ -25,14 +25,22 @@
     - Done when the sync step names the probe, both push paths, the lease-guarded push only on the rebase path, and the failure stop (including showing `git status` and not aborting a conflicted rebase).
     - _Requirements: 4.1, 4.2, 4.3, 4.5_
 
-  - [x] 1.4 Encode pull request creation and the safety rules
+  - [ ] 1.4 Add test-first assertions for the PR description contract
+    - _Boundary: tests/test_issue_skills.py skill-contract assertions_
+    - Extend the existing `wt-github-pr` contract test to require a clear summary and relevant change details, factual claims grounded in commits and the selected base diff, evidence-backed verification only, no passing claims for unrun checks, and a usable minimal fallback without fabricated claims or filler.
+    - Keep assertions focused on the stable behavior contract rather than requiring exact full-body wording.
+    - Done when the focused test fails against the current skill because the new description contract is absent, and the failure identifies that contract.
+    - _Requirements: 5.3, 5.7, 5.8, 5.9, 7.3_
+
+  - [ ] 1.5 Encode pull request creation and the safety rules
     - _Boundary: skills/wt-github-pr/SKILL.md_
-    - Derive the title (single commit subject as-is; multiple → Conventional Commits title) and body (commit subject bullets + `git diff --stat <base-ref>..HEAD` summary) from commits in `<base-ref>..HEAD`.
-    - Run `gh pr create --head <head-branch> --base <base-branch> --title "<title>" --body-file -` with the body piped via stdin heredoc; report the printed PR URL; on failure report the error verbatim with no blind retry and no success claim.
+    - Derive the title from commits in `<base-ref>..HEAD` (one commit subject as-is; multiple commits → Conventional Commits title). Generate the body with a concise, consistent GitHub Markdown structure containing a clear summary and relevant change details; use commit subjects and `git diff --stat <base-ref>..HEAD` as source evidence where useful.
+    - Ground every factual statement in the current branch commits and diff against the selected base. Include verification information only when supported by available evidence; never present unrun checks as passing. When source material is empty or unclear, produce a minimal usable description without fabricated claims or filler.
+    - Preserve existing head/base branch selection and PR creation behavior. Run `gh pr create --head <head-branch> --base <base-branch> --title "<title>" --body-file -` with the body piped via stdin heredoc; report the printed PR URL; on failure report the error verbatim with no blind retry and no success claim.
     - State explicitly that no step may leave `gh` or git waiting on interactive input, and that `gh` is always invoked with explicit non-interactive arguments.
     - Add a Safety rules block naming the prohibitions explicitly: no `git push --force` / `-f`, no pushing to the base branch, no `git reset --hard`, no `gh-axi`, GitHub hosting only (no GitLab/Bitbucket), no automatic review/merge/issue linking, no edits to other local skills; no workflow step may present those prohibited commands as an allowed invocation.
-    - Done when the PR step names the explicit flags, the stdin body path, the title/body derivation rules, the URL report, the verbatim-error/no-retry rule, and the non-interactive statement, and the Safety rules block states every prohibition above without any workflow step invoking them.
-    - _Requirements: 4.4, 4.6, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 6.1, 6.2, 6.3, 6.4_
+    - Done when the PR step specifies the body structure, evidence sources, verification and unclear-source behavior, title rules, explicit creation flags, URL report, failure handling, and non-interactive behavior, while the Safety rules block states every prohibition above without any workflow step invoking them.
+    - _Requirements: 4.4, 4.6, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9, 5.10, 6.1, 6.2, 6.3, 6.4_
 
 - [x] 2. Register the skill in the local installer configuration
   - _Boundary: config.yaml local registration_
@@ -59,7 +67,7 @@
   - Scope the prohibition assertions: the Safety rules block states the `git push --force`/`-f`, base-branch push, `git reset --hard`, and `gh-axi` prohibitions, states the GitHub-only scope, and states no edits to other local skills, while no workflow step gives those prohibited commands as an allowed invocation (assert forbidden invocation patterns outside the prohibition wording, not token absence) (4.4, 4.6, 6.1, 6.2, 6.3, 6.4).
   - The bare-force check must exclude the mandated lease form: use a pattern such as `git push --force(?!-with-lease)` (or `--force` followed by whitespace/end, plus `git push -f`), so `git push --force-with-lease origin HEAD:refs/heads/<head-branch>` never trips it.
   - Done when the new tests pass against `skills/wt-github-pr/SKILL.md` and fail if a required token, ordering, prohibition, or non-interactive statement is violated or removed.
-  - _Requirements: 7.3, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 2.1, 2.2, 2.3, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 6.1, 6.2, 6.3, 6.4_
+  - _Requirements: 7.3, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 2.1, 2.2, 2.3, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9, 5.10, 6.1, 6.2, 6.3, 6.4_
 
 - [x] 5. Add parity tests for registration and dependency documentation
   - _Boundary: tests/test_issue_skills.py registration and docs parity assertions_
@@ -71,7 +79,7 @@
   - Done when the parity tests pass against the implemented config and docs and fail if an entry, count, ordering, or stamp detail is missing or stale.
   - _Requirements: 7.3, 7.1, 7.2_
 
-- [x] 6. Run repository verification
+- [ ] 6. Run repository verification
   - _Boundary: verification run (full test suite and config dry-run)_
   - _Depends: 2, 3, 4, 5_
   - Run `python3 -m unittest discover -s tests -p 'test_*.py'`.

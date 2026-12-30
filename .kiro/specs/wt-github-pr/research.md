@@ -63,13 +63,14 @@ code to integrate.
     path). A rebase conflict or failure stops immediately without aborting,
     resetting, forcing, or opening a PR (4.5). Bare `--force`/`-f` is never
     used (4.4). The base branch is never a push target (4.6).
-- **PR content.** Title and body are derived from commits in
-  `<base-ref>..HEAD`: a single commit's subject is used as-is; multiple
-  commits yield a Conventional Commits title from the dominant type/scope plus
-  the commit subjects, and a body listing the commit subjects with a
-  `git diff --stat <base-ref>..HEAD` summary (5.2, 5.3). `gh pr create` is
-  called with `--head`, `--base`, `--title`, and `--body-file -` (stdin
-  heredoc), so no interactive prompt can appear (5.1, 5.4).
+- **PR content.** The title remains derived from commits in `<base-ref>..HEAD`.
+  The body uses a concise GitHub Markdown structure with a clear summary and
+  relevant change details, grounded in branch commits and the selected-base
+  diff. It includes verification only when evidence is available; unrun checks
+  are never presented as passing. When source material is empty or unclear, the
+  body stays minimally useful without fabricated claims or filler (5.2, 5.3,
+  5.7–5.9). `gh pr create` retains the existing explicit `--head`, `--base`,
+  `--title`, and `--body-file -` (stdin heredoc) invocation (5.1, 5.4, 5.10).
 - **Build vs adopt.** Adopt the existing `gh` CLI and `git`; no wrapper script
   or new dependency is introduced.
 - **Generalization/simplification.** No shared abstraction is warranted: one
@@ -95,3 +96,32 @@ code to integrate.
 - `--force-with-lease` after a rebase can fail if the remote moved after the
   fetch; that failure is a stop-and-report condition, not a retry with
   `--force`.
+
+## ASK-53 Update
+
+- **Context**: The approved issue asks for a more useful generated PR body with
+  claims reviewers can verify.
+- **Sources Consulted**: Updated requirements and design in this directory;
+  `skills/wt-github-pr/SKILL.md`; focused assertions in
+  `tests/test_issue_skills.py`.
+- **Findings**: The skill is prose-driven. Its current output contract is
+  expressed in the skill text, and focused tests assert that contract rather
+  than running a separate generator.
+- **Implications**: Keep the existing files and dependencies. Update the
+  contract and its focused assertions; preserve the current head/base selection
+  and non-interactive PR creation path.
+
+### Decision: Keep description guidance in the skill
+- **Context**: No runtime generator exists, and ASK-53 does not call for one.
+- **Alternatives Considered**:
+  1. Extend the skill instructions and their focused contract checks.
+  2. Add an executable description generator.
+- **Selected Approach**: Extend the existing instructions with a summary,
+  relevant change details, evidence-backed verification, and a no-fabrication
+  fallback for unclear source material.
+- **Rationale**: This meets the issue's requested behavior within the current
+  ownership boundary and does not add a runtime or dependency.
+- **Trade-offs**: Static checks protect the written contract rather than
+  executing an independent description builder.
+- **Follow-up**: Ensure tests fail against the old instructions before updating
+  the skill text.

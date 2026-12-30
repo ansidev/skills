@@ -71,13 +71,21 @@ non-interactive step.
 
 5.2 The skill SHALL derive the pull request title from the commits unique to the current branch compared with `base-branch`, preferring Conventional Commits form: a single commit's subject as-is, or a synthesized Conventional Commits title for multiple commits.
 
-5.3 The skill SHALL derive the pull request description from the branch's commits and the diff against `base-branch`: a list of the commit subjects plus a summary of the changed files.
+5.3 WHEN generating the pull request description, the skill SHALL use a concise, consistent GitHub Markdown structure with a clear summary and relevant change details, and SHALL include verification information only when supported by available evidence.
 
 5.4 The skill SHALL NOT leave `gh` waiting on interactive input at any step.
 
 5.5 WHEN the pull request is created, the skill SHALL report the resulting pull request URL.
 
 5.6 IF `gh pr create` fails, THEN the skill SHALL report the error verbatim and SHALL NOT retry blindly or claim the pull request was created.
+
+5.7 WHEN generating the pull request description, the skill SHALL ground every factual statement in the current branch's commits and the diff against the selected base branch.
+
+5.8 WHEN reporting verification, the skill SHALL include only checks and results supported by available evidence, and SHALL NOT present unrun checks as passing.
+
+5.9 IF the commits or diff provide little or unclear source material, the skill SHALL produce a usable minimal description without fabricated claims or filler.
+
+5.10 The skill SHALL retain the existing head-branch and base-branch selection and non-interactive pull request creation behavior while generating the description.
 
 ### 6. Skill boundaries and safety
 
@@ -95,7 +103,7 @@ non-interactive step.
 
 7.2 `docs/skill-dependencies.md` SHALL gain a dependency matrix row and one `### wt-github-pr` section listing `git` and `gh` as required CLI tools and `wt-commit` as a sibling skill, and SHALL update the local-skill count, the shared-binaries entries for `git` and `gh`, and the verification stamp so the document's declared parity contract holds.
 
-7.3 The repository test suite SHALL cover the skill's presence, frontmatter, required inputs, the `gh` prerequisite stop rule, the missing-input abort rule, the commit-gate question shape, the sync and push rules, and the non-interactive pull request creation rules.
+7.3 The repository test suite SHALL cover the skill's presence, frontmatter, required inputs, the `gh` prerequisite stop rule, the missing-input abort rule, the commit-gate question shape, the sync and push rules, the non-interactive pull request creation rules, the pull request description structure, and evidence-grounding and fallback behavior for description claims.
 
 7.4 The full Python test suite (`python3 -m unittest discover -s tests -p 'test_*.py'`) SHALL pass.
 

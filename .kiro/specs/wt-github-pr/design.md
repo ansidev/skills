@@ -6,10 +6,10 @@ Add one self-contained local skill, `skills/wt-github-pr/SKILL.md`, that takes
 `--head-branch <head-branch>` and `--base-branch <base-branch>`, verifies the
 `gh` CLI first, gates an empty-branch worktree through the `wt-commit` skill,
 syncs the current branch with the remote head branch, and opens a GitHub pull
-request non-interactively with a derived title and description. The same change
-registers the skill in `config.yaml`, adds its entries to
-`docs/skill-dependencies.md`, and covers its rules with tests in
-`tests/test_issue_skills.py`.
+request non-interactively with a derived title and a concise, evidence-grounded
+Markdown description. The same change registers the skill in `config.yaml`,
+adds its entries to `docs/skill-dependencies.md`, and covers its rules with
+focused tests in `tests/test_issue_skills.py`.
 
 The skill is prose instructions executed by an agent with `git` and `gh`; there
 is no runtime module, no `scripts/`, and no vendored `lib/host-runtime`.
@@ -73,8 +73,13 @@ encode exactly these commands and stop conditions.
    - Title: single commit → its subject as-is; multiple commits → Conventional
      Commits title synthesized from the dominant type/scope and the commit
      subjects.
-   - Body: bullet list of commit subjects plus a changed-files summary from
-     `git diff --stat <base-ref>..HEAD`.
+   - Body: use a consistent GitHub Markdown structure with a clear summary,
+     relevant change details, and verification information only when evidence is
+     available. Ground factual claims in commit subjects and the diff against
+     `<base-ref>`; include the changed-files summary from
+     `git diff --stat <base-ref>..HEAD` when useful. If the source is empty or
+     unclear, produce a minimal usable description without invented claims or
+     filler.
    - Run `gh pr create --head <head-branch> --base <base-branch> --title
      "<title>" --body-file -` with the body piped via heredoc (stdin), so no
      interactive prompt can appear.
@@ -162,7 +167,7 @@ encode exactly these commands and stop conditions.
 
 | Component | Domain | Intent | Requirements | Depends on |
 | --- | --- | --- | --- | --- |
-| `skills/wt-github-pr/SKILL.md` | Skill instruction surface | Encodes prerequisite, validation, commit gate, sync, and PR workflow | 1.1–1.6, 2.1–2.3, 3.1–3.7, 4.1–4.6, 5.1–5.6, 6.1–6.4 | `git`, `gh`, `wt-commit`, `ask_user_question` |
+| `skills/wt-github-pr/SKILL.md` | Skill instruction surface | Encodes prerequisite, validation, commit gate, sync, and PR workflow | 1.1–1.6, 2.1–2.3, 3.1–3.7, 4.1–4.6, 5.1–5.10, 6.1–6.4 | `git`, `gh`, `wt-commit`, `ask_user_question` |
 | `config.yaml` entry | Installer config | Registers the skill as an installed local skill | 7.1 | `skill-manager-cli` |
 | `docs/skill-dependencies.md` entries | Operator reference | Documents required tools, sibling skill, and host runtime | 7.2 | — |
 | `tests/test_issue_skills.py` methods | Test surface | Asserts skill contract, registration, and docs parity | 7.3, 7.4 | `unittest` |
@@ -226,9 +231,12 @@ there is no script to execute. Each item is derived from requirements:
   only path, no allowed bare push `--force`/`-f` (assert the Safety rules block
   states the prohibition and no workflow step uses it), base-branch never a
   push target.
-- **PR creation (5.1–5.6):** `gh pr create` with `--head`, `--base`,
-  `--title`, `--body-file -`, non-interactive assertion, URL reporting, failure
-  handling.
+- **PR creation (5.1–5.10):** `gh pr create` with `--head`, `--base`,
+  `--title`, `--body-file -`, non-interactive assertion, URL reporting, and
+  failure handling. Static contract checks verify the description has summary,
+  change-detail, and evidence-based verification guidance; they also check that
+  claims are grounded in commits and the base diff, unrun checks are not called
+  passing, and unclear source material yields no fabricated claims or filler.
 - **Boundaries (6.1–6.4):** Safety rules block prohibits `gh-axi`, names
   `git reset --hard` as prohibited, and states no automatic review, merge, or
   issue linking; no workflow step invokes `gh-axi` or edits another skill.
@@ -270,11 +278,20 @@ there is no script to execute. Each item is derived from requirements:
 - 4.6 → base branch never pushed; test: safety rule text.
 - 5.1 → `gh pr create --head --base` explicit title/body; test: command tokens.
 - 5.2 → title derivation rule; test: title rule text.
-- 5.3 → body derivation rule; test: diffstat/commit list text.
+- 5.3 → structured GitHub Markdown body; test: summary and change-detail
+  guidance.
 - 5.4 → `--body-file -` non-interactive; test: absence of interactive prompt
   path and presence of explicit title/body-file.
 - 5.5 → URL report; test: report text.
 - 5.6 → failure reported verbatim, no blind retry; test: failure wording.
+- 5.7 → factual claims grounded in branch commits and base diff; test:
+  evidence-source guidance.
+- 5.8 → verification only when evidence is available; test: unrun checks are
+  not passing.
+- 5.9 → unclear source fallback; test: minimal usable body without fabricated
+  claims or filler.
+- 5.10 → preserve branch selection and non-interactive creation; test: existing
+  creation assertions remain.
 - 6.1 → `wt-commit` invoked only, no other skill edits; test: no edits to
   other skill dirs in the change set / safety wording.
 - 6.2 → `gh` CLI not `gh-axi`; test: `gh-axi` prohibited in the Safety rules
