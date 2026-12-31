@@ -258,6 +258,11 @@ skills:
     skills:
       - name: "*"
         state: uninstalled
+  - repo: modem-dev/hunk
+    skills:
+      - name: hunk-review
+        base_path: packages/hunk/skills
+        state: installed
   # Local repository, install configured skill states:
   - repo: ./
     provider:
