@@ -1,0 +1,30 @@
+# Implementation Plan
+
+- [ ] 1. Define start-mode contract tests
+- [ ] 1.1 Add argument, default-gate, and shared-lifecycle contract checks
+  - Add or update focused assertions for one issue key and optional `--no-spec` in either order, default mode selection, and all three approvals before `/kiro-impl`.
+  - Assert missing or ambiguous specs and each unapproved phase stop before `/kiro-impl` with a specific blocker.
+  - Explicitly cover issue lookup, assignment, issue worktree, host runtime, dispatcher token forwarding, validation, local commit, and `in-review` lifecycle contracts; exercise preservation for both modes where applicable.
+  - Observable completion: focused tests assert both flag orders, every default spec stop case, and all existing shared gate/lifecycle contracts.
+  - _Boundary: Issue skill contract checks_
+  - _Requirements: 1.1, 1.2, 1.3, 2.1, 2.2, 2.3, 3.1, 3.4_
+- [ ] 1.2 Add direct-handoff, provider, and evidence contract checks
+  - Assert direct mode skips only the Kiro spec requirement after shared preconditions and invokes `/goal` first with explicit TDD, verification, and measurable evidence instructions.
+  - Assert a missing provider stops before implementation; successful completion reports verification and reviewable evidence; failed implementation or verification does not claim success.
+  - Observable completion: tests distinguish provider-unavailable, successful-evidence, and failed-verification outcomes.
+  - _Boundary: Issue skill contract checks_
+  - _Requirements: 3.1, 3.2, 3.3, 3.5, 5.1, 5.2, 5.3_
+- [ ] 2. Integrate dependency and workflow guidance contracts
+  - Add or update contract assertions for the dependency guide and workflow summary.
+  - Update those guides to name Superpowers TDD and verification skills where available; identify `tmonk/pi-goal-x` for Pi/oh-my-pi; require compatible `/goal` support elsewhere; avoid unsupported automatic-loading and portability claims; and show the direct branch with preserved lifecycle.
+  - Observable completion: dependency and workflow guides agree with the approved start-mode contract, and their focused checks pass.
+  - _Boundary: Start workflow, Issue skill contract checks_
+  - _Requirements: 4.1, 4.2, 4.3_
+- [ ] 3. Implement the opt-in start branch
+  - Parse one issue key and optional `--no-spec` in either order while preserving missing-key behavior and default mode.
+  - Preserve shared gates and the three approvals for `/kiro-impl`; skip only the Kiro spec gate in direct mode and enforce the `/goal` provider prerequisite.
+  - Add TDD, verification, measurable evidence, provider-failure, and accurate completion reporting to the `/goal` handoff.
+  - Observable completion: all focused contract checks from Tasks 1 and 2 pass for both modes, shared lifecycle behavior, and dependency/workflow guidance.
+  - _Boundary: Start workflow_
+  - _Depends: 1.1, 1.2, 2_
+  - _Requirements: 1.1, 1.2, 1.3, 2.1, 2.2, 2.3, 3.1, 3.2, 3.3, 3.4, 3.5, 4.1, 4.2, 4.3, 5.1, 5.2, 5.3_
