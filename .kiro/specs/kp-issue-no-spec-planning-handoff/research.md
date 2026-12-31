@@ -2,92 +2,90 @@
 
 ## Summary
 - **Feature**: `kp-issue-no-spec-planning-handoff`
-- **Discovery Scope**: Extension
+- **Discovery Scope**: Extension of the existing planning workflow.
 - **Key Findings**:
-  - `kiro-discovery` Path B explicitly recommends direct implementation and stops before writing spec files.
-  - `kp-issue start` requires a spec with approved requirements, design, and tasks, so it cannot serve as the handoff for Path B.
-  - The plan workflow currently transitions to `todo` only after spec approvals and always offers the start prompt after that transition.
-  - The local skill inventory contains 14 directories, while the dependency document and its assertions still described 11; three directories were missing from the matrix and reference.
+  - `kiro-discovery` Path B explicitly recommends direct implementation and does not create a specification.
+  - ASK-61 is marked done and defines `/kp-issue start <issue-key> --no-spec`; the default start path still requires approved requirements, design, and tasks.
+  - The inspected ASK-54 worktree does not yet contain the ASK-61 mode in `skills/kp-issue/commands/start.md`, so the implementation baseline must make that dependency available before the command is treated as supported.
+  - The plan workflow and its assertions already distinguish explicit Path B from spec-backed planning and uncertain discovery.
+  - The local skill inventory contains 14 directories; the dependency document and assertions cover that inventory and configured states.
 
 ## Research Log
 
-### Planning workflow integration and handoff
-- **Context**: An explicit discovery Path B currently has no completion path in `kp-issue plan`.
-- **Sources Consulted**: `skills/kp-issue/commands/plan.md`; `skills/kp-issue/commands/start.md`; `tests/test_issue_skills.py`; `skills/kiro-discovery/SKILL.md`; the existing `.kiro/specs/issue-planning-recursion/requirements.md`.
+### Planning workflow and ASK-61 handoff
+- **Context**: ASK-54 completes Path B planning, while ASK-61 adds a supported spec-free implementation entry point.
+- **Sources Consulted**: ASK-54 and ASK-61 Kanpal descriptions; `skills/kp-issue/commands/plan.md`; `skills/kp-issue/commands/start.md`; `tests/test_issue_skills.py`; `skills/kiro-discovery/SKILL.md`; `.kiro/specs/issue-planning-recursion/requirements.md`.
 - **Findings**:
-  - `plan.md` requires approved requirements, design, tasks, and corresponding spec metadata before status advancement.
-  - `start.md` stops when no matching approved specification exists.
-  - Existing plan assertions cover question gates, launch safety, and status preservation, but do not establish a Path B handoff result.
-  - The repository workflow and installed `.agents` workflow are byte-identical; the Pi skill path resolves to the `.agents` copy.
-- **Implications**: Implement Path B as a distinct terminal handoff in `plan.md`; keep the current spec-backed route intact; add assertions that define both outcomes. Keep installed workflow copies synchronized with the repository source.
+  - Path B must be selected only from an explicit no-spec-needed discovery result.
+  - ASK-61's issue contract specifies `--no-spec`, requires the start workflow to invoke `/goal`, and preserves the default approved-spec mode.
+  - The current ASK-54 checkout's start workflow does not show that mode despite ASK-61's `done` status.
+  - The plan workflow can report the downstream command without owning or invoking implementation.
+- **Implications**: Report `/kp-issue start <issue-key> --no-spec` as the direct handoff, but do not launch it automatically. Keep ASK-61 as an explicit integration dependency and fail integration if its contract is absent. Preserve the spec-backed start question.
 
 ### Local skill inventory documentation parity
-- **Context**: The canonical test suite exposed two existing failures: the dependency document inventory did not match the repository's local skill directories, and a test still hard-coded the old count of 11.
-- **Sources Consulted**: `skills/` directory inventory; `config.yaml` local repository block; `docs/skill-dependencies.md`; `tests/test_issue_skills.py`; the `design-principles`, `empirical-research`, and `project-goals` skill files.
+- **Context**: Existing inventory assertions cover local skill directories and configured install states.
+- **Sources Consulted**: `skills/` directory inventory; `config.yaml`; `docs/skill-dependencies.md`; `tests/test_issue_skills.py`.
 - **Findings**:
-  - There are 14 local skill directories; `design-principles`, `empirical-research`, and `project-goals` were absent from the document.
-  - Seven skills are explicitly `installed`, four are explicitly `uninstalled`, and the three new directories are not listed in the local config block.
-  - `empirical-research` depends on `design-principles`, `project-goals`, and accessible installed repository guidance.
-- **Implications**: Update only the dependency documentation and its parity/count assertions. Preserve `config.yaml` installation state and distinguish unconfigured entries from explicit `uninstalled` entries.
+  - There are 14 local skill directories.
+  - The inventory distinguishes configured installed/uninstalled skills from directories not listed in the local config block.
+- **Implications**: Preserve the existing inventory correction and parity assertions; do not change installation state.
 
 ### Host and dependency compatibility
-- **Context**: The planning addition must fit the current issue workflow and runtime handling.
-- **Sources Consulted**: `skills/kp-issue/commands/plan.md`; vendored host runtime adapter; repository test contract.
+- **Context**: Path B runs after worktree and issue-state validation.
+- **Sources Consulted**: `skills/kp-issue/commands/plan.md`; vendored host-runtime adapter; ASK-61 issue description; repository workflow assertions.
 - **Findings**:
-  - The new branch is reached after verified worktree context and current issue revalidation, so it does not need a new host integration or dependency.
-  - A failed, missing, or ambiguous discovery result cannot safely establish Path B.
-  - The chosen `todo` direct handoff must skip the existing start question because `start.md` requires an approved spec.
-- **Implications**: Reuse existing Kanpal assignment and status operations; make the discovery-result check explicit; report failures without claiming completion.
+  - The no-spec branch needs no new host operation or runtime dependency.
+  - Missing, failed, or ambiguous discovery cannot establish Path B.
+  - The downstream `--no-spec` command belongs to ASK-61's start behavior and must be available in the implementation baseline.
+- **Implications**: Reuse current Kanpal assignment and status operations. Keep responsibility for start execution in ASK-61's workflow.
 
 ## Architecture Pattern Evaluation
 
 | Option | Description | Strengths | Risks / Limitations | Notes |
 |--------|-------------|-----------|---------------------|-------|
-| Explicit Path B handoff | Add a no-spec completion branch to the plan workflow | Small, keeps discovery and start contracts intact | Requires a clear terminal result and separate status checks | Selected |
-| Spec-free start support | Expand start to implement work without an approved spec | One command sequence for all issue types | Broadens start and implementation scope; removes a meaningful spec boundary | Rejected as out of scope |
-| Leave issue in backlog | Report direct implementation without changing status | Avoids status policy changes | Does not complete the requested planning handoff | Rejected by user |
+| Explicit Path B handoff with ASK-61 command | Add a no-spec branch to plan and report the supported command | Small; preserves plan/start responsibility boundary | Requires ASK-61's mode to be present in the implementation baseline | Selected |
+| Invoke spec-free start automatically | Start implementation immediately after planning | Fewer manual steps | Removes the user's explicit start decision and crosses the planning boundary | Rejected |
+| Keep omitting a start command | Report a generic direct implementation result | No command dependency | Leaves users without the supported ASK-61 handoff | Rejected |
 
 ## Design Decisions
 
-### Decision: Make Path B a separate terminal handoff
-- **Context**: Discovery's no-spec result cannot satisfy the existing spec approval gate, and `kp-issue start` requires an approved spec.
+### Decision: Report the Path B command without invoking it
+- **Context**: ASK-61 adds a supported `--no-spec` start mode, while planning remains a separate approval and handoff workflow.
 - **Alternatives Considered**:
-  1. Move Path B issues to `todo` and invoke or offer `kp-issue start`.
-  2. Leave Path B issues in `backlog` and recommend direct implementation.
-  3. Move Path B issues to `todo`, report a direct implementation handoff, and omit the start prompt.
-- **Selected Approach**: Option 3, as explicitly selected by the user.
-- **Rationale**: It completes planning while keeping the start command's approved-spec contract intact.
-- **Trade-offs**: `todo` carries a direct-handoff interpretation for Path B and must be clearly reported; the issue is not immediately actionable through `kp-issue start`.
-- **Follow-up**: Ensure tests distinguish the no-spec result from a missing or failed discovery result and verify the spec-backed final prompt remains.
+  1. Invoke `/kp-issue start <issue-key> --no-spec` automatically.
+  2. Report the command as the next step and return control to the user.
+  3. Continue to omit the command.
+- **Selected Approach**: Option 2.
+- **Rationale**: It makes the direct handoff actionable while preserving user control and keeping start execution inside ASK-61.
+- **Trade-offs**: Users must invoke the command after planning.
+- **Follow-up**: Keep the existing final start question for spec-backed issues; Path B reports its command and stops.
+
+### Decision: Treat ASK-61 as an integration prerequisite
+- **Context**: ASK-61 is marked done, but its `--no-spec` behavior is absent from the inspected ASK-54 worktree.
+- **Selected Approach**: Consume the contract without reimplementing it; require the mode to be present in the implementation baseline.
+- **Rationale**: Avoids duplicate ownership while preventing a handoff to a command that is unavailable.
+- **Trade-offs**: ASK-54 implementation may need the completed ASK-61 change brought into its baseline first.
 
 ### Decision: Preserve one canonical workflow source
-- **Context**: The workflow exists in the repository and as an installed `.agents` copy; the Pi path is linked to the installed copy.
-- **Alternatives Considered**:
-  1. Edit the repository source only and leave an installed copy stale.
-  2. Keep the repository and installed workflow copies synchronized and retain the repository assertions as the portable regression contract.
-- **Selected Approach**: Option 2.
-- **Rationale**: It satisfies the issue's copy-consistency criterion without making tests depend on a specific developer home directory.
-- **Trade-offs**: The implementation must verify the installed copy after applying the repository skill state.
-- **Follow-up**: Compare the installed and repository workflow files after synchronization.
+- **Context**: The workflow exists in the repository and as an installed `.agents` copy; the Pi path resolves to the installed copy.
+- **Selected Approach**: Keep repository and installed workflow copies synchronized and assert the repository contract portably.
+- **Rationale**: Avoids stale deployed workflow behavior without making tests depend on a developer home directory.
 
-### Decision: Keep dependency inventory parity as repository maintenance
-- **Context**: The full test suite fails on dependency documentation drift unrelated to Path B, and the user approved fixing that baseline drift to complete validation.
-- **Alternatives Considered**:
-  1. Leave the suite red and stop before review/commit.
-  2. Update the dependency inventory documentation and its parity/count assertions without changing installation state.
-- **Selected Approach**: Option 2.
-- **Rationale**: It makes the inventory accurate to the current repository and allows the canonical suite to verify the issue change.
-- **Trade-offs**: Adds a small documentation/test maintenance scope to the issue.
-- **Follow-up**: Re-run inventory parity checks and the full suite.
+### Decision: Keep dependency inventory parity in scope
+- **Context**: ASK-54 includes acceptance criteria requiring relevant assertions and skill inventory documentation to remain aligned.
+- **Selected Approach**: Preserve the dependency document and parity assertion work from the approved spec.
+- **Rationale**: This work is already included in the issue's approved task set and does not change `config.yaml` state.
 
 ## Risks & Mitigations
-- Risk: A vague discovery output is mistaken for Path B — Mitigation: require an explicit no-spec-needed result and preserve stop behavior for missing, failed, or ambiguous output.
-- Risk: The no-spec path is accidentally offered to `kp-issue start` — Mitigation: make the handoff a distinct terminal result and assert that only spec-backed completion offers the start prompt.
-- Risk: A workflow copy becomes stale — Mitigation: preserve repository assertions and verify the installed copy matches the repository workflow.
+- Risk: A vague discovery output is mistaken for Path B — Mitigation: require an explicit no-spec-needed result and stop on absent, failed, or ambiguous output.
+- Risk: The handoff names a command that is not available in the implementation baseline — Mitigation: verify ASK-61's mode is present before integration and report the dependency blocker if absent.
+- Risk: Planning accidentally starts implementation — Mitigation: report the no-spec command without invoking it.
+- Risk: A workflow copy becomes stale — Mitigation: preserve copy synchronization assertions and verify installed copies.
 
 ## References
 - `skills/kiro-discovery/SKILL.md` — Path B definition and recommendation.
-- `skills/kp-issue/commands/plan.md` — current planning and approval flow.
-- `skills/kp-issue/commands/start.md` — approved-spec prerequisite.
+- ASK-61 Kanpal issue description — `--no-spec` start contract.
+- `skills/kp-issue/commands/plan.md` — planning flow.
+- `skills/kp-issue/commands/start.md` — start behavior currently visible in this checkout.
 - `tests/test_issue_skills.py` — workflow contract assertions.
 - `.kiro/specs/issue-planning-recursion/requirements.md` — adjacent planning safety contract.

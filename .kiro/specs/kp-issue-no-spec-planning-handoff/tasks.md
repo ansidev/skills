@@ -1,34 +1,31 @@
 # Implementation Plan
 
-- [x] 1. Add the explicit no-spec-needed handoff to issue planning
-  - Route only an explicit discovery Path B result that says no specification is needed into the direct handoff; preserve the existing spec-backed path and stop on absent, failed, or ambiguous discovery.
-  - Preserve or establish assignment, transition the issue to `todo`, and verify the final status before reporting completion.
-  - Report the rationale and direct implementation handoff; do not offer `/kp-issue start` for this path.
-  - Preserve the requirements/design/tasks approval gates and start question for spec-backed issues.
-  - Observable completion: Path B reports a verified `todo` direct handoff with no start prompt; failures report actual status without a completion claim.
 - [x] 1. Add ASK-61-supported direct handoff to issue planning
 - [x] 1.1 Update the planning workflow for Path B
+  - Before the workflow advertises `/kp-issue start <issue-key> --no-spec`, verify that the implementation baseline contains ASK-61's mode; if it is absent, stop and leave this change incomplete until the dependency is available, without changing start behavior in ASK-54 scope.
+  - With the dependency present, only explicit Path B reports that no spec was created and includes the discovery rationale; preserve or establish assignment before moving the issue to `todo`, then verify the final status.
+  - Name `/kp-issue start <issue-key> --no-spec` as the next command without invoking it. Preserve the spec-backed approval gates and existing `/kp-issue start <issue-key>` question.
+  - On assignment, transition, or verification failure, report actual issue status and make no completion claim.
+  - Observable completion: the Path B report is produced only with the supported dependency and verified `todo`; each failure outcome reports actual status without a completion claim.
+  - _Boundary: Plan Workflow_
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 2.1, 2.2, 2.3, 2.4, 3.1, 3.2_
 - [x] 1.2 (P) Add regression assertions for both planning routes and failure outcomes
+  - Assert explicit Path B reports the supported command and does not invoke start.
+  - Assert missing, failed, or ambiguous discovery does not select Path B or advance status.
+  - Assert assignment failure, transition failure, and unverifiable final status report the actual status without claiming handoff completion.
+  - Assert spec-backed planning retains the requirements/design/tasks approval gates and existing start question.
+  - Author tests solely against the approved contract without editing workflow files; the assertions can be prepared independently of task 1.1.
+  - Observable completion: assertions distinguish both planning routes and all named failure outcomes.
+  - _Boundary: Workflow Assertions_
+  - _Requirements: 1.1, 1.3, 2.1, 2.2, 2.3, 2.4, 3.1, 3.2, 3.3_
 
-- [x] 2. Add regression assertions for the planning outcomes
-  - Assert that explicit Path B completes without spec files or approval metadata and reports the direct handoff without the start prompt.
-  - Assert that absent, failed, or ambiguous discovery does not select Path B or advance issue status.
-  - Assert that spec-backed planning still requires approved requirements, design, and tasks and retains the `/kp-issue start` question.
-  - Observable completion: regression assertions distinguish Path B, uncertain discovery, and the spec-backed route.
-  - _Requirements: 1.1, 1.2, 1.3, 1.4, 2.1, 2.2, 2.3, 2.4, 3.1, 3.2, 3.3_
-
-- [x] 3. Synchronize and verify the installed planning workflow copy
-  - Copy the canonical repository workflow to the installed `.agents` workflow path.
-  - Confirm the Pi-visible workflow path resolves to the same installed copy.
-  - Observable completion: installed `.agents` and Pi-visible `plan.md` match the canonical repository workflow byte-for-byte.
 - [x] 2. Synchronize and verify the installed planning workflow copy
 - [x] 2.1 Copy the canonical workflow to the installed copy and verify the Pi-visible path resolves to identical content after task 1 completes.
+  - Observable completion: installed and canonical workflows contain identical Path B command and spec-backed behavior.
+  - _Depends: 1.1, 1.2_
   - _Requirements: 3.3_
 
-- [x] 4. Repair local skill inventory parity validation
-  - Update the dependency inventory document so its matrix rows and reference headings match all local skill directories.
-  - Align count and installation-state descriptions with repository inventory and `config.yaml`, distinguishing explicitly uninstalled entries from unconfigured directories.
-  - Keep `config.yaml` installation state unchanged.
-  - Observable completion: the inventory parity/count assertions pass and the dependency document describes all 14 current local skill directories accurately.
+- [x] 3. Repair local skill inventory parity validation
+- [x] 3.1 Keep dependency rows, headings, counts, and configured-state assertions aligned with local skill directories and `config.yaml`.
+  - Observable completion: the existing parity assertions pass and the dependency document remains accurate for the repository inventory.
   - _Requirements: 4.1, 4.2_
