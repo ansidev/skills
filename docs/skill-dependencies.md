@@ -48,7 +48,7 @@ nowhere in any other form:
 `name` is always the identifier the skill itself uses: the MCP tool name, the
 sibling skill name, the CLI binary, or the environment variable.
 
-Verified against base commit `e87cbe3` on 2026-12-30 (UTC) — inventory reproduced with `ls skills/`.
+Verified against base commit `e87cbe38605e8bebd03e4a45b413301940d1e35d` on 2026-12-30 (UTC) — inventory reproduced with `ls skills/`.
 
 `ls skills/` yields 14 skill directories plus `lib/`. `lib/` is the shared
 adapter source used by the unified `kp-issue` skill, it is not a skill, and it has
@@ -334,10 +334,11 @@ Host runtime: none / no vendored adapter.
 
 ### design-principles
 
-Loads before any design, architecture, or tradeoff decision and supplies the
-project's priority ladder, invariants, and ask-human gate.
+Loads before any design, architecture, or tradeoff decision. It guides the use
+of documented principles and evidence-based tradeoffs, plus autonomy and
+escalation decisions based on authorization, consequence, and reversibility.
 
-Required: none.
+No declared external prerequisites.
 
 Optional: none.
 
@@ -352,8 +353,8 @@ goals using primary-source research and empirical checks.
 
 Required:
 
-- `design-principles` — its invariants and priority ladder are required before
-  brainstorming or writing code.
+- `design-principles` — guidance on documented principles and evidence-based tradeoffs
+  shapes how feature ideas are assessed.
 - `project-goals` — its outcomes and pass bars are required to evaluate whether
   an idea is worth building.
 

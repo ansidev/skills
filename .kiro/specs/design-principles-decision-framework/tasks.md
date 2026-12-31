@@ -10,7 +10,7 @@
   - _Boundary: Design principles skill_
   - _Requirements: 1.1, 1.2, 1.3, 2.1, 2.2, 3.1, 3.2, 3.3, 4.1_
 
-- [ ] 1.2 Synchronize the dependency reference and regression assertions
+- [x] 1.2 Synchronize the dependency reference and regression assertions
   - First align the regression assertions with the current skill role, no-external-prerequisite declaration, full base commit `e87cbe38605e8bebd03e4a45b413301940d1e35d`, and date `2026-12-30`.
   - Run the focused dependency-documentation tests against the unchanged reference and capture the expected failing assertions.
   - Update the design-principles and empirical-research reference sections to describe the current guidance and relationship.
