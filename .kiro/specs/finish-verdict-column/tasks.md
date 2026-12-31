@@ -10,7 +10,7 @@
   - _Requirements: 1.1, 1.2, 1.3, 2.1, 2.2, 2.3, 2.4_
 
 - [ ] 2. Validate the verdict contract
-- [ ] 2.1 Extend focused finish report assertions for column order, allowed values, and mapping
+- [x] 2.1 Extend focused finish report assertions for column order, allowed values, and mapping
   - Tests assert the header order `#`, `Checklist item`, `Result`, `Verdict`, `Evidence`.
   - Tests assert exactly the allowed values and documented PASS/FAIL mapping are present in the workflow contract.
   - Existing unrelated finish workflow assertions remain intact.

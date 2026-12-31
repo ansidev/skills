@@ -553,6 +553,19 @@ exit 1''')
         self.assertIn("Closeout checklist", text)
         self.assertIn("Cancel workflow", text)
         self.assertIn("Merge workflow", text)
+        report = text.split("## Closeout report", 1)[1]
+        report_header = re.search(r"(?m)^\| # \| Checklist item \| Result \| Verdict \| Evidence \|$", report)
+        self.assertIsNotNone(report_header, "closeout report columns must appear in contract order")
+        pass_rule = "Use `PASS` only when the checklist item completed successfully with evidence establishing success."
+        # Pin the complete closed enumeration, so combined, blank, or third values fail.
+        self.assertRegex(text, r"Every checklist row MUST have exactly one Verdict: `PASS` or `FAIL`\.")
+        fail_rule = "Use `FAIL` for N/A, warning, unchanged, failed, incomplete, missing, or any evidence that does not establish success."
+        self.assertIn(pass_rule, text)
+        self.assertIn(fail_rule, text)
+        report_rows = [line for line in report.splitlines() if re.match(r"^\| \d+ \|", line)]
+        self.assertTrue(report_rows, "closeout report must include checklist row templates")
+        for row in report_rows:
+            self.assertEqual(row.split("|")[4].strip(), "PASS / FAIL")
         scrubbed = text.replace(".kp-issue-finish.json", "")
         for legacy in ("kp-issue-start", "kp-issue-finish", "kp-issue-plan", "/skill:kp-issue-start"):
             self.assertNotIn(legacy, scrubbed)
