@@ -537,6 +537,23 @@ exit 1''')
             self.assertNotIn(legacy_asset, text)
         self.assertTrue((SKILLS / "kp-issue" / "lib" / "workspace-id-for-path.sh").is_file())
 
+    def test_kp_issue_finish_rebase_uses_supported_skill_invocations(self) -> None:
+        text = (SKILLS / "kp-issue" / "commands" / "finish.md").read_text()
+        rebase = text.split("\n3. Rebase:\n", 1)[1].split("\n4. Merge from the main checkout:", 1)[0]
+        invocation = "--base <base-branch> --worktree-path <worktree-path>"
+        for form in (
+            f"Codex: `$wt-rebase {invocation}`",
+            f"OpenCode: `@wt-rebase {invocation}`",
+            f"Common: `/wt-rebase {invocation}`",
+            f"Pi/omp: `/skill:wt-rebase {invocation}`",
+        ):
+            with self.subTest(form=form):
+                self.assertIn(form, rebase)
+        self.assertIn("preserving `<base-branch>` and `<worktree-path>` as the exact values", rebase)
+        self.assertIn("do not execute `wt-rebase` as a shell command", rebase)
+        self.assertNotRegex(rebase, r"(?m)^\s*(?:bash\s+)?wt-rebase\s+--base")
+        self.assertNotIn("Run `wt-rebase", rebase)
+
     def test_kp_issue_finish_requires_terminal_status_checklist_verification(self) -> None:
         text = (SKILLS / "kp-issue" / "commands" / "finish.md").read_text()
         self.assertIn("Terminal-status verification", text)
