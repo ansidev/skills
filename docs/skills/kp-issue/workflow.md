@@ -65,16 +65,22 @@ flowchart TD
       P10 -- Otherwise --> PY[Leave verified spec in todo]
     end
 
-    subgraph Start[ start: implement approved specification ]
-      S --> S1[Fetch issue; find existing issue worktree]
-      S1 --> S2[Assign if needed; todo becomes in-progress]
-      S2 --> S3{Runtime and worktree gate pass?}
-      S3 -- No or unknown --> SX[Stop; do not implement]
-      S3 -- Managed runtime and outside worktree --> S4[Launch agent in existing worktree]
-      S3 -- Already in worktree or outside runtime --> S5[Verify approved specification]
-      S4 --> S5
-      S5 --> S6[Run kiro-impl for all approved tasks]
-      S6 --> S7[Validate; commit relevant changes; set in-review]
+    subgraph Start[ start: implement an issue ]
+      S --> S1[Parse one issue key and optional --no-spec]
+      S1 --> S2[Fetch issue; find existing issue worktree]
+      S2 --> S3[Assign if needed; todo becomes in-progress]
+      S3 --> S4{Runtime and worktree gate pass?}
+      S4 -- No or unknown --> SX[Stop; do not implement]
+      S4 -- Managed runtime and outside worktree --> S5[Launch agent; preserve --no-spec]
+      S4 -- Already in worktree or outside runtime --> S6{--no-spec?}
+      S5 --> S6
+      S6 -- No --> S7[Verify all three approved spec phases]
+      S7 --> S8[Run kiro-impl for approved tasks]
+      S6 -- Yes --> G1{Compatible /goal provider available?}
+      G1 -- No --> SX
+      G1 -- Yes --> G2[Invoke /goal with TDD, verification, and measurable evidence instructions]
+      S8 --> S9[Validate; record evidence; commit; set in-review]
+      G2 --> S9
     end
 
     subgraph Finish[ finish: close or cancel after review ]
@@ -109,7 +115,7 @@ flowchart TD
 | --- | --- | --- |
 | `new` | Creates a reviewed Kanpal issue and its dependencies. | Full draft confirmation; separate decision before planning. |
 | `plan` | Produces an approved specification in the exact issue-key worktree, then moves the issue to `todo`. | Issue must be `backlog`; worktree/runtime/context must verify; discovery and each spec phase need explicit approval. |
-| `start` | Implements every approved task in the existing issue worktree and moves the issue to `in-review`. | Existing linked worktree and exact branch; approved requirements, design, and tasks. |
+| `start` | Implements an issue in the existing issue worktree and moves it to `in-review`. | Existing linked worktree and exact branch; approved requirements, design, and tasks by default, or a compatible `/goal` provider with `--no-spec`. |
 | `finish` | Merges and closes an issue, or cancels it and cleans up. | Merge path requires reviews, evidence, and closure approval; cancellation has its own cleanup path. |
 | `rename` | Renames an existing issue's local artifacts and tracked references. | New Kanpal issue and old artifacts must verify; destination conflicts or ambiguous spec ownership stop before mutation. |
 

@@ -68,7 +68,7 @@ claim marked unverifiable; at this verification point no such skill exists.
 | `agent-read-session` | — none | — none | `find` (required), `python3` (required), `pi` (required), `opencode` (required) | — none | — none |
 | `design-principles` | — none | — none | — none | — none | — none |
 | `empirical-research` | — none | `design-principles` (required), `project-goals` (required) | — none | — none | — none |
-| `kp-issue` | `kanpal` (required), `ask_user_question` (required), `memory_add` (optional), `memory_search` (optional) | `kiro-discovery` (required), `kiro-spec-init` (required), `kiro-spec-requirements` (required), `kiro-spec-design` (required), `kiro-spec-tasks` (required), `kiro-impl` (required), `wt-rebase` (required), `add-knowledge` (required) | `bash` (required), `git` (required), `pi` (required), `python3` (required), `zoxide` (required), `wt` (optional) | — none | vendored lib/host-runtime (required) |
+| `kp-issue` | `kanpal` (required), `ask_user_question` (required), `memory_add` (optional), `memory_search` (optional) | `kiro-discovery` (required), `kiro-spec-init` (required), `kiro-spec-requirements` (required), `kiro-spec-design` (required), `kiro-spec-tasks` (required), `kiro-impl` (required), `test-driven-development` (optional; direct mode), `verification-before-completion` (optional; direct mode), `wt-rebase` (required), `add-knowledge` (required) | `bash` (required), `git` (required), `pi` (required), `python3` (required), `zoxide` (required), `wt` (optional) | — none | vendored lib/host-runtime (required) |
 | `kp-project-new` | `kanpal` (required), `ask_user_question` (required) | — none | — none | — none | — none |
 | `project-goals` | — none | — none | — none | — none | — none |
 | `wt-commit` | — none | — none | `git` (required) | — none | — none |
@@ -390,6 +390,19 @@ Optional:
   the warning instead of blocking closure.
 - `wt` — the adapter uses `wt remove` when available and plain git cleanup
   otherwise.
+
+Direct mode (`/kp-issue start <issue-key> --no-spec`) has additional conditional prerequisites:
+
+- A compatible `/goal` extension or plugin is required. For Pi and oh-my-pi,
+  `/goal` is provided by `tmonk/pi-goal-x`; other coding agents need a compatible
+  provider. If `/goal` is unavailable, direct mode stops before implementation.
+- The obra/superpowers `test-driven-development` and
+  `verification-before-completion` skills should be used where available. They
+  are guidance dependencies, not assumed to load automatically through `/goal`;
+  the start workflow includes explicit TDD and verification instructions.
+- Direct-mode completion reports the verification command and observed result,
+  plus a measurable evidence location and value or result that reviewers can
+  evaluate. Failed or unrun verification is reported as such.
 
 Host runtime: vendored `lib/host-runtime` (required) — the bundled adapter and
 `scripts/` are copied inside this skill; a missing adapter is a stop condition.

@@ -191,8 +191,8 @@ class IssueSkillBehaviorTests(unittest.TestCase):
     def test_kp_issue_start_document_contract(self) -> None:
         text = (SKILLS / "kp-issue" / "commands" / "start.md").read_text()
         self.assertIn("# kp-issue start", text)
-        self.assertIn("Invocation: `/kp-issue start <issue-key>`", text)
-        self.assertIn("first positional token", text)
+        self.assertIn("Invocation: `/kp-issue start <issue-key> [--no-spec]`", text)
+        self.assertIn("exactly one issue key", text)
         self.assertIn("<skill-directory>/lib/host-runtime", text)
         self.assertIn("'/skill:kp-issue start <issue-key>'", text)
         self.assertIn("kp-issue finish", text)
@@ -207,6 +207,62 @@ class IssueSkillBehaviorTests(unittest.TestCase):
             self.assertNotIn(legacy_asset, text)
         for forbidden in ("herdr worktree", "herdr agent", "hc run", "hc send", "hc kill"):
             self.assertNotIn(forbidden, text)
+
+    def test_kp_issue_start_mode_argument_and_default_spec_contract(self) -> None:
+        text = (SKILLS / "kp-issue" / "commands" / "start.md").read_text()
+        self.assertIn("Invocation: `/kp-issue start <issue-key> [--no-spec]`", text)
+        self.assertIn("either order", text)
+        self.assertIn("exactly one issue key", text)
+        self.assertIn("Without `--no-spec`", text)
+        self.assertIn("approvals.requirements.approved", text)
+        self.assertIn("approvals.design.approved", text)
+        self.assertIn("approvals.tasks.approved", text)
+        self.assertIn("Do not invoke `/kiro-impl` until all three approval flags are `true`", text)
+        self.assertIn("A missing, ambiguous, or unapproved specification", text)
+        self.assertIn("If no issue key is supplied", text)
+        self.assertIn("Worktree gate", text)
+        self.assertIn("runtime", text)
+
+    def test_kp_issue_start_direct_handoff_and_evidence_contract(self) -> None:
+        text = (SKILLS / "kp-issue" / "commands" / "start.md").read_text()
+        self.assertIn("without requiring a Kiro specification", text)
+        self.assertIn("compatible `/goal` provider", text)
+        self.assertIn("if it is unavailable, stop", text)
+        self.assertIn("invoke `/goal`", text)
+        self.assertIn("test-driven development", text)
+        self.assertIn("verification-before-completion", text)
+        self.assertIn("measurable evidence", text)
+        self.assertIn("reviewable evidence", text)
+        self.assertIn("tmonk/pi-goal-x", text)
+        self.assertIn("Pi and oh-my-pi", text)
+        self.assertIn("does not automatically load", text)
+        self.assertIn("verification result", text)
+        self.assertIn("do not describe the work as successfully verified", text)
+
+    def test_kp_issue_start_managed_launch_preserves_no_spec(self) -> None:
+        text = (SKILLS / "kp-issue" / "commands" / "start.md").read_text()
+        launch_commands = [line for line in text.splitlines() if "agent-start --issue" in line]
+        self.assertGreaterEqual(len(launch_commands), 4)
+        direct_prompt = "'/skill:kp-issue start <issue-key> --no-spec'"
+        default_prompt = "'/skill:kp-issue start <issue-key>'"
+        self.assertGreaterEqual(sum(direct_prompt in line for line in launch_commands), 2)
+        self.assertGreaterEqual(sum(default_prompt in line for line in launch_commands), 2)
+
+    def test_kp_issue_start_dependency_and_workflow_guidance(self) -> None:
+        dependencies = (ROOT / "docs" / "skill-dependencies.md").read_text()
+        workflow = (ROOT / "docs" / "skills" / "kp-issue" / "workflow.md").read_text()
+        for dependency in (
+            "test-driven-development",
+            "verification-before-completion",
+            "where available",
+            "tmonk/pi-goal-x",
+            "Pi and oh-my-pi",
+            "extension or plugin",
+        ):
+            self.assertIn(dependency, dependencies)
+        self.assertIn("/goal", workflow)
+        self.assertIn("--no-spec", workflow)
+        self.assertIn("in-review", workflow)
 
     def test_kp_issue_start_detects_tern_and_creates_worktree(self) -> None:
         repo = self.fixture_repo()
