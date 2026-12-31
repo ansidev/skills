@@ -19,7 +19,7 @@
   - _Depends: 1.1_
   - _Requirements: 5.1, 5.2, 5.3, 6.1, 6.2_
 
-- [ ] 1.3 Validate the completed decision guidance and dependency reference
+- [x] 1.3 Validate the completed decision guidance and dependency reference
   - Review the skill and both dependency-reference sections against every acceptance criterion.
   - Confirm no unresolved placeholders, universal call-site threshold, outdated priority-ladder/invariants claim, or unsupported mandatory process ritual remains.
   - Run the repository unittest suite and confirm the inventory, dependency, and stamp checks pass.
