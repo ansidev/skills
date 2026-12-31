@@ -1,4 +1,4 @@
-# Brief: ask-39-finish-auto-approval
+# Brief: finish-auto-approval
 
 ## Problem
 `kp-issue finish` documents `-y` as skipping only the plan confirmation, but in practice the knowledge review gate (`Approve knowledge` / `Revise knowledge` / `Reject knowledge` via `ask_user_question`) and the separate closure confirmation are still always asked, even when `-y` is passed. `--yes` is not recognized at all. So passing `-y`/`--yes` does not actually run the finish workflow to completion without user prompts.

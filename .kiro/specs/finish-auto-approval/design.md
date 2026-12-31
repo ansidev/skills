@@ -1,4 +1,4 @@
-# Design: ask-39-finish-auto-approval
+# Design: finish-auto-approval
 
 ## Overview
 

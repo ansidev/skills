@@ -1,5 +1,5 @@
 ## Summary
-- **Feature**: ask-39-finish-auto-approval
+- **Feature**: finish-auto-approval
 - **Discovery Scope**: Extension
 - **Key Findings**:
   - The canonical finish workflow is an instruction file at `skills/kp-issue/commands/finish.md`; no executable finish parser or runtime component is introduced by this specification.
@@ -23,7 +23,7 @@
 
 ### Strict closeout verdicts
 - **Context**: ASK-62 extends the existing report with a verdict for every operation row.
-- **Sources Consulted**: ASK-62 issue description; `.kiro/specs/ask-39-finish-auto-approval/requirements.md`; `skills/kp-issue/commands/finish.md` closeout report template; `tests/test_issue_skills.py` finish assertions.
+- **Sources Consulted**: ASK-62 issue description; `.kiro/specs/finish-auto-approval/requirements.md`; `skills/kp-issue/commands/finish.md` closeout report template; `tests/test_issue_skills.py` finish assertions.
 - **Findings**: The requested column belongs directly in the existing terminal-only report table. The issue defines strict success: any warning or any other outcome besides strict success must be FAIL.
 - **Implications**: Preserve the existing Result and Evidence meanings. Render Verdict immediately after Result for every checklist operation row. Only strict, warning-free success maps to PASS; all other results map to FAIL.
 
