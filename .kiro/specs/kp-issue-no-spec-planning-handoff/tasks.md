@@ -6,7 +6,10 @@
   - Report the rationale and direct implementation handoff; do not offer `/kp-issue start` for this path.
   - Preserve the requirements/design/tasks approval gates and start question for spec-backed issues.
   - Observable completion: Path B reports a verified `todo` direct handoff with no start prompt; failures report actual status without a completion claim.
+- [x] 1. Add ASK-61-supported direct handoff to issue planning
+- [x] 1.1 Update the planning workflow for Path B
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 2.1, 2.2, 2.3, 2.4, 3.1, 3.2_
+- [x] 1.2 (P) Add regression assertions for both planning routes and failure outcomes
 
 - [x] 2. Add regression assertions for the planning outcomes
   - Assert that explicit Path B completes without spec files or approval metadata and reports the direct handoff without the start prompt.
@@ -19,6 +22,8 @@
   - Copy the canonical repository workflow to the installed `.agents` workflow path.
   - Confirm the Pi-visible workflow path resolves to the same installed copy.
   - Observable completion: installed `.agents` and Pi-visible `plan.md` match the canonical repository workflow byte-for-byte.
+- [x] 2. Synchronize and verify the installed planning workflow copy
+- [x] 2.1 Copy the canonical workflow to the installed copy and verify the Pi-visible path resolves to identical content after task 1 completes.
   - _Requirements: 3.3_
 
 - [x] 4. Repair local skill inventory parity validation
