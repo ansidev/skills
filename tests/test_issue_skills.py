@@ -556,16 +556,22 @@ exit 1''')
         report = text.split("## Closeout report", 1)[1]
         report_header = re.search(r"(?m)^\| # \| Checklist item \| Result \| Verdict \| Evidence \|$", report)
         self.assertIsNotNone(report_header, "closeout report columns must appear in contract order")
-        pass_rule = "Use `PASS` only when the checklist item completed successfully with evidence establishing success."
-        # Pin the complete closed enumeration, so combined, blank, or third values fail.
-        self.assertRegex(text, r"Every checklist row MUST have exactly one Verdict: `PASS` or `FAIL`\.")
-        fail_rule = "Use `FAIL` for N/A, warning, unchanged, failed, incomplete, missing, or any evidence that does not establish success."
+        self.assertRegex(
+            text,
+            r"Every checklist row MUST have exactly one Verdict: `PASS`, `FAIL`, or `FAIL_THEN_PASS`\.",
+        )
+        pass_rule = "Use `PASS` only when the checklist item succeeds on its first attempt and evidence establishes success."
+        reconciled_rule = "Use `FAIL_THEN_PASS` only when the first attempt fails but reconciliation succeeds and establishes final completion."
+        fail_rule = "Use `FAIL` when the item does not reach successful final completion, including N/A, unresolved warning, unchanged, failed, incomplete, missing, or evidence that does not establish final success after reconciliation."
+        reconciliation_evidence = "its Evidence cell shall state that the first attempt failed and reconciliation subsequently succeeded"
         self.assertIn(pass_rule, text)
+        self.assertIn(reconciled_rule, text)
         self.assertIn(fail_rule, text)
+        self.assertIn(reconciliation_evidence, text)
         report_rows = [line for line in report.splitlines() if re.match(r"^\| \d+ \|", line)]
         self.assertTrue(report_rows, "closeout report must include checklist row templates")
         for row in report_rows:
-            self.assertEqual(row.split("|")[4].strip(), "PASS / FAIL")
+            self.assertEqual(row.split("|")[4].strip(), "PASS / FAIL / FAIL_THEN_PASS")
         scrubbed = text.replace(".kp-issue-finish.json", "")
         for legacy in ("kp-issue-start", "kp-issue-finish", "kp-issue-plan", "/skill:kp-issue-start"):
             self.assertNotIn(legacy, scrubbed)

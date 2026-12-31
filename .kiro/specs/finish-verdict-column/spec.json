@@ -1,21 +1,21 @@
 {
   "feature_name": "finish-verdict-column",
   "created_at": "2026-12-30T11:17:07Z",
-  "updated_at": "2026-12-31T00:00:00Z",
+  "updated_at": "2026-12-31T14:21:52Z",
   "language": "en",
-  "phase": "tasks-generated",
+  "phase": "requirements-generated",
   "approvals": {
     "requirements": {
       "generated": true,
-      "approved": true
+      "approved": false
     },
     "design": {
       "generated": true,
-      "approved": true
+      "approved": false
     },
     "tasks": {
       "generated": true,
-      "approved": true
+      "approved": false
     }
   },
   "ready_for_implementation": false
