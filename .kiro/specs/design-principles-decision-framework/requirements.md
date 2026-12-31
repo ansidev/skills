@@ -6,9 +6,9 @@ Agents consulting the design-principles skill need a dependable way to make desi
 
 ## Boundary Context
 
-- **In scope**: Decision guidance in `skills/design-principles/SKILL.md` for project-principle precedence, examples, abstractions and dependencies, autonomous choices, and escalation.
-- **Out of scope**: Defining project-wide invariants, changing repository authorization rules, or adding enforcement tooling.
-- **Adjacent expectations**: Existing user instructions and repository rules remain authoritative; the skill must not override them.
+- **In scope**: Decision guidance in `skills/design-principles/SKILL.md`, its `design-principles` and `empirical-research` entries in `docs/skill-dependencies.md`, and regression assertions for those entries and the document verification stamp in `tests/test_issue_skills.py`.
+- **Out of scope**: Defining project-wide invariants, changing repository authorization rules, changing unrelated dependency entries or tests, or adding enforcement tooling.
+- **Adjacent expectations**: Existing user instructions and repository rules remain authoritative; the skill and its dependency reference must not override them.
 
 ## Requirements
 
@@ -40,3 +40,18 @@ Agents consulting the design-principles skill need a dependable way to make desi
 
 #### Acceptance Criteria
 1. The design-principles skill shall not require per-edit decision logging or calendar-based calibration unless applicable project guidance establishes a clear need for that practice.
+
+### Requirement 5: Keep dependency documentation accurate
+**Objective:** As a maintainer, I want the dependency reference to describe the current design-principles guidance, so that agents are not directed to rules the skill no longer contains.
+
+#### Acceptance Criteria
+1. When the design-principles skill's purpose or guidance changes, the dependency reference shall describe its current role without retaining superseded claims about a universal priority ladder or project invariants.
+2. When the dependency reference describes prerequisites for the design-principles skill, it shall state that there are no declared external prerequisites.
+3. When the dependency reference describes how empirical-research uses design-principles, it shall reflect the current documented-guidance and evidence-based decision framework.
+
+### Requirement 6: Keep dependency regression checks aligned
+**Objective:** As a maintainer, I want regression assertions to match the dependency reference, so that the repository suite catches real documentation drift.
+
+#### Acceptance Criteria
+1. When dependency documentation is checked, the regression suite shall verify the current design-principles role and its no-external-prerequisite declaration while preserving skill inventory and dependency parity checks.
+2. When the dependency document records base commit `e87cbe38605e8bebd03e4a45b413301940d1e35d` and date `2026-12-30`, the regression assertion shall check those exact full commit and date values.

@@ -3,26 +3,23 @@ name: design-principles
 description: Load before any design, architecture, or tradeoff decision so the agent decides like the founder/lead.
 ---
 
-## 1. Priority Ladder (When Good Ideas Collide)
+## 1. Use Documented Guidance
 
-- Rank tradeoffs strictly in order: **[1. Correctness] > [2. Simplicity] > [3. Speed] > [4. Polish]**.
-- Never add an abstraction, dependency, or config flag unless it removes real pain across **[2+ call sites]**.
+- Before making a design, architecture, or tradeoff decision, check applicable user instructions, repository instructions, and documented project principles. Follow them according to their stated priority and scope.
+- Do not invent project preferences, invariants, or priorities when the sources do not document them. Use the concrete context and constraints of the task instead.
+- Any examples in this skill are illustrative, not universal rules or claims about a particular project.
 
-## 2. Non-Negotiable Invariants
+## 2. Evaluate Choices From Evidence
 
-- State the **[3 to 5]** hard rules that can never be broken silently (e.g. zero data loss, local-first speed, strict type safety).
-- Every rule must be concrete enough to reject a bad PR in 10 seconds. Delete vague slogans like "write clean code."
+- For an abstraction or dependency, identify the concrete problem it solves, the maintenance cost or friction demonstrated in this codebase, and the conventions already in use.
+- Choose the smallest approach that addresses the demonstrated need and fits those conventions. Do not use a fixed call-site count or another arbitrary threshold as a prerequisite.
 
-## 3. Explicit Anti-Patterns (Never Do)
+## 3. Match Action to Authorization and Consequence
 
-- Ban repeat failures permanently: **[no silent fallbacks]**, **[no mocked-out failing tests]**, **[no excuse comments]**.
-- Whenever the human corrects the same mistake twice, convert it into a linter rule or an invariant line here.
+- Make reversible decisions that are within the user's request and permitted by applicable instructions, then proceed without asking unnecessary questions.
+- If a choice is materially consequential and difficult to reverse, or is outside the user's or repository's authorization, stop the dependent work and ask the user to decide before proceeding.
+- Examples that may warrant asking include a change with material effects on data retention, access, billing, or a public release. These are illustrative: assess the actual impact, authorization, and reversibility rather than treating every change in a category as automatically consequential.
 
-## 4. Autonomous vs Ask-Human Gate
+## 4. Keep Process Proportionate
 
-- **Reversible choices:** decide autonomously using this skill, log which principle won in 1 line, and keep shipping.
-- **Irreversible choices:** hard STOP and ask the human before DB drops, auth changes, billing edits, or public deploys.
-
-## 5. Calibration Loop (Week 1 → Autonomous)
-
-- On every review, ask: "Did a missing principle cause this edit?" Append sharp rules; prune anything unused after **[30 days]**.
+- Do not require per-edit decision logs or calendar-based calibration unless applicable project guidance documents a clear need for them.

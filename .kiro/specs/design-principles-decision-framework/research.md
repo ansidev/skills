@@ -12,7 +12,13 @@
 - **Context**: Determine the current implementation and the smallest file boundary for ASK-50.
 - **Sources Consulted**: `skills/design-principles/SKILL.md`; ASK-50 description and acceptance criteria; repository instructions.
 - **Findings**: The skill is self-contained. Its current purpose is to guide design, architecture, and tradeoff decisions. No `.kiro/steering/` directory or matching existing design-principles spec was found during discovery.
-- **Implications**: Keep the implementation to the existing skill file and use repository/user instructions as contextual authority.
+- **Implications**: Keep the skill as the source of guidance and use repository/user instructions as contextual authority; keep derived dependency-reference and regression changes limited to directly affected sections.
+
+### Dependency documentation and regression check
+- **Context**: Determine why the repository's canonical unittest suite failed after task 1.1 and whether the failures belong to the approved scope.
+- **Sources Consulted**: `docs/skill-dependencies.md`; `tests/test_issue_skills.py`; ASK-50 review output; `git rev-parse --verify e87cbe3860`.
+- **Findings**: The dependency reference still describes a project priority ladder and invariants, and the empirical-research subsection says those old invariants are required. The inventory assertion expects explicit no-external-prerequisite wording that the reference does not contain. The stamp assertion expects commit prefix `e87cbe3860` and date `2026-12-29`, while the document currently records the same base commit in abbreviated form and date `2026-12-30`. The full commit resolves to `e87cbe38605e8bebd03e4a45b413301940d1e35d`.
+- **Implications**: Update only the two relevant dependency-reference subsections and the regression assertions that cover them. Use the verified full commit and the document's recorded verification date consistently; leave unrelated dependency inventory content out of scope.
 
 ### External dependency and compatibility check
 - **Context**: Check whether the approved approach depends on external components or introduces a compatibility blocker.
@@ -24,7 +30,7 @@
 
 | Option | Description | Strengths | Risks / Limitations | Notes |
 |---|---|---|---|---|
-| Single-document guidance update | Rewrite the existing skill in place | Keeps one source of guidance and limits the change to the owning file | Wording must remain explicit enough to guide varied repositories | Selected; matches the approved scope |
+| Skill plus focused dependency-reference and regression update | Rewrite the skill and synchronize the two relevant reference sections and their assertions | Keeps the guidance authoritative and its maintained consumers accurate | Requires changing a dependency document and test alongside the skill | Selected; follows the expanded scope |
 | Patch individual current rules | Retain the existing structure and alter selected statements | Smaller textual edits | Leaves the template-driven structure and conflated decision model in place | Does not cover the requested change coherently |
 | Remove the skill | Rely on repository-wide guidance | Eliminates stale guidance | Removes the existing cross-project decision aid | Out of scope and unnecessary |
 
@@ -36,10 +42,10 @@
   1. Patch only individual rules.
   2. Remove the skill.
   3. Replace its placeholder-driven model with concise evidence-based guidance.
-- **Selected Approach**: Rewrite the existing skill while preserving its purpose and entry point.
-- **Rationale**: One document owns this guidance, and a cohesive rewrite removes conflicting rules in one reviewable change.
-- **Trade-offs**: A concise general framework must identify authoritative project sources without assuming that every repository has the same rules.
-- **Follow-up**: Verify all ASK-50 acceptance criteria against the final skill text.
+- **Selected Approach**: Rewrite the existing skill while preserving its purpose and entry point; update only its dependency-reference descriptions and regression assertions that are now inaccurate.
+- **Rationale**: The skill is authoritative for the guidance, while its dependency reference and assertions are maintained consumers that must remain aligned.
+- **Trade-offs**: The reference and test assertions are additional files, but they preserve accurate setup guidance and keep the repository's documented inventory checks green.
+- **Follow-up**: Verify all skill criteria and dependency-reference/stamp assertions against the final files.
 
 ### Decision: Use consequence, reversibility, and authorization for escalation
 - **Context**: The current examples do not establish a reliable boundary between autonomous work and asking the user.
