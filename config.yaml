@@ -294,6 +294,12 @@ skills:
         state: uninstalled
       - name: kp-project-new
         state: installed
+      - name: empirical-research
+        state: installed
+      - name: design-principles
+        state: installed
+      - name: project-goals
+        state: installed
       - name: wt-commit
         state: installed
       - name: wt-github-pr
