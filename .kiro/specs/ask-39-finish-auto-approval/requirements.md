@@ -6,8 +6,8 @@ The `/kp-issue finish` skill documents `-y` as skipping only the plan confirmati
 
 ## Boundary Context
 
-- **In scope**: parsing of `--yes`/`-y` (equivalent auto-approval flags in any argument position), recording both pre-approvals (`Approve knowledge` with who/timestamp/template/scope keywords; `Approved before closing issue` with issue key/timestamp), skipping all three prompts (plan confirmation, knowledge review gate, closure confirmation) under `AUTO_YES=true` when all required inputs are present, showing draft knowledge and detected scope for visibility only, and updating Rule 11, Knowledge recording step 4, Knowledge review gate, Merge workflow steps 5.2/5.3/8, and closeout report template rows 6/7 to cover both flag and no-flag paths.
-- **Out of scope**: changing host-runtime adapter operations or behavior, changing kanpal status transitions outside this skill, forcing any operation forbidden in Rule 6 (no `--force` worktree removal, no `git branch -D`, no rebase abort without user confirmation), creating any report file (`CLOSEOUT_REPORT.md` is N/A; all output goes to terminal only).
+- **In scope**: parsing of `--yes`/`-y` (equivalent auto-approval flags in any argument position), recording both pre-approvals (`Approve knowledge` with who/timestamp/template/scope keywords; `Approved before closing issue` with issue key/timestamp), skipping all three prompts (plan confirmation, knowledge review gate, closure confirmation) under `AUTO_YES=true` when all required inputs are present, showing draft knowledge and detected scope for visibility only, updating Rule 11, Knowledge recording step 4, Knowledge review gate, Merge workflow steps 5.2/5.3/8, and closeout report template rows 6/7 to cover both flag and no-flag paths, and adding strict PASS/FAIL verdicts to every closeout checklist operation row.
+- **Out of scope**: changing host-runtime adapter operations or behavior, changing kanpal status transitions outside this skill, forcing any operation forbidden in Rule 6 (no `--force` worktree removal, no `git branch -D`, no rebase abort without user confirmation), creating any report file (`CLOSEOUT_REPORT.md` is N/A; all output goes to terminal only), or changing the meaning of existing Result and Evidence values.
 - **Adjacent expectations**: `skills/kp-issue/commands/finish.md` remains the single canonical instruction set for finish; the `kp-issue` dispatch skill routes to it unchanged; contract tests in `tests/test_issue_skills.py` reflect the updated behavior.
 
 ## Requirements
@@ -63,4 +63,14 @@ The `/kp-issue finish` skill documents `-y` as skipping only the plan confirmati
 #### Acceptance Criteria
 
 5.1 `tests/test_issue_skills.py` (`test_kp_issue_finish_document_contract`, `test_kp_issue_finish_knowledge_review_gate_blocks_closure`, and any other finish assertions affected) shall be updated to cover both `--yes`/`-y` auto-approval and the no-flag prompt-required path.
-5.2 `python3 -m unittest tests.test_issue_skills.IssueSkillBehaviorTests` shall pass.
+5.2 When finish-specific tests are run, all `test_kp_issue_finish_*` contract tests in `tests.test_issue_skills.IssueSkillBehaviorTests` shall pass.
+
+### Requirement 6: Strict closeout verdicts
+**Objective:** As an operator reviewing a `kp-issue finish` closeout report, I want each checklist operation to have a strict PASS/FAIL verdict, so that warnings and non-success outcomes are visible as failures.
+
+#### Acceptance Criteria
+6.1 WHEN `kp-issue finish` displays the closeout report table, the table shall place a `Verdict` column immediately after `Result`.
+6.2 WHEN the closeout report includes a checklist operation row, the report shall include a `Verdict` value for that row.
+6.3 WHEN a checklist operation succeeds with no warning or other non-success condition, the report shall show `PASS` in that row's `Verdict` column.
+6.4 IF a checklist operation has any outcome other than strict success, including a warning even when the operation otherwise succeeds, the report shall show `FAIL` in that row's `Verdict` column.
+6.5 The strict verdict rule shall apply consistently to every checklist operation row in the closeout report.

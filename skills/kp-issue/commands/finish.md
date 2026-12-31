@@ -186,18 +186,20 @@ Use this markdown template for every run so reports are comparable across runs:
 ```
 ## Closeout report — <issue-key>
 
-| # | Checklist item | Result | Evidence |
-|---|---|---|---|
-| 1 | Issue status | done / cancelled / UNCHANGED | kanpal_get_issue result: status=`<status>` (issue id `<issue-id>`) |
-| 2 | Commit / merge | merged / N/A | `<local-base>` now at `<sha>`; merge-base --is-ancestor <issue-key> <local-base>: success |
-| 3 | Rebase | rebased / N/A | wt-rebase result / conflict state |
-| 4 | Git worktree | absent / PRESENT (incomplete) | `git -C <main-checkout> worktree list --porcelain` excerpt |
-| 5 | Issue branch | absent / PRESENT (incomplete) | `git -C <main-checkout> branch --list <issue-key>` output |
-| 6 | Knowledge | recorded (path `<path>`, template `<template>`) / warned (reason `<reason>`) / N/A | add-knowledge result, detected scope keywords, template used, and recorded `Approve knowledge` decision (interactive or pre-approved under `AUTO_YES=true`) |
-| 7 | Knowledge review gate | approved (interactive decision logged or pre-approved under `AUTO_YES=true`) / REJECTED (closure halted) / MISSING (incomplete) | `Approve knowledge` outcome and timestamp; `Approved before closing issue` with issue key and timestamp for auto mode, or `ask_user_question` decision plus separate closure confirmation for `AUTO_YES=false` |
-| 8 | Lessons learned | saved (`memory_add` target project, tag `lessons-learned`) / warned (reason `<reason>`) / N/A | `memory_add` result and `memory_search` verification |
-| 9 | Runtime / host workspace | closed (workspace closed) / not found (workspace not found) / N/A (`outside`) / INCOMPLETE (lookup/close failed) | cleanup lookup + close (when attempted) + final verification lookup envelopes |
-| 10 | Issue status (final) | done / unchanged (reason `<reason>`) | kanpal_update_issue result (when applicable) |
+| # | Checklist item | Result | Verdict | Evidence |
+|---|---|---|---|---|
+| 1 | Issue status | done / cancelled / UNCHANGED | <PASS or FAIL> | kanpal_get_issue result: status=`<status>` (issue id `<issue-id>`) |
+| 2 | Commit / merge | merged / N/A | <PASS or FAIL> | `<local-base>` now at `<sha>`; merge-base --is-ancestor <issue-key> <local-base>: success |
+| 3 | Rebase | rebased / N/A | <PASS or FAIL> | wt-rebase result / conflict state |
+| 4 | Git worktree | absent / PRESENT (incomplete) | <PASS or FAIL> | `git -C <main-checkout> worktree list --porcelain` excerpt |
+| 5 | Issue branch | absent / PRESENT (incomplete) | <PASS or FAIL> | `git -C <main-checkout> branch --list <issue-key>` output |
+| 6 | Knowledge | recorded (path `<path>`, template `<template>`) / warned (reason `<reason>`) / N/A | <PASS or FAIL> | add-knowledge result, detected scope keywords, template used, and recorded `Approve knowledge` decision (interactive or pre-approved under `AUTO_YES=true`) |
+| 7 | Knowledge review gate | approved (interactive decision logged or pre-approved under `AUTO_YES=true`) / REJECTED (closure halted) / MISSING (incomplete) | <PASS or FAIL> | `Approve knowledge` outcome and timestamp; `Approved before closing issue` with issue key and timestamp for auto mode, or `ask_user_question` decision plus separate closure confirmation for `AUTO_YES=false` |
+| 8 | Lessons learned | saved (`memory_add` target project, tag `lessons-learned`) / warned (reason `<reason>`) / N/A | <PASS or FAIL> | `memory_add` result and `memory_search` verification |
+| 9 | Runtime / host workspace | closed (workspace closed) / not found (workspace not found) / N/A (`outside`) / INCOMPLETE (lookup/close failed) | <PASS or FAIL> | cleanup lookup + close (when attempted) + final verification lookup envelopes |
+| 10 | Issue status (final) | done / unchanged (reason `<reason>`) | <PASS or FAIL> | kanpal_update_issue result (when applicable) |
+
+For every checklist operation row, set `Verdict` to `PASS` only when the operation succeeds with no warning or other non-success condition. Set it to `FAIL` for every other outcome, including warning, failure, incomplete, and N/A. For example, a strict-success operation with `Result` of `Completed` and no warning has `Verdict` set to `PASS`; a successful operation with a warning has `Result` describing its success and `Verdict` set to `FAIL`; an operation with `Result` of `N/A` also has `Verdict` set to `FAIL`.
 
 ### Evidence notes
 - <bullet per item, including the exact command or tool call and its key output>

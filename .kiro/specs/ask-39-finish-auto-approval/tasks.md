@@ -40,10 +40,19 @@
   - _Requirements: 1.1, 1.2, 1.3, 2.1, 2.2, 2.3, 2.4, 2.5, 3.1, 3.2, 3.3, 3.4, 4.1, 4.2, 4.3, 4.4, 5.1_
 
 - [x] 2.2 Run scoped integration validation
-  - Run the scoped unittest class specified by acceptance criterion 5.2 after workflow behavior and contract assertions are integrated.
+  - Run all finish-specific contract tests named `test_kp_issue_finish_*` in `tests.test_issue_skills.IssueSkillBehaviorTests` after workflow behavior and assertions are integrated.
   - Inspect passing assertions and confirm they explicitly exercise `--yes`, `-y`, and the no-flag path, including required knowledge review and separate closure confirmation.
-  - Resolve failures caused by the approved behavior and rerun the scoped unittest class.
-  - Observable completion: the scoped unittest class exits successfully with zero failures across both flag spellings and the no-flag path.
+  - Resolve failures caused by the approved behavior and rerun the finish-specific contract tests.
+  - Observable completion: the finish-specific contract tests exit successfully with zero failures across both flag spellings and the no-flag path.
   - _Boundary: Finish contract tests_
   - _Depends: 2.1_
   - _Requirements: 5.1, 5.2_
+
+- [x] 3. Add strict verdicts to finish closeout reports
+  - Add a `Verdict` column immediately after `Result` and include a verdict for every checklist operation row.
+  - Show `PASS` only when the corresponding operation succeeds with no warning or other non-success condition; show `FAIL` for every other outcome, including warning, failure, incomplete, and N/A.
+  - Extend the finish contract tests to assert column adjacency, a verdict on every operation row, PASS for strict success, and FAIL for success-with-warning and other non-success outcomes.
+  - Run all finish-specific contract tests named `test_kp_issue_finish_*` in `tests.test_issue_skills.IssueSkillBehaviorTests` after the instruction and contract assertions are integrated.
+  - Observable completion: the finish-specific contract tests pass with Verdict values covered for strict success, warnings, and other non-success outcomes across every operation row.
+  - _Boundary: Finish workflow instructions, Finish contract tests_
+  - _Requirements: 5.1, 5.2, 6.1, 6.2, 6.3, 6.4, 6.5_

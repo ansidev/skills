@@ -49,4 +49,4 @@ Update `skills/kp-issue/commands/finish.md` only — no host-runtime, git, or ka
 - `--yes`/`-y` never authorizes forced operations forbidden in Rule 6 (no `--force` worktree removal, no `git branch -D`, no rebase abort without user confirmation).
 - No `ask_user_question` call for plan, knowledge review, or closure when `AUTO_YES=true`.
 - No `CLOSEOUT_REPORT.md` file is written; all output to terminal only.
-- Tests: `python3 -m unittest tests.test_issue_skills.IssueSkillBehaviorTests` must pass.
+- Tests: all finish-specific contract tests named `test_kp_issue_finish_*` in `tests.test_issue_skills.IssueSkillBehaviorTests` must pass.

@@ -536,6 +536,25 @@ exit 1''')
         for legacy_asset in ("skills/kp-issue-start/", "skills/kp-issue-finish/", "../kp-issue-"):
             self.assertNotIn(legacy_asset, text)
         self.assertTrue((SKILLS / "kp-issue" / "lib" / "workspace-id-for-path.sh").is_file())
+        report_template = text.split("### Report output format (stable template)\n", 1)[1].split("### Evidence notes", 1)[0]
+        self.assertIn("| # | Checklist item | Result | Verdict | Evidence |", report_template)
+        self.assertEqual(
+            report_template.count("| # | Checklist item | Result | Verdict | Evidence |"),
+            1,
+        )
+        operation_rows = [
+            line for line in report_template.splitlines()
+            if re.match(r"^\| \d+ \|", line)
+        ]
+        self.assertTrue(operation_rows)
+        for row in operation_rows:
+            self.assertEqual(row.count("|"), 6, row)
+            self.assertIn("| <PASS or FAIL> |", row)
+        self.assertIn("set `Verdict` to `PASS` only when the operation succeeds with no warning or other non-success condition", report_template)
+        self.assertIn("strict-success operation with `Result` of `Completed` and no warning has `Verdict` set to `PASS`", report_template)
+        self.assertIn("Set it to `FAIL` for every other outcome, including warning, failure, incomplete, and N/A", report_template)
+        self.assertIn("a successful operation with a warning has `Result` describing its success and `Verdict` set to `FAIL`", report_template)
+        self.assertIn("an operation with `Result` of `N/A` also has `Verdict` set to `FAIL`", report_template)
 
     def test_kp_issue_finish_rebase_uses_supported_skill_invocations(self) -> None:
         text = (SKILLS / "kp-issue" / "commands" / "finish.md").read_text()

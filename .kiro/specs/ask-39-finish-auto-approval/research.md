@@ -5,6 +5,7 @@
   - The canonical finish workflow is an instruction file at `skills/kp-issue/commands/finish.md`; no executable finish parser or runtime component is introduced by this specification.
   - Contract coverage lives in `tests/test_issue_skills.py` and must distinguish auto-approval from the no-flag interactive path.
   - Existing `knowledge-recording-improvements` spec establishes the knowledge-review context; this issue narrows the behavior around explicit `--yes`/`-y` invocation.
+  - The new closeout verdict requirement reuses the existing checklist operation outcomes and adds a strict PASS/FAIL presentation rule without changing `Result` or `Evidence`.
 
 ## Research Log
 
@@ -19,6 +20,12 @@
 - **Sources Consulted**: `skills/kp-issue/commands/finish.md` Rules 6 and 11, merge workflow steps 1, 5, and 8; ASK-39 requirements.
 - **Findings**: Required inputs and unsafe git states must still request user input. Rule 6 prohibits forced operations absent explicit authorization. No-flag behavior must retain the knowledge review and separate closure prompt.
 - **Implications**: `AUTO_YES` controls confirmation gates only; it cannot convert errors or unsafe states into authorized operations.
+
+### Strict closeout verdicts
+- **Context**: ASK-62 extends the existing report with a verdict for every operation row.
+- **Sources Consulted**: ASK-62 issue description; `.kiro/specs/ask-39-finish-auto-approval/requirements.md`; `skills/kp-issue/commands/finish.md` closeout report template; `tests/test_issue_skills.py` finish assertions.
+- **Findings**: The requested column belongs directly in the existing terminal-only report table. The issue defines strict success: any warning or any other outcome besides strict success must be FAIL.
+- **Implications**: Preserve the existing Result and Evidence meanings. Render Verdict immediately after Result for every checklist operation row. Only strict, warning-free success maps to PASS; all other results map to FAIL.
 
 ## Architecture Pattern Evaluation
 
@@ -49,8 +56,19 @@
 - **Trade-offs**: Some auto runs can still pause for missing information or unsafe state.
 - **Follow-up**: Ensure contract tests do not assert that `--yes` suppresses prompts unrelated to the three named confirmations.
 
+### Decision: Derive a verdict for every closeout operation row
+- **Context**: A closeout report can contain successful, warned, failed, incomplete, or not-applicable outcomes.
+- **Alternatives Considered**:
+  1. Add a verdict only to rows that run an operation.
+  2. Add a verdict to every checklist operation row and reserve PASS for strict success.
+- **Selected Approach**: Show Verdict immediately after Result on every operation row. Use PASS only when the operation succeeds without warnings or other non-success conditions; use FAIL for every other outcome, including warning and N/A.
+- **Rationale**: This follows ASK-62’s explicit strictness rule and makes non-success outcomes visible in a consistent column.
+- **Trade-offs**: N/A rows are labeled FAIL because no operation succeeded strictly; the Result and Evidence columns remain available to explain why.
+- **Follow-up**: Contract checks should cover header adjacency, all rows, strict success, warning with otherwise successful operation, and other non-success outcomes.
+
 ## Risks & Mitigations
 - A requirement may conflate missing-input questions with the phrase “no confirmation prompt”; preserve the explicit exception for missing or unsafe information in the workflow and tests.
+- Closeout rows with N/A results will now receive FAIL under the strict outcome rule; preserve N/A in Result and explain the outcome in Evidence.
 - Pre-approval records could be written after the dependent action; specify and verify recording before knowledge write and status transition.
 
 ## References

@@ -4,13 +4,14 @@
 
 This change makes `/kp-issue finish --yes` and `-y` consistently skip confirmation prompts when required inputs are present. Operators can run the documented finish flow with explicit auto-approval while the non-flag path retains the knowledge review and closure gates.
 
-The change is limited to the canonical finish instructions and their contract tests. The workflow remains instruction-driven; no runtime or application code is introduced.
+The change is limited to the canonical finish instructions and their contract tests. The workflow remains instruction-driven; no runtime or application code is introduced. The closeout report also gains a `Verdict` column immediately after `Result`, with `PASS` reserved for strict success and `FAIL` for every other outcome, including warnings.
 
 ### Goals
 - Recognize `--yes` and `-y` equivalently, in any argument position.
 - Skip plan, knowledge-review, and closure prompts only when `AUTO_YES=true` and the required arguments are present.
 - Preserve safe stops and the existing no-flag review behavior.
 - Keep approval records and the user-visible knowledge draft in the closeout evidence.
+- Add a strict verdict to every closeout checklist operation row, including rows with warning or non-success outcomes.
 
 ### Non-Goals
 - Change host-runtime behavior, Kanpal APIs, merge mechanics, or knowledge storage.
@@ -20,13 +21,15 @@ The change is limited to the canonical finish instructions and their contract te
 ## Boundary Commitments
 
 ### This Spec Owns
-- Auto-approval flag parsing and the behavior branches in `skills/kp-issue/commands/finish.md`.
+- Auto-approval flag parsing, behavior branches, and strict closeout verdict semantics in `skills/kp-issue/commands/finish.md`.
 - Contract assertions for the finish instructions in `tests/test_issue_skills.py`.
+- The closeout report's `Verdict` column position and per-row PASS/FAIL semantics.
 
 ### Out of Boundary
 - Implementations of git, Kanpal, host-runtime, or OpenKnowledge operations.
 - Changes to other issue skills unless a test or reference proves they directly describe finish confirmations.
 - Forced operations prohibited by Rule 6.
+- Changes to the meanings of existing `Result` or `Evidence` cells.
 
 ### Allowed Dependencies
 - Existing `kp-issue finish` instruction flow and `AUTO_YES` state.
@@ -37,6 +40,7 @@ The change is limited to the canonical finish instructions and their contract te
 - Moving or renaming the canonical finish instruction file.
 - Changing the definition of required inputs or the `--cancel` path.
 - Changing the approval record fields, closeout checklist, or status transition ordering.
+- Changing which outcomes qualify as strict success or the ordering of the `Result` and `Verdict` columns.
 
 ## Architecture
 
@@ -53,8 +57,8 @@ The change is limited to the canonical finish instructions and their contract te
 ## File Structure Plan
 
 ### Modified Files
-- `skills/kp-issue/commands/finish.md` — document both flags, define branch behavior, record pre-approvals, and update closeout evidence rows.
-- `tests/test_issue_skills.py` — assert automatic no-prompt behavior for both flag spellings and preserve no-flag gate behavior.
+- `skills/kp-issue/commands/finish.md` — document both flags, define branch behavior, record pre-approvals, and add the `Verdict` column and strict per-row outcome rules.
+- `tests/test_issue_skills.py` — assert automatic no-prompt behavior for both flag spellings, preserve no-flag gate behavior, and cover strict verdict semantics including warnings.
 - Repository documentation describing finish confirmations — update only if it independently documents the old behavior.
 
 ## System Flows
@@ -96,18 +100,23 @@ The auto path skips only confirmation prompts. It does not bypass required input
 | 4.3 | Preserve separate closure confirmation | Merge workflow step 8 |
 | 4.4 | Update all specified instruction sections and report rows | finish instruction edits |
 | 5.1 | Update affected finish contract assertions | `tests/test_issue_skills.py` |
-| 5.2 | Scoped contract tests pass | verification command specified by requirement |
+| 5.2 | Finish-specific contract tests pass | `test_kp_issue_finish_*` tests in `IssueSkillBehaviorTests` |
+| 6.1 | `Verdict` immediately follows `Result` | closeout report template |
+| 6.2 | Every checklist operation row has a verdict | closeout report template and contract tests |
+| 6.3 | Strict success maps to PASS | verdict rule and contract tests |
+| 6.4 | Any non-success, including warning, maps to FAIL | verdict rule and contract tests |
+| 6.5 | Rule applies to every operation row | closeout report template and contract tests |
 
 ## Components and Interfaces
 
 | Component | Intent | Requirements | Contract |
 |---|---|---|---|
-| Finish workflow instructions | Define auto and interactive confirmation branches | 1.1–4.4 | Markdown instruction contract |
-| Finish contract tests | Detect drift in flag parsing and confirmation behavior | 5.1–5.2 | Python unittest |
+| Finish workflow instructions | Define auto and interactive confirmation branches plus strict per-row verdicts | 1.1–4.4, 6.1–6.5 | Markdown instruction contract |
+| Finish contract tests | Detect drift in flag parsing, confirmation behavior, and verdict semantics | 5.1–5.2, 6.1–6.5 | Python unittest |
 
 ### Finish workflow instructions
 
-- **Responsibilities:** parse `--yes` and `-y` wherever found; require `--issue` and, except for cancel, `--base`; set `AUTO_YES`; branch at each confirmation gate.
+- **Responsibilities:** parse `--yes` and `-y` wherever found; require `--issue` and, except for cancel, `--base`; set `AUTO_YES`; branch at each confirmation gate; render a `Verdict` cell immediately after `Result` for every closeout operation row.
 - **Invariant:** no-flag runs still ask for knowledge review and closure. Auto runs with required inputs make no plan, knowledge, or closure confirmation call.
 - **Pre-approval records:** knowledge decision includes `Approve knowledge`, user as pre-approved approver, timestamp, selected template, and scope keywords. Closure decision includes `Approved before closing issue`, issue key, and timestamp. Both are logged in the run report before their dependent write/close actions.
 - **Safe stops:** missing inputs and unsafe or failed git states continue to require user input; Rule 6 forced-operation restrictions remain in force.
@@ -117,6 +126,7 @@ The auto path skips only confirmation prompts. It does not bypass required input
 - Verify `--yes` and `-y` are both documented and equivalent.
 - Verify auto mode has no confirmation calls and includes both pre-approval records.
 - Verify no-flag mode retains Approve/Revise/Reject and the separate closure confirmation.
+- Verify `Verdict` immediately follows `Result`, every checklist operation row has a verdict, strict success maps to `PASS`, and warning or any other non-success outcome maps to `FAIL`.
 
 ## Error Handling
 
@@ -124,4 +134,4 @@ Existing workflow stop conditions remain authoritative. Missing inputs, dirty st
 
 ## Testing Strategy
 
-Run `python3 -m unittest tests.test_issue_skills.IssueSkillBehaviorTests` after the final instruction and test edits. The assertions must cover the two spellings, no-prompt auto path, approval record fields, and unchanged no-flag review behavior.
+Run all finish-specific contract tests named `test_kp_issue_finish_*` in `tests.test_issue_skills.IssueSkillBehaviorTests` after the final instruction and test edits. The assertions must cover the two spellings, no-prompt auto path, approval record fields, unchanged no-flag review behavior, `Verdict` column adjacency, a strict-success PASS, a warning-triggered FAIL, and FAIL for other non-success outcomes across every row.
