@@ -22,7 +22,7 @@ The `kp-issue finish` workflow presents a stable closeout report so maintainers 
 **Objective:** As a maintainer or operator, I want each verdict to reflect both first-attempt and final outcomes, so that reconciled success is distinguishable from immediate success.
 
 #### Acceptance Criteria
-1. When a checklist item succeeds on its first attempt and the evidence establishes success, the `kp-issue finish` report shall show `PASS` for that item.
+1. When a checklist item succeeds on its first attempt and the evidence establishes success, the `kp-issue finish` report shall show `PASS` for that item. A warning that is explicitly resolved on the first attempt does not prevent `PASS` when the evidence establishes success.
 2. When a checklist operation fails on its first attempt but subsequent reconciliation succeeds and establishes final completion, the report shall show `FAIL_THEN_PASS` for that item.
 3. When a checklist item does not reach successful final completion, including N/A, unresolved warning, unchanged, failed, incomplete, or missing outcomes, or its evidence does not establish final success after reconciliation, the report shall show `FAIL` for that item.
 4. When a report row has the `FAIL_THEN_PASS` verdict, its Evidence cell shall state that the first attempt failed and reconciliation subsequently succeeded.
