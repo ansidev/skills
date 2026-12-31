@@ -404,6 +404,7 @@ exit 1''')
         self.assertIn("### No-spec-needed handoff", text)
         handoff = text.split("### No-spec-needed handoff", 1)[1].split("### 6.", 1)[0]
         self.assertIn("Path B", handoff)
+        self.assertIn("Before advertising `/kp-issue start <issue-key> --no-spec`, verify that the implementation baseline supports that command", handoff)
         self.assertIn("direct implementation handoff", handoff)
         self.assertIn("state that no specification was created", handoff)
         self.assertIn("include the discovery rationale", handoff)

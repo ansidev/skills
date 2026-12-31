@@ -121,6 +121,7 @@ If the issue is unassigned, call `kanpal_get_me` and then `kanpal_assign_issue` 
 
 This path applies only when discovery explicitly identifies Path B and states that no specification is needed. Do not use it for Path A, C, D, or E, or when the discovery result is missing, failed, or ambiguous.
 
+- Before advertising `/kp-issue start <issue-key> --no-spec`, verify that the implementation baseline supports that command. If it does not, stop and report the missing dependency; do not claim that the direct handoff is supported.
 - Do not initialize a spec or require `brief.md`, `spec.json`, `requirements.md`, `design.md`, `tasks.md`, or requirements/design/tasks approval metadata for Path B.
 - Preserve the existing assignee. If the issue is unassigned, self-assign before the status transition using the current agent resolved through `kanpal_get_me`.
 - In the final planning report, identify the explicit Path B result, state that no specification was created, include the discovery rationale, label the outcome as a direct implementation handoff, and state the verified final issue status.
