@@ -9,7 +9,7 @@ People using `kp-issue` across Codex, OpenCode, Pi, omp, and other supported age
 - Command workflows refer to `ask_user_question` inconsistently and do not establish the required multiple-choice shape, ordering, recommendation description, and Other response.
 - `finish.md` documents `--issue` and `--base` without the requested `-i` and `-b` aliases.
 - `tests/test_issue_skills.py` has contract coverage for issue workflows and finish behavior, providing an existing place to guard these instructions.
-- The completed `ask-39-finish-auto-approval` spec owns auto-approval behavior and is separate from this portability scope.
+- The completed `finish-auto-approval` spec owns auto-approval behavior and is separate from this portability scope.
 
 ## Desired Outcome
 All `kp-issue` entry and command guidance names each agent's invocation convention, the five legacy names are marked uninstalled and have no local skill directories, every confirmation uses the portable multiple-choice contract, `finish` accepts `-i` and `-b`, and repository checks match the 11 remaining local skills and the deterministic no-marker host-detection contract.
@@ -38,7 +38,7 @@ Create one spec for the shared skill entrypoint, its configured legacy states, c
 
 ## Existing Spec Touchpoints
 - **Extends**: none.
-- **Adjacent**: `ask-39-finish-auto-approval` defines finish auto-approval behavior; this spec preserves that behavior and addresses portability and aliases.
+- **Adjacent**: `finish-auto-approval` defines finish auto-approval behavior; this spec preserves that behavior and addresses portability and aliases.
 
 ## Constraints
 - Preserve command routing and existing workflow semantics except for the explicitly requested aliases and instruction clarifications.

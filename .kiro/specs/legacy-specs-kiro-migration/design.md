@@ -112,7 +112,7 @@ Every non-deferred folder moves from `docs/specs/<folder>/` to `.kiro/specs/<fol
 | `docs/specs/ASK-35/` | `.kiro/specs/ASK-35/` | `spec.json`; self-references |
 | `docs/specs/ASK-36/` | `.kiro/specs/ASK-36/` | `spec.json`; self-references |
 | `docs/specs/ASK-37/` | `.kiro/specs/ASK-37/` | `spec.json`; self-references |
-| `docs/specs/ask-39-finish-auto-approval/` | `.kiro/specs/ask-39-finish-auto-approval/` | `spec.json` |
+| `docs/specs/ask-39-finish-auto-approval/` | `.kiro/specs/finish-auto-approval/` | `spec.json` |
 | `docs/specs/issue-planning-recursion/` | `.kiro/specs/issue-planning-recursion/` | `spec.json` |
 | `docs/specs/knowledge-recording-improvements/` | `.kiro/specs/knowledge-recording-improvements/` | `spec.json`; missing `brief.md`/`research.md` |
 | `docs/specs/kp-issue-agent-portability/` | `.kiro/specs/kp-issue-agent-portability/` | `spec.json` |

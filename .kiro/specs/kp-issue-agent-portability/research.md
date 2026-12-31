@@ -12,7 +12,7 @@
 
 ### Existing skill and test contracts
 - **Context**: Determine which existing files carry the behavior and where contract checks should live.
-- **Sources Consulted**: `skills/kp-issue/SKILL.md`; `skills/kp-issue/commands/{new,plan,start,finish,rename}.md`; `tests/test_issue_skills.py`; `docs/specs/ASK-29/requirements.md`; completed `docs/specs/ask-39-finish-auto-approval/`.
+- **Sources Consulted**: `skills/kp-issue/SKILL.md`; `skills/kp-issue/commands/{new,plan,start,finish,rename}.md`; `tests/test_issue_skills.py`; `docs/specs/ASK-29/requirements.md`; completed `.kiro/specs/finish-auto-approval/`.
 - **Findings**: The dispatcher preserves command and remaining input tokens. The repository currently has five legacy redirect directories and config entries; the user's revised decision is to set those entries uninstalled and remove the directories. The dependency guide and inventory assertions must then describe 11 local skills and seven installed local skills. The no-marker detection test must remove Tern variables from its child environment; the canonical runtime result is `unknown`/`DETECT_FAILED`. Confirmation flows are spread across `new`, `plan`, and `finish`; the `new` post-creation gate must include Other. `start` has no confirmation gate.
 - **Implications**: Remove the five local directories, keep their config state `uninstalled`, revise the dependency guide and inventory tests to 11 local skills, isolate the no-marker test, and keep production host detection unchanged. Use one confirmation contract and preserve finish auto-approval.
 
