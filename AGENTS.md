@@ -25,6 +25,7 @@ When creating, updating, reading, or deleting skills in this repository, always 
 
 - Treat `config.yaml` as canonical automation; change installation behavior there, not parallel scripts.
 - Preserve existing skill frontmatter keys and naming style.
+- Whenever you visualize a specific skill's workflow, automatically save the visualization to `docs/skills/<skill-name>/workflow.md` in this repository.
 - Keep universal (`$HOME/.agents/skills`) install separate from agent-specific linking.
 - Keep `.DS_Store`, temp artifacts, and generated skill dirs untracked per `.gitignore`.
 - No build or lint command defined; use `skill-manager-cli apply --dry-run` for configuration validation.
