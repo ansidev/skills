@@ -591,7 +591,7 @@ exit 1''')
         self.assertTrue(operation_rows)
         for row in operation_rows:
             self.assertEqual(row.count("|"), 6, row)
-            self.assertIn("| <PASS or FAIL> |", row)
+            self.assertIn("| PASS / FAIL / FAIL_THEN_PASS |", row)
         self.assertIn("set `Verdict` to `PASS` only when the operation succeeds with no warning or other non-success condition", report_template)
         self.assertIn("strict-success operation with `Result` of `Completed` and no warning has `Verdict` set to `PASS`", report_template)
         self.assertIn("Set it to `FAIL` for every other outcome, including warning, failure, incomplete, and N/A", report_template)
@@ -1574,9 +1574,9 @@ exit 1''')
         expected = self.skill_inventory_order()
         self.assertEqual(len(expected), 14)
         configured = {name: state for name, state in self.local_config_skills() if name in expected}
-        self.assertEqual(sum(state == "installed" for state in configured.values()), 7)
+        self.assertEqual(sum(state == "installed" for state in configured.values()), 10)
         self.assertEqual(sum(state == "uninstalled" for state in configured.values()), 4)
-        self.assertEqual(set(expected) - configured.keys(), {"design-principles", "empirical-research", "project-goals"})
+        self.assertEqual(set(expected) - configured.keys(), set())
 
         shared = self.md_subsection(doc, "Shared binaries")
         git_row = next((line for line in shared.splitlines() if line.startswith("| `git` |")), None)
@@ -1593,24 +1593,21 @@ exit 1''')
             "prerequisites of the 14 local skills",
             "`ls skills/` yields 14 skill directories plus `lib/`",
             "| `./` (this repository, `provider.type: local`) | the 14 local skills |",
-            "seven of the 14 local skills have `state: installed`",
+            "10 of the 14 local skills have `state: installed`",
             "14 headings and 14 matrix rows against `ls skills/`",
-            "Three local skill directories are not listed in this config block:",
         ):
             self.assertIn(statement, doc)
 
         gaps = self.md_section(doc, "4. Known gaps")
-        self.assertIn("Directories not listed in the local config", gaps)
-        for skill in ("design-principles", "empirical-research", "project-goals"):
-            self.assertIn(f"`{skill}`", gaps)
         config_states = dict(self.local_config_skills())
         explicit_uninstalled = sorted(name for name, state in config_states.items() if state == "uninstalled" and name in expected)
         unconfigured = sorted(set(expected) - set(config_states))
         state_row = next(line for line in doc.splitlines() if line.startswith("| Local skill itself `uninstalled` |"))
-        for name in explicit_uninstalled + unconfigured:
+        for name in explicit_uninstalled:
             self.assertIn(name, state_row)
+        self.assertEqual(unconfigured, [])
         self.assertIn("explicitly uninstalled", state_row)
-        self.assertIn("not listed in the local `./` block", state_row)
+        self.assertIn("every local skill directory has an entry", state_row)
 
         self.assertNotRegex(doc, r"(?i)\beleven\b|\bthirteen\b")
         self.assertNotRegex(doc, r"\b(?:11|13) (?:local skills|skill directories|headings|matrix rows)\b")
