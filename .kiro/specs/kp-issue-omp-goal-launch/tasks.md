@@ -26,7 +26,7 @@
   - _Depends: 1, 2_
   - _Requirements: 2.1, 2.2, 2.3_
 
-- [ ] 4. (P) Test runtime identity and handoff routing
+- [x] 4. (P) Test runtime identity and handoff routing
   - Assert exact custom OMP identity selects the OMP branch, skips managed Pi startup, and does not use Pi `/goal`; registered built-ins and complete non-OMP custom runtimes preserve current routes.
   - Assert missing/unavailable identity, malformed custom config, unregistered built-ins, or registry failure stop before mutation/launch. Assert host UI identity and executable presence alone cannot select OMP.
   - Observable completion: contract checks cover identity validation, OMP selection, failure-before-mutation, and supported non-OMP spec/direct/managed routes.

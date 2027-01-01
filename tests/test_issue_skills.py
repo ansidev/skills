@@ -242,17 +242,25 @@ class IssueSkillBehaviorTests(unittest.TestCase):
         self.assertIn("even when the issue already has an assignee", identity_step)
         self.assertIn("Use its `id` as the self-assignment ID", identity_step)
         self.assertIn("stop before assigning or changing issue status", identity_step)
+        self.assertIn("identity is missing or malformed", identity_step)
+        self.assertIn("registry call fails", identity_step)
+        self.assertIn("built-in runtime is unregistered", identity_step)
+        self.assertIn("Never infer OMP from the host UI", identity_step)
+        self.assertIn("installed `omp` executable", identity_step)
 
     def test_kp_issue_start_routes_omp_by_authenticated_runtime_and_preserves_other_routes(self) -> None:
         text = (SKILLS / "kp-issue" / "commands" / "start.md").read_text()
         self.assertIn('runtime.type == "custom"', text)
         self.assertIn('runtime.name == "OMP"', text)
+        self.assertIn("its command is configured", text)
         self.assertIn("kanpal_list_agent_runtimes", text)
         self.assertIn("omp --auto-approve --goal", text)
         self.assertIn("skip the managed-host Pi bootstrap", text)
         self.assertIn("do not invoke `/goal`", text)
+        self.assertIn("Do not invoke Pi `/goal`, `/kiro-impl`, or managed-host Pi bootstrap on this path", text)
         self.assertIn("exact `runtime_type` match in the returned registry", text)
         self.assertIn("complete non-OMP custom runtime", text)
+        self.assertIn("managed host that supports agent launch", text)
         self.assertIn("identity cannot be verified", text)
 
     def test_kp_issue_start_omp_goal_contains_mode_scope_and_worktree_contract(self) -> None:
@@ -282,6 +290,16 @@ class IssueSkillBehaviorTests(unittest.TestCase):
         self.assertIn("verification result", text)
         self.assertIn("do not describe the work as successfully verified", text)
 
+    def test_kp_issue_start_routes_registered_builtins_and_other_custom_runtimes(self) -> None:
+        text = (SKILLS / "kp-issue" / "commands" / "start.md").read_text()
+        non_omp_step = text.split("For a verified non-OMP runtime", 1)[1].split("Run the Worktree gate", 1)[0]
+        self.assertIn("host-runtime detect", non_omp_step)
+        self.assertIn("herdr-tui", non_omp_step)
+        self.assertIn("herdr-desktop", non_omp_step)
+        self.assertIn("load `kiro-impl`", text)
+        self.assertIn("invoke `/kiro-impl`", text)
+        self.assertIn("require an available `/goal` command", text)
+        self.assertIn("Other coding agents need a compatible extension or plugin", text)
     def test_kp_issue_start_managed_launch_preserves_no_spec(self) -> None:
         text = (SKILLS / "kp-issue" / "commands" / "start.md").read_text()
         launch_commands = [line for line in text.splitlines() if "agent-start --issue" in line]
