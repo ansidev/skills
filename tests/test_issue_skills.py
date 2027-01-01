@@ -223,6 +223,26 @@ class IssueSkillBehaviorTests(unittest.TestCase):
         self.assertIn("Worktree gate", text)
         self.assertIn("runtime", text)
 
+    def test_kp_issue_start_validates_identity_before_any_issue_mutation_or_host_launch(self) -> None:
+        text = (SKILLS / "kp-issue" / "commands" / "start.md").read_text()
+        workflow = text.split("## Instructions", 1)[1]
+        issue_lookup = workflow.index("kanpal_get_issue")
+        worktree_lookup = workflow.index("worktree-lookup --issue")
+        identity_lookup = workflow.index("kanpal_get_me")
+        assignment = workflow.index("kanpal_assign_issue")
+        status_transition = workflow.index("kanpal_update_issue")
+        host_detection = workflow.index("host-runtime detect")
+
+        self.assertLess(issue_lookup, worktree_lookup)
+        self.assertLess(worktree_lookup, identity_lookup)
+        self.assertLess(identity_lookup, assignment)
+        self.assertLess(identity_lookup, status_transition)
+        self.assertLess(identity_lookup, host_detection)
+        identity_step = workflow.split("4. Always read the authenticated coding-agent identity", 1)[1].split("\n5. ", 1)[0]
+        self.assertIn("even when the issue already has an assignee", identity_step)
+        self.assertIn("Use its `id` as the self-assignment ID", identity_step)
+        self.assertIn("stop before assigning or changing issue status", identity_step)
+
     def test_kp_issue_start_routes_omp_by_authenticated_runtime_and_preserves_other_routes(self) -> None:
         text = (SKILLS / "kp-issue" / "commands" / "start.md").read_text()
         self.assertIn('runtime.type == "custom"', text)

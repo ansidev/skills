@@ -1,6 +1,6 @@
 # Implementation Plan
 
-- [ ] 1. Validate the authenticated Kanpal runtime identity
+- [x] 1. Validate the authenticated Kanpal runtime identity
   - Reuse the existing issue lookup, exact linked-worktree lookup, and worktree gate; they already exist in `start` and do not require setup changes for ASK-63.
   - Always call `kanpal_get_me` after issue/worktree lookup and before assignment, status mutation, or host agent startup; reuse its agent ID if self-assignment is needed.
   - Verify built-in runtime types against `kanpal_list_agent_runtimes`; require custom runtimes to have non-empty names and configured commands.
