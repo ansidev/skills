@@ -8,6 +8,7 @@ dirs:
   kiro-cli: "~/.kiro/skills"
   opencode: "~/.config/opencode/skills"
   pi: "~/.pi/agent/skills"
+  omp: "~/.omp/agent/skills"
   antigravity-cli: "~/.gemini/antigravity-cli/skills"
   devin: "~/.config/devin/skills"
   codebuddy: "~/.codebuddy/skills"
