@@ -69,21 +69,41 @@ flowchart TD
     end
 
     subgraph Start[ start: implement an issue ]
-      S --> S1[Parse one issue key and optional --no-spec]
-      S1 --> S2[Fetch issue; find existing issue worktree]
-      S2 --> S3[Assign if needed; todo becomes in-progress]
-      S3 --> S4{Runtime and worktree gate pass?}
-      S4 -- No or unknown --> SX[Stop; do not implement]
-      S4 -- Managed runtime and outside worktree --> S5[Launch agent; preserve --no-spec]
-      S4 -- Already in worktree or outside runtime --> S6{--no-spec?}
-      S5 --> S6
-      S6 -- No --> S7[Verify all three approved spec phases]
-      S7 --> S8[Run kiro-impl for approved tasks]
-      S6 -- Yes --> G1{Compatible /goal provider available?}
-      G1 -- No --> SX
-      G1 -- Yes --> G2[Invoke /goal with TDD, verification, and measurable evidence instructions]
-      S8 --> S9[Validate; record evidence; commit; set in-review]
-      G2 --> S9
+      S --> S1[Parse exactly one issue key and optional --no-spec]
+      S1 --> S2[Fetch issue; look up existing linked worktree]
+      S2 --> S3[Verify authenticated agent identity and runtime]
+      S3 --> S4{Issue assigned?}
+      S4 -- No --> S5[Self-assign with authenticated user ID]
+      S4 -- Yes --> S6[Keep current assignee]
+      S5 --> S7
+      S6 --> S7{Issue status?}
+      S7 -- todo --> S8[Set in-progress and team agent]
+      S7 -- in-progress --> S9[Continue]
+      S7 -- done --> SX[Stop; issue already resolved]
+      S8 --> S10{Runtime and worktree gate?}
+      S9 --> S10
+      S10 -- Unknown or invalid --> SX
+      S10 -- Existing worktree missing or mismatched --> SX
+      S10 -- Already in issue worktree --> S11[Verify linked worktree and exact issue branch]
+      S10 -- Outside; verified OMP --> S11
+      S10 -- Managed host; verified non-OMP --> S12[Launch agent in existing worktree]
+      S12 --> S11
+      S11 --> S13{Mode?}
+      S13 -- Default --> S14[Find exactly one approved issue spec; verify requirements, design, and tasks]
+      S14 -- Missing, ambiguous, or unapproved --> SX
+      S14 -- Approved --> S15[Post issue comment with spec and approvals]
+      S13 -- --no-spec --> S16[Skip Kiro spec lookup; require /goal for non-OMP]
+      S16 -- Missing /goal --> SX
+      S16 -- Ready --> S17[Post issue comment with direct handoff]
+      S15 --> S18{Verified runtime?}
+      S17 --> S18
+      S18 -- OMP --> S19[Launch configured OMP goal from issue worktree]
+      S18 -- Non-OMP spec-backed --> S20[Load kiro-impl; execute approved tasks in order]
+      S18 -- Non-OMP direct --> S21[Invoke /goal with TDD and verification requirements]
+      S20 --> S22[Validate; record outcomes and evidence]
+      S19 --> S22
+      S21 --> S22
+      S22 --> S23[Confirm worktree; commit issue files; set in-review]
     end
 
     subgraph Finish[ finish: cancel or reviewed closeout ]
@@ -122,7 +142,7 @@ flowchart TD
 | --- | --- | --- |
 | `new` | Creates a reviewed Kanpal issue and its dependencies. | Full draft confirmation; separate decision before planning. |
 | `plan` | Produces an approved spec in the exact issue-key worktree, or a direct implementation handoff when discovery explicitly selects Path B; spec-backed issues move to verified `todo`. | Issue must be `backlog`; worktree, runtime, and planning context must verify. Discovery direction and each spec phase require explicit approval. |
-| `start` | Implements an issue in the existing issue worktree and moves it to `in-review`. | Existing linked worktree and exact branch; approved requirements, design, and tasks by default, or a compatible `/goal` provider with `--no-spec`. |
+| `start` | Implements every approved task, or directly implements `--no-spec`, in the existing issue worktree; validates, commits issue files locally, and moves the issue to `in-review`. | Verified agent identity/runtime; existing linked worktree with exact issue-key directory and branch; assigned issue; all three approved spec phases by default, or compatible `/goal` for non-OMP `--no-spec`. OMP uses its configured executable and goal handoff. |
 | `finish` | Merges and closes an issue, or cancels it and cleans up. | Merge path requires reviews, evidence, and closure approval; cancellation has its own cleanup path. |
 | `rename` | Renames an existing issue's local artifacts and tracked references. | New Kanpal issue and old artifacts must verify; destination conflicts or ambiguous spec ownership stop before mutation. |
 
