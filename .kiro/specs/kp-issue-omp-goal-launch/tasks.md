@@ -17,7 +17,7 @@
   - _Depends: 1_
   - _Requirements: 1.1, 1.2_
 
-- [ ] 3. (P) Build the complete issue-specific OMP goal
+- [x] 3. (P) Build the complete issue-specific OMP goal
   - For spec-backed mode, name the approved spec and ordered tasks; for no-spec mode, include issue description and acceptance criteria.
   - Include issue key, implementation scope, and exact linked-worktree constraint. Require TDD, selected task-specific skill validation, command/result evidence in completion reporting, and honest reporting of failed or unrun checks.
   - Stop and report missing mode or approved scope before launch.
