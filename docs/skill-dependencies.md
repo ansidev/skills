@@ -67,7 +67,7 @@ claim marked unverifiable; at this verification point no such skill exists.
 | `add-knowledge` | `kb-okf` (required) | `open-knowledge` (required) | — none | — none | — none |
 | `agent-read-session` | — none | — none | `find` (required), `python3` (required), `pi` (required), `opencode` (required) | — none | — none |
 | `design-principles` | — none | — none | — none | — none | — none |
-| `empirical-research` | — none | `design-principles` (required), `project-goals` (required), installed repo skills (required) | — none | — none | — none |
+| `empirical-research` | — none | `design-principles` (optional), `project-goals` (optional), installed repo skills (optional) | — none | — none | — none |
 | `kp-issue` | `kanpal` (required), `ask_user_question` (required), `memory_add` (optional), `memory_search` (optional) | `kiro-discovery` (required), `kiro-spec-init` (required), `kiro-spec-requirements` (required), `kiro-spec-design` (required), `kiro-spec-tasks` (required), `kiro-impl` (required), `test-driven-development` (optional; direct mode), `verification-before-completion` (optional; direct mode), `wt-rebase` (required), `add-knowledge` (required) | `bash` (required), `git` (required), `pi` (required), `python3` (required), `zoxide` (required), `wt` (optional) | — none | vendored lib/host-runtime (required) |
 | `kp-project-new` | `kanpal` (required), `ask_user_question` (required) | — none | — none | — none | — none |
 | `project-goals` | — none | — none | — none | — none | — none |
@@ -101,9 +101,8 @@ skill's dependency. No other declared repository is needed by a local skill.
 | `inkeep/open-knowledge-skills` | `open-knowledge` | `add-knowledge` |
 | `./` (this repository, `provider.type: local`) | the 14 local skills | — |
 
-Three local skill directories are not listed in this config block:
-`design-principles`, `empirical-research`, and `project-goals`. They are omitted
-from configured state, distinct from entries explicitly marked `uninstalled`.
+All 14 local skill directories are listed in this config block with their
+configured state, including explicit `installed` and `uninstalled` entries.
 
 In `config.yaml`, a `state:` value defaults to `installed`; `state: uninstalled`
 removes that skill's managed links. Apply the whole configured state, or
@@ -351,24 +350,21 @@ Host runtime: none / no vendored adapter.
 
 ### empirical-research
 
-Checks new asks and feature ideas against project principles and goals using
-measured evidence.
+Researches a decision when uncertain tradeoffs or current external facts could
+materially change the outcome. It can also conclude that research is not
+warranted when no useful research question exists.
 
-Required:
+Required: none.
 
-- `design-principles` — guidance on documented principles and evidence-based tradeoffs
-  shapes how feature ideas are assessed.
-- `project-goals` — its outcomes and pass bars are required to evaluate whether
-  an idea is worth building.
-- Installed repository skills — the skill asks the agent to inspect the
-  installed repo guidance before brainstorming or writing code.
-- Access to primary web sources and real repository data — the skill requires
-  live source checks and a reproducible local spike, evaluation, or benchmark.
+Optional:
+- `design-principles` — consult documented principles and evidence-based tradeoffs when relevant to the decision.
+- `project-goals` — consult documented outcomes and pass bars when they apply to the decision.
+- Installed repository skills — read relevant guidance when it constrains the decision.
+- access to primary web sources and real repository data — use when the question depends on current external facts or a feasible, decision-relevant experiment.
 
-Optional: none.
-
-Setup: install or otherwise make the required repository skills accessible and
-provide the web and repository access needed for the specific investigation.
+Setup: none. Make primary sources and relevant project data available when the
+specific research question depends on them; recommend experiments only when
+feasible and decision-relevant.
 
 Host runtime: none / no vendored adapter.
 
@@ -526,7 +522,7 @@ and would mean changing `config.yaml` or files under `skills/`.
 | Required dependency installed as `uninstalled` | `finishing-a-development-branch` | `ad-implement` | `state: uninstalled` under `obra/superpowers` | the branch is never verified, merged, or cleaned up | `skill-manager-cli install --repo obra/superpowers --skill finishing-a-development-branch` |
 | Required dependency installed as `uninstalled` | `systematic-debugging` | `ad-investigate` | `state: uninstalled` under `obra/superpowers` | the `REQUIRED SUB-SKILL` gate cannot be satisfied, so no fix may be proposed | `skill-manager-cli install --repo obra/superpowers --skill systematic-debugging` |
 | Optional dependency unavailable as configured | `gh-axi` | `ad-review-pr` | `state: uninstalled` under `kunchenguid/gh-axi` | the GitHub review path is unavailable; the `git`-only path remains | `skill-manager-cli install --repo kunchenguid/gh-axi --skill gh-axi` |
-| Local skill itself `uninstalled` | `ad-implement`, `ad-investigate`, `ad-research`, `ad-review-pr` | — | `state: uninstalled` under the local `./` block | 10 of the 14 local skills have `state: installed`; these four are explicitly uninstalled, and every local skill directory has an entry in the local `./` block | `skill-manager-cli install --repo ./ --skill <name>` for each |
+| Local skill itself `uninstalled` | `ad-implement`, `ad-investigate`, `ad-research`, `ad-review-pr` | — | `state: uninstalled` under the local `./` block | ten of the 14 local skills have `state: installed`; these four are explicitly uninstalled, and every local skill directory has an entry in the local `./` block | `skill-manager-cli install --repo ./ --skill <name>` for each |
 | Observed defect, not fixed | — | `ad-review-pr` | `skills/ad-review-output-format.md` does not exist; the file is at the repository root as `ad-review-output-format.md` | the documented output-format path cannot be read from an installed skill directory | — (a `skills/` fix, which this document does not make) |
 
 ## 5. Troubleshooting

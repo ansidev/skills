@@ -1561,7 +1561,7 @@ exit 1''')
         self.assertEqual(matrix_rows, expected)
         for row in (
             "| `design-principles` | — none | — none | — none | — none | — none |",
-            "| `empirical-research` | — none | `design-principles` (required), `project-goals` (required), installed repo skills (required) | — none | — none | — none |",
+            "| `empirical-research` | — none | `design-principles` (optional), `project-goals` (optional), installed repo skills (optional) | — none | — none | — none |",
             "| `project-goals` | — none | — none | — none | — none | — none |",
             "| `wt-github-pr` | — none | `wt-commit` (required) | `git` (required), `gh` (required) | — none | — none |",
         ):
@@ -1575,7 +1575,6 @@ exit 1''')
         self.assertIn("documented principles", design_principles)
         self.assertIn("evidence-based tradeoffs", design_principles)
         self.assertNotRegex(design_principles, r"(?i)priority ladder|invariants")
-        self.assertIn("Required: none.", design_principles)
         empirical = self.md_subsection(doc, "empirical-research")
         self.assertIn("`design-principles`", empirical)
         self.assertIn("`project-goals`", empirical)
@@ -1616,12 +1615,16 @@ exit 1''')
             "prerequisites of the 14 local skills",
             "`ls skills/` yields 14 skill directories plus `lib/`",
             "| `./` (this repository, `provider.type: local`) | the 14 local skills |",
-            "10 of the 14 local skills have `state: installed`",
+            "ten of the 14 local skills have `state: installed`",
             "14 headings and 14 matrix rows against `ls skills/`",
+            "All 14 local skill directories are listed in this config block with their",
         ):
             self.assertIn(statement, doc)
 
         gaps = self.md_section(doc, "4. Known gaps")
+        self.assertNotIn("Directories not listed in the local config", gaps)
+        for skill in ("design-principles", "empirical-research", "project-goals"):
+            self.assertNotIn(f"`{skill}`", gaps)
         config_states = dict(self.local_config_skills())
         explicit_uninstalled = sorted(name for name, state in config_states.items() if state == "uninstalled" and name in expected)
         unconfigured = sorted(set(expected) - set(config_states))
