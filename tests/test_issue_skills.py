@@ -265,14 +265,30 @@ class IssueSkillBehaviorTests(unittest.TestCase):
 
     def test_kp_issue_start_omp_goal_contains_mode_scope_and_worktree_contract(self) -> None:
         text = (SKILLS / "kp-issue" / "commands" / "start.md").read_text()
-        self.assertIn("approved specification directory", text)
-        self.assertIn("ordered tasks", text)
-        self.assertIn("issue description, and acceptance criteria", text)
-        self.assertIn("issue key", text)
-        self.assertIn("existing linked issue worktree", text)
-        self.assertIn("configured OMP executable", text)
-        self.assertIn("launch fails", text)
-        self.assertIn("do not claim implementation started", text)
+        omp_goal = text.split("For OMP, construct the goal and launch as follows:", 1)[1].split("After any successful handoff", 1)[0]
+
+        self.assertIn("approved specification directory", omp_goal)
+        self.assertIn("ordered tasks", omp_goal)
+        self.assertIn("issue description, and acceptance criteria", omp_goal)
+        self.assertIn("issue key", omp_goal)
+        self.assertIn("existing linked issue worktree", omp_goal)
+        self.assertIn("TDD", omp_goal)
+        self.assertIn("task-specific validation", omp_goal)
+        self.assertIn("actual command/result evidence", omp_goal)
+        self.assertIn("honest reporting of failed or unrun checks", omp_goal)
+        self.assertIn("omp --auto-approve --goal", omp_goal)
+
+    def test_kp_issue_start_omp_goal_stops_on_missing_scope_and_reports_launch_failures(self) -> None:
+        text = (SKILLS / "kp-issue" / "commands" / "start.md").read_text()
+        omp_goal = text.split("For OMP, construct the goal and launch as follows:", 1)[1].split("After any successful handoff", 1)[0]
+        status_step = text.split("6. If the issue status", 1)[1].split("\n7. ", 1)[0]
+
+        self.assertIn("Require the issue key, verified worktree path, and selected mode before launch", omp_goal)
+        self.assertIn("stop and report what is missing", omp_goal)
+        self.assertIn("If the executable is unavailable or the launch fails, report the failure", omp_goal)
+        self.assertIn("do not claim implementation started", omp_goal)
+        self.assertIn("Leave the issue `in-progress`; do not attempt a status rollback", omp_goal)
+        self.assertIn("change the status to `in-progress`", status_step)
 
     def test_kp_issue_start_direct_handoff_and_evidence_contract(self) -> None:
         text = (SKILLS / "kp-issue" / "commands" / "start.md").read_text()

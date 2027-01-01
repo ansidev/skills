@@ -42,7 +42,7 @@
   - _Depends: 1, 2, 3_
   - _Requirements: 1.1, 1.4, 2.2_
 
-- [ ] 6. Test OMP goal and launch-failure contracts
+- [x] 6. Test OMP goal and launch-failure contracts
   - Assert both mode-specific goal contexts, issue key, implementation scope, worktree requirement, TDD, selected task-specific validation, command/result evidence, and honest reporting of failed or unrun checks.
   - Assert missing mode/scope, unavailable OMP command, and launch failure are reported; failure makes no success claim and does not roll back the `in-progress` issue status.
   - Observable completion: tests cover complete goal context, verification expectations, refusal of incomplete goals, command availability, and failure-state behavior.
