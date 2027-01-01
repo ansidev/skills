@@ -1,31 +1,74 @@
 # Implementation Plan
 
 - [x] 1. Add ASK-61-supported direct handoff to issue planning
-- [x] 1.1 Update the planning workflow for Path B
-  - Before the workflow advertises `/kp-issue start <issue-key> --no-spec`, verify that the implementation baseline contains ASK-61's mode; if it is absent, stop and leave this change incomplete until the dependency is available, without changing start behavior in ASK-54 scope.
-  - With the dependency present, only explicit Path B reports that no spec was created and includes the discovery rationale; preserve or establish assignment before moving the issue to `todo`, then verify the final status.
-  - Name `/kp-issue start <issue-key> --no-spec` as the next command without invoking it. Preserve the spec-backed approval gates and existing `/kp-issue start <issue-key>` question.
-  - On assignment, transition, or verification failure, report actual issue status and make no completion claim.
-  - Observable completion: the Path B report is produced only with the supported dependency and verified `todo`; each failure outcome reports actual status without a completion claim.
+- [x] 1.1 Recognize explicit Path B and report the no-spec rationale
+  - Confirm the supported ASK-61 mode exists before advertising it; stop if unavailable.
+  - Select no-spec behavior only for explicit Path B; fail closed for missing, failed, or ambiguous discovery.
+  - Report that no specification was created and include the rationale.
+  - Observable completion: explicit Path B produces the no-spec outcome and rationale only when supported; uncertain discovery does not advance status.
   - _Boundary: Plan Workflow_
-  - _Requirements: 1.1, 1.2, 1.3, 1.4, 2.1, 2.2, 2.3, 2.4, 3.1, 3.2_
-- [x] 1.2 (P) Add regression assertions for both planning routes and failure outcomes
-  - Assert explicit Path B reports the supported command and does not invoke start.
-  - Assert missing, failed, or ambiguous discovery does not select Path B or advance status.
-  - Assert assignment failure, transition failure, and unverifiable final status report the actual status without claiming handoff completion.
-  - Assert spec-backed planning retains the requirements/design/tasks approval gates and existing start question.
-  - Author tests solely against the approved contract without editing workflow files; the assertions can be prepared independently of task 1.1.
-  - Observable completion: assertions distinguish both planning routes and all named failure outcomes.
+  - _Requirements: 1.1, 1.3, 1.4_
+- [x] 1.2 Preserve assignment and verify the Path B status handoff
+  - Preserve or establish assignment before transition to todo.
+  - Verify final todo status; report actual status on assignment, transition, or verification failure without claiming completion.
+  - Observable completion: the completed handoff reports verified todo; failures report actual status and do not claim completion.
+  - _Boundary: Plan Workflow_
+  - _Requirements: 2.1, 2.2, 2.6_
+- [x] 1.3 (P) Add regression assertions for both planning routes and failure outcomes
+  - Assert explicit Path B reporting and fail-closed discovery behavior.
+  - Assert status failures report actual status; assert spec approval gates and existing start question.
+  - Observable completion: assertions distinguish both routes and the named failure cases.
   - _Boundary: Workflow Assertions_
-  - _Requirements: 1.1, 1.3, 2.1, 2.2, 2.3, 2.4, 3.1, 3.2, 3.3_
+  - _Requirements: 1.1, 1.3, 2.1, 2.2, 2.6, 3.1, 3.2_
 
 - [x] 2. Synchronize and verify the installed planning workflow copy
-- [x] 2.1 Copy the canonical workflow to the installed copy and verify the Pi-visible path resolves to identical content after task 1 completes.
-  - Observable completion: installed and canonical workflows contain identical Path B command and spec-backed behavior.
+- [x] 2.1 Integrate the canonical and repository-maintained planning workflow copies
+  - Synchronize the repository-maintained installed workflow copy with the canonical workflow.
+  - Keep both copies within the Plan Workflow boundary and match their Path B and spec-backed behavior.
+  - Observable completion: canonical and repository-maintained installed workflows have identical handoff behavior.
+  - _Boundary: Plan Workflow_
   - _Depends: 1.1, 1.2_
   - _Requirements: 3.3_
 
-- [x] 3. Repair local skill inventory parity validation
-- [x] 3.1 Keep dependency rows, headings, counts, and configured-state assertions aligned with local skill directories and `config.yaml`.
-  - Observable completion: the existing parity assertions pass and the dependency document remains accurate for the repository inventory.
+- [x] 3. Repair and validate skill inventory parity
+- [x] 3.1 Keep dependency inventory parity assertions aligned with local skill directories and config.yaml
+  - Verify summary rows and per-skill headings match local inventory, and reported counts/configured states match sources.
+  - Observable completion: parity assertions verify rows, headings, counts, and configured-state distinctions against current repository sources.
+  - _Boundary: Workflow Assertions_
   - _Requirements: 4.1, 4.2_
+
+- [ ] 4. Add the opt-in start choice to Path B
+- [ ] 4.1 Present the Path B start choice after successful status verification
+  - After the no-spec outcome is reported and todo is verified, ask whether to run `/kp-issue start <issue-key> --no-spec`.
+  - Do not present the choice when transition or status verification fails.
+  - Observable completion: the question appears only after rationale reporting and verified todo.
+  - _Boundary: Plan Workflow_
+  - _Depends: 1.1, 1.2_
+  - _Blocked: The required full-test baseline fails before implementation: one unrelated `kp-issue finish` assertion expects an obsolete contract; dependency-inventory parity fails because the document has unresolved merge markers and configured installed counts do not match. The completed inventory task therefore does not match current evidence. Resolve these baseline failures and revalidate the approved task plan before continuing._
+  - _Requirements: 2.2, 2.3, 2.6_
+- [ ] 4.2 Route Path B responses through the explicit-Yes contract
+  - Invoke `/kp-issue start <issue-key> --no-spec` only after recognized explicit Yes.
+  - Route No, Other, cancellation, no answer, tool failure, and unrecognized answers to outcomes that do not invoke start.
+  - Observable completion: only explicit Yes invokes the no-spec start command; every other response leaves implementation for later.
+  - _Boundary: Plan Workflow_
+  - _Depends: 4.1_
+  - _Blocked: Prerequisite 4.1 is blocked because the required full-test baseline fails before implementation; resolve the baseline suite failures and revalidate before continuing._
+  - _Requirements: 2.4, 2.5_
+
+- [ ] 5. Validate the updated workflow contracts
+- [ ] 5.1 Assert Path B gating and preservation of all spec-backed discovery paths
+  - Assert the prompt appears only after verified todo, explicit Yes is the sole invocation path, and all other responses do not invoke start.
+  - Assert the applicable existing behavior remains in place for Paths A, C, D, and E, including spec approval gates and the existing start question.
+  - Assert missing, failed, or ambiguous discovery and status failures do not prompt or invoke start.
+  - Observable completion: contract assertions cover every Path B response, failure gating, and unchanged spec-backed behavior for Paths A, C, D, and E.
+  - _Boundary: Workflow Assertions_
+  - _Depends: 4.1, 4.2_
+  - _Blocked: Prerequisites 4.1 and 4.2 are blocked because the required full-test baseline fails before implementation; resolve the baseline suite failures and revalidate before continuing._
+  - _Requirements: 1.2, 1.3, 2.2, 2.3, 2.4, 2.5, 2.6, 3.1, 3.2_
+- [ ] 5.2 Verify repository-owned workflow mirror parity
+  - Check the canonical workflow and repository-owned mirrors for matching handoff behavior; do not edit global installed skill directories.
+  - Observable completion: every repository-owned mirror present in scope matches the canonical Path B and spec-backed behavior.
+  - _Boundary: Workflow Assertions_
+  - _Depends: 4.1, 4.2_
+  - _Blocked: Prerequisites 4.1 and 4.2 are blocked because the required full-test baseline fails before implementation; resolve the baseline suite failures and revalidate before continuing._
+  - _Requirements: 3.3_

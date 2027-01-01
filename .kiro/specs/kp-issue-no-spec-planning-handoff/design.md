@@ -1,66 +1,74 @@
 # Technical Design: kp-issue-no-spec-planning-handoff
 
 ## Overview
-This change completes planning when discovery explicitly returns Path B and says a specification is not needed. The plan workflow records the discovery rationale, verifies a direct handoff in `todo`, and reports `/kp-issue start <issue-key> --no-spec` as the supported next command without invoking it. ASK-61 owns the optional start mode; the default start path and its approved-spec gate remain unchanged.
+This change extends the existing no-spec Path B handoff in `kp-issue plan`. After the workflow verifies the issue is in `todo` and reports the no-spec result, it asks whether to run the supported `/kp-issue start <issue-key> --no-spec` command. Only an explicit Yes starts implementation.
 
 ### Goals
-- Recognize only an explicit Path B/no-spec-needed result.
-- Complete and report a verified direct implementation handoff with the ASK-61 command.
-- Preserve assignment and stop safely on missing or ambiguous discovery, status failures, or unverifiable state.
-- Preserve spec-backed approval gates and their existing start question.
-- Keep workflow copies and assertions aligned, including local skill inventory parity.
+- Preserve explicit Path B recognition and the no-spec rationale in the planning report.
+- Offer a structured start decision only after verified `todo` status.
+- Invoke the supported no-spec start workflow only after explicit Yes.
+- Preserve spec-backed approvals and their existing start question.
+- Keep relevant workflow copies and contract assertions aligned.
 
 ### Non-Goals
-- Change `kp-issue start` argument parsing or implementation behavior.
-- Invoke `kp-issue start` automatically from planning.
-- Change discovery classification or the default approved-spec start path.
+- Change `kp-issue start` argument parsing or implementation.
+- Start implementation without an explicit affirmative answer.
+- Change discovery classification or the default approved-spec route.
 - Generate synthetic spec files for Path B.
 
 ## Boundary Commitments
 
 ### This Spec Owns
 - Path B classification handling and the no-spec planning report.
-- Assignment preservation, `todo` status verification, and the direct handoff command text.
-- Regression assertions for Path B, uncertain discovery, and the spec-backed route.
-- Synchronization of the planning workflow copies and the scoped dependency inventory parity correction.
+- The structured start decision after verified `todo` status.
+- The Yes invocation behavior and no-start behavior for all other responses.
+- Regression assertions for Path B, failure safety, and the spec-backed route.
 
 ### Out of Boundary
 - The implementation and argument contract of `kp-issue start`; ASK-61 owns its `--no-spec` mode.
-- Invocation of implementation from `kp-issue plan`.
-- Discovery's path selection and the spec-backed approval process.
-- Kanpal workflow definitions or host-runtime behavior.
+- Discovery's path selection and Kanpal workflow definitions.
+- Changes to spec-backed approval requirements or its existing start prompt.
 
 ### Allowed Dependencies
 - `kiro-discovery`'s explicit Path B/no-spec-needed result.
-- ASK-61's completed `/kp-issue start <issue-key> --no-spec` contract. This mode must be present in the implementation baseline; this spec does not duplicate its implementation.
+- ASK-61's `/kp-issue start <issue-key> --no-spec` contract.
 - Existing Kanpal issue read, assignment, and status operations.
 - Existing `kp-issue plan` worktree validation and host-runtime adapter.
-- `tests/test_issue_skills.py`, local skill directories, and `config.yaml` as sources for workflow and inventory assertions.
+- Repository workflow assertions and configured installed skill copies.
 
 ### Revalidation Triggers
-- A change to discovery path names or the explicit Path B/no-spec-needed result.
+- A change to the explicit Path B result or its discovery rationale contract.
 - A change to ASK-61's `--no-spec` command syntax or behavior.
-- A change to assignment/status contracts or the spec-backed approval/start gates.
-- A change to skill installation/copy conventions or the local skill inventory.
+- A change to assignment/status contracts or spec-backed approval gates.
+- A change to how workflow copies are installed or validated.
 
 ## Architecture
 
 ### Existing Architecture Analysis
-`kp-issue plan` is a documentation-defined workflow. It validates issue and worktree state, calls discovery to choose a planning path, applies approvals to spec-backed paths, and updates Kanpal status. ASK-61 extends `kp-issue start` with an explicit `--no-spec` mode while preserving its default approved-spec behavior. The repository tests assert workflow text contracts and inventory parity.
+`kp-issue plan` is a documentation-defined workflow. It validates issue and worktree state, runs discovery to choose a path, applies approvals to spec-backed paths, and updates Kanpal status. The current Path B branch verifies the direct no-spec handoff but terminates without asking whether to start. ASK-61 supplies the downstream no-spec start behavior. Repository tests assert workflow text contracts and copy consistency.
 
 ### Architecture Pattern & Boundary Map
-- **Selected pattern**: A distinct Path B branch in the existing plan workflow; no new runtime component or dependency.
-- **Domain boundary**: Plan owns discovery classification, status handoff, and reporting. Start owns execution and interpretation of `--no-spec`.
+- **Selected pattern**: Extend the existing Path B branch; no new runtime component or dependency.
+- **Domain boundary**: Plan owns discovery classification, status handoff, user decision, and reporting. Start owns implementation and interpretation of `--no-spec`.
 - **Existing patterns preserved**: Worktree validation, issue revalidation, assignment preservation, stop-on-error behavior, spec approvals, and the spec-backed start question.
-- **Integration prerequisite**: The implementation baseline must contain ASK-61's `--no-spec` support. If absent, the implementation must first make that completed dependency available; it must not silently claim the command is supported or reimplement start behavior within ASK-54.
+- **Dependency direction**: `kp-issue plan` may invoke the existing `kp-issue start --no-spec` workflow after explicit Yes. The start workflow does not depend on the planner.
+
+### Technology Stack
+
+| Layer | Choice / Version | Role in Feature | Notes |
+|-------|------------------|-----------------|-------|
+| Workflow | Markdown skill instructions | Define Path B decision and handoff | Existing repository pattern |
+| Issue state | Kanpal MCP | Read, assign, and verify status | Existing operations |
+| Host/runtime | Vendored host-runtime adapter | Validate and launch worktree agents | No adapter changes |
+| Validation | Python `unittest` | Assert workflow behavior and copy consistency | Existing contract tests |
 
 ## File Structure Plan
 
 ### Modified Files
-- `skills/kp-issue/commands/plan.md` — define explicit Path B handling, failure behavior, verified `todo` reporting, and the no-spec start command; preserve the spec-backed route.
-- `tests/test_issue_skills.py` — assert the no-spec command handoff, fail-closed discovery, spec-backed gates, and inventory parity.
-- `docs/skill-dependencies.md` — keep the skill inventory and configured-state documentation aligned with local directories and `config.yaml`.
-- Installed `.agents/skills/kp-issue/commands/plan.md` — synchronize with the repository workflow; the Pi-visible path remains the existing installed copy.
+- `skills/kp-issue/commands/plan.md` — add the post-verification Yes/No decision for Path B and preserve all other branch rules.
+- `tests/test_issue_skills.py` — cover the Path B prompt, affirmative invocation, negative and invalid outcomes, status gating, spec-backed behavior, and any repository-owned workflow mirrors.
+
+Changes stay within repository-maintained skill and test files. Global or user-installed skill directories are managed separately by `config.yaml` and are not implementation targets for this spec.
 
 ## System Flows
 
@@ -71,58 +79,78 @@ flowchart TD
     Discovery --> UnknownResult
     ExplicitPathB --> PreserveAssignment
     PreserveAssignment --> VerifyTodo
-    VerifyTodo --> ReportNoSpecCommand
+    VerifyTodo --> ReportAndAsk
+    ReportAndAsk --> ExplicitYes
+    ReportAndAsk --> OtherAnswer
+    ExplicitYes --> InvokeNoSpecStart
+    OtherAnswer --> LeaveForLater
     SpecPath --> GenerateAndApproveSpec
     GenerateAndApproveSpec --> VerifySpecAndTodo
     VerifySpecAndTodo --> AskSpecBackedStart
     UnknownResult --> StopWithoutStatusChange
 ```
 
-The Path B terminal report names `/kp-issue start <issue-key> --no-spec` and does not invoke it. The spec-backed route retains its existing explicit start question.
+The Path B prompt is available only after `todo` is verified. Only an explicit Yes invokes the supported no-spec start command. A decline, cancellation, missing answer, or unrecognized response leaves implementation for later.
 
 ## Requirements Traceability
 
 | Requirement | Summary | Components | Interfaces | Flows |
 |-------------|---------|------------|------------|-------|
-| 1.1–1.4 | Recognize explicit Path B, preserve other routes, fail closed, and report rationale | Plan Workflow | Discovery result | Path B / spec / unknown branches |
-| 2.1–2.4 | Preserve assignment, verify `todo`, report the no-spec command, and report failures truthfully | Plan Workflow | Kanpal issue operations; ASK-61 command contract | Direct handoff branch |
-| 3.1–3.3 | Preserve spec approvals and start question; assert both routes | Plan Workflow; Workflow Assertions | Spec metadata; user decision | Spec-backed branch |
-| 4.1–4.2 | Match inventory rows, headings, counts, and configured-state notes to repository sources | Workflow Assertions | `skills/` inventory; `config.yaml` | Inventory parity checks |
+| 1.1 | Recognize explicit Path B | Plan Workflow | Discovery result | Path B branch |
+| 1.2 | Preserve applicable behavior for other discovery paths | Plan Workflow | Discovery result | Spec branch |
+| 1.3 | Fail closed on missing, failed, or ambiguous discovery | Plan Workflow | Discovery result; Kanpal state | Unknown branch |
+| 1.4 | Report no-spec outcome and rationale | Plan Workflow | Planning report | Path B branch |
+| 2.1 | Preserve or establish assignment before transition | Plan Workflow | Kanpal assignment | Direct handoff branch |
+| 2.2 | Verify `todo` before the decision | Plan Workflow | Kanpal issue state | Direct handoff branch |
+| 2.3 | Ask whether to run the supported no-spec command | Plan Workflow | Structured user decision; ASK-61 command | Direct handoff branch |
+| 2.4 | Invoke only after explicit Yes | Plan Workflow | Structured user decision; `kp-issue start --no-spec` | Yes branch |
+| 2.5 | Do not invoke for any non-Yes response | Plan Workflow; Workflow Assertions | Structured user decision | Other-answer branch |
+| 2.6 | Report status failures truthfully and do not ask to start | Plan Workflow; Workflow Assertions | Kanpal issue state | Failure branch |
+| 3.1 | Preserve requirements, design, and tasks approval gates | Plan Workflow; Workflow Assertions | Spec metadata | Spec-backed branch |
+| 3.2 | Preserve the existing spec-backed start question | Plan Workflow; Workflow Assertions | Structured user decision | Spec-backed branch |
+| 3.3 | Assert both handoff routes and copies | Workflow Assertions | Canonical and installed workflows | Both branches |
+| 4.1 | Keep inventory rows and headings aligned | Workflow Assertions | `skills/` inventory | Inventory parity checks |
+| 4.2 | Keep counts and configured state aligned | Workflow Assertions | `skills/` inventory; `config.yaml` | Inventory parity checks |
 
 ## Components and Interfaces
 
 | Component | Domain/Layer | Intent | Requirements | Key Dependencies | Contracts |
-|-----------|--------------|--------|--------------|-----------------|-----------|
-| Plan Workflow | Issue planning | Route explicit Path B and spec-backed outcomes to distinct valid handoffs | 1, 2, 3 | Discovery result; Kanpal state; ASK-61 command contract | Workflow state |
-| Workflow Assertions | Regression checks | Cover outcome routing, failure safety, copy consistency, and inventory parity | 3, 4 | Canonical workflow and repository inventory | Test assertions |
+|-----------|--------------|--------|--------------|------------------|-----------|
+| Plan Workflow | Issue planning | Route outcomes and gate the Path B start decision | 1, 2, 3 | Discovery; Kanpal; ASK-61 command | State |
+| Workflow Assertions | Regression checks | Cover routing, handoff outcomes, copies, and inventory parity | 3, 4 | Canonical workflow and repository inventory | State |
 
 ### Plan Workflow
 - **Inbound**: Discovery result and verified issue/worktree state.
-- **Outbound**: Kanpal assignment/status operations and a final planning report.
-- **Path B postconditions**: The report includes the explicit Path B rationale, says no spec was created, confirms the issue is `todo`, and identifies `/kp-issue start <issue-key> --no-spec`; planning does not invoke start.
+- **Outbound**: Kanpal assignment/status operations; structured user decision; optional `kp-issue start <issue-key> --no-spec` invocation.
+- **Path B postconditions**: The report states no spec was created, includes the Path B rationale, and is issued only after `todo` verification. The prompt asks whether to start with `--no-spec`. Only explicit Yes invokes the command.
+- **Other responses**: No, Other, cancellation, no answer, tool failure, or unrecognized response do not invoke start; implementation remains available for later.
 - **Spec path postconditions**: Required files and approvals are verified before transition; the existing `/kp-issue start <issue-key>` question remains.
-- **Failure contract**: Missing, failed, ambiguous, unapproved, or unverifiable results stop with actual status and no completion claim.
+- **Failure contract**: Missing, failed, ambiguous, unapproved, or unverifiable results stop with actual status and no completion claim. A status failure prevents presenting the Path B start question.
 - **State**: No new persisted state.
 
 ### Workflow Assertions
-- Assert the Path B direct handoff includes the ASK-61 command and excludes automatic invocation.
-- Assert missing, failed, and ambiguous discovery cannot select Path B or advance status.
+- Assert the Path B prompt names the supported command and explicit Yes is the only invocation path.
+- Assert negative, cancelled, unanswered, failed, and unrecognized outcomes do not invoke start.
+- Assert missing, failed, or ambiguous discovery cannot select Path B or advance status.
 - Assert spec-backed approval and start-question behavior remains intact.
-- Assert workflow copies and dependency inventory documentation match repository sources.
+- Assert the canonical workflow and any repository-owned mirrors match; dependency inventory assertions remain aligned with repository sources.
 
 ## Error Handling
 
 | Failure | Required response |
 |---------|-------------------|
 | Discovery result absent, failed, or ambiguous | Stop; leave status unchanged; report unresolved discovery. |
-| ASK-61 `--no-spec` dependency is absent from the implementation baseline | Stop integration and report the missing dependency; do not claim the handoff command is available. |
+| ASK-61 `--no-spec` dependency absent from the implementation baseline | Stop; do not advertise or invoke an unsupported command. |
 | Assignment or status update fails | Stop; report the Kanpal error and current status. |
-| Final `todo` status cannot be verified | Do not claim handoff completion or start implementation. |
+| Final `todo` status cannot be verified | Do not ask to start or claim the handoff completed. |
+| User decision tool fails or returns no recognized Yes | Do not invoke start; leave implementation available for later. |
 | Spec files or approvals fail on a spec-backed path | Preserve stop-before-transition behavior. |
 
 ## Testing Strategy
-- Assert explicit Path B reports no spec, its rationale, verified direct handoff, and `/kp-issue start <issue-key> --no-spec`, without invoking start.
+- Assert explicit Path B reports no spec and rationale, then asks about `/kp-issue start <issue-key> --no-spec` only after `todo` verification.
+- Assert only explicit Yes invokes the no-spec start command.
+- Assert No, Other, cancellation, missing answer, tool failure, and unrecognized answers do not invoke start.
 - Assert absent, failed, or ambiguous discovery cannot select Path B or advance status.
-- Assert spec-backed paths retain requirements/design/tasks approval checks and the `/kp-issue start <issue-key>` decision.
-- Verify installed workflow copies match the canonical file.
+- Assert spec-backed paths retain requirements/design/tasks approval checks and the existing start question.
+- Verify any repository-owned workflow mirrors match the canonical file; do not modify global installed skill directories.
 - Verify dependency inventory rows, headings, counts, and configuration notes match `skills/` and `config.yaml`.
