@@ -223,6 +223,29 @@ class IssueSkillBehaviorTests(unittest.TestCase):
         self.assertIn("Worktree gate", text)
         self.assertIn("runtime", text)
 
+    def test_kp_issue_start_routes_omp_by_authenticated_runtime_and_preserves_other_routes(self) -> None:
+        text = (SKILLS / "kp-issue" / "commands" / "start.md").read_text()
+        self.assertIn('runtime.type == "custom"', text)
+        self.assertIn('runtime.name == "OMP"', text)
+        self.assertIn("kanpal_list_agent_runtimes", text)
+        self.assertIn("omp --auto-approve --goal", text)
+        self.assertIn("skip the managed-host Pi bootstrap", text)
+        self.assertIn("do not invoke `/goal`", text)
+        self.assertIn("exact `runtime_type` match in the returned registry", text)
+        self.assertIn("complete non-OMP custom runtime", text)
+        self.assertIn("identity cannot be verified", text)
+
+    def test_kp_issue_start_omp_goal_contains_mode_scope_and_worktree_contract(self) -> None:
+        text = (SKILLS / "kp-issue" / "commands" / "start.md").read_text()
+        self.assertIn("approved specification directory", text)
+        self.assertIn("ordered tasks", text)
+        self.assertIn("issue description, and acceptance criteria", text)
+        self.assertIn("issue key", text)
+        self.assertIn("existing linked issue worktree", text)
+        self.assertIn("configured OMP executable", text)
+        self.assertIn("launch fails", text)
+        self.assertIn("do not claim implementation started", text)
+
     def test_kp_issue_start_direct_handoff_and_evidence_contract(self) -> None:
         text = (SKILLS / "kp-issue" / "commands" / "start.md").read_text()
         self.assertIn("without requiring a Kiro specification", text)
