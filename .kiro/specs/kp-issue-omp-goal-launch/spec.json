@@ -1,0 +1,22 @@
+{
+  "feature_name": "kp-issue-omp-goal-launch",
+  "created_at": "2027-01-01T10:58:19Z",
+  "updated_at": "2027-01-01T15:40:43Z",
+  "language": "en",
+  "phase": "tasks-generated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true
+    },
+    "design": {
+      "generated": true,
+      "approved": true
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true
+    }
+  },
+  "ready_for_implementation": false
+}
