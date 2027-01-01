@@ -20,6 +20,7 @@ The change stays within the issue start workflow and its corresponding contract 
 ### This Spec Owns
 - Coding-agent runtime selection before the start workflow's managed-host agent bootstrap.
 - OMP goal construction and launch from the existing issue worktree, bypassing host-managed Pi startup for OMP.
+- Tern-hosted Pi sessions continue inline through the existing worktree gate and selected handoff; the unsupported Tern agent-start operation is not invoked.
 - Contract checks for the OMP and non-OMP paths.
 
 ### Out of Boundary
@@ -39,6 +40,7 @@ The change stays within the issue start workflow and its corresponding contract 
 - A change to the Kanpal current-agent runtime configuration or built-in runtime registry contract.
 - A change to OMP's `--goal` or `--auto-approve` CLI behavior.
 - A change to the issue worktree gate or the spec-backed/no-spec handoff contract.
+- A change that adds Tern host agent-start support; revalidate whether the inline Pi route should remain selected.
 
 ## Architecture
 
@@ -61,7 +63,7 @@ flowchart TD
     IsOmp -->|No| Existing[Use existing managed host and handoff path]
 ```
 
-**Existing patterns preserved:** Issue lookup, self-assignment, status transition, worktree enforcement, issue comment, validation, commit, and non-OMP managed-host launch behavior remain owned by `start` and the host adapter as they are today.
+**Existing patterns preserved:** Issue lookup, self-assignment, status transition, worktree enforcement, issue comment, validation, commit, and non-OMP handoffs remain owned by `start`. Herdr TUI and Desktop keep managed Pi startup. Tern-hosted Pi sessions use the existing worktree gate and handoff in the current Pi session because Tern's adapter refuses `agent-start`.
 
 ### Technology Stack
 
@@ -88,7 +90,7 @@ No shared host adapter file changes are planned.
 4. If runtime identity is unavailable, malformed, unregistered, or cannot be checked because the runtime registry call fails, it stops before assignment, status mutation, or agent startup.
 5. It assigns the issue if needed and applies the existing `todo` to `in-progress` transition.
 6. For the OMP identity, it skips managed-host Pi startup, passes the existing worktree gate, builds a goal containing the issue key, mode-specific approved scope, and worktree constraint, then runs the configured OMP executable with `--auto-approve --goal "<precise goal>"` from the issue worktree.
-7. For a known non-OMP runtime, it continues through the current managed-host and spec-backed or direct handoff, including current host-managed Pi launch behavior.
+7. For a known non-OMP runtime, `herdr-tui` and `herdr-desktop` retain the managed Pi bootstrap. `outside` and `tern` continue inline through the existing worktree gate and selected spec-backed or no-spec handoff; Tern does not invoke the unsupported host `agent-start` operation.
 8. OMP goal completion continues through the existing validation, local commit, and `in-review` requirements.
 
 If current-agent identity cannot be read, its runtime configuration is malformed, or a built-in runtime type is missing from or cannot be verified against Kanpal's registry, the workflow must not infer OMP from the host or executable and must stop before assignment, status mutation, or selecting an implementation agent. If the OMP executable is unavailable or the launch fails, it reports the failure and does not claim implementation started or apply another status transition. Since the existing status transition occurs before launch, the issue remains `in-progress`; the workflow does not attempt a rollback.
@@ -101,6 +103,7 @@ If current-agent identity cannot be read, its runtime configuration is malformed
 | 1.2 | Other supported runtimes retain current behavior | Start Runtime Branch | Kanpal runtime registry and existing Kiro, `/goal`, and host paths | 3, 7 |
 | 1.3 | Unreliable identity does not select OMP | Start Runtime Branch | `kanpal_get_me`, `kanpal_list_agent_runtimes` | 2–4 |
 | 1.4 | Launch failures are reported | OMP Goal Builder and Launch | Configured OMP command result | 6 |
+| 1.5 | Pi under Tern continues inline through the issue worktree | Start Runtime Branch | Authenticated runtime and host adapter worktree lookup | 7 |
 | 2.1 | Goal includes key, mode, and implementation scope | OMP Goal Builder | Issue details and approved spec/task paths | 6 |
 | 2.2 | Goal preserves isolated worktree constraint | Worktree Gate and OMP Goal Builder | Existing worktree path and branch gate | 1, 6 |
 | 2.3 | Missing mode/scope stops incomplete launch | OMP Goal Builder | Start mode and approved scope | 6 |
@@ -112,15 +115,16 @@ If current-agent identity cannot be read, its runtime configuration is malformed
 
 | Component | Domain/Layer | Intent | Req Coverage | Key Dependencies (P0/P1) | Contracts |
 |-----------|--------------|--------|--------------|--------------------------|-----------|
-| Start Runtime Branch | Workflow | Selects OMP versus existing handoff before host bootstrap | 1.1–1.3 | Current agent and runtime registry (P0) | State |
+| Start Runtime Branch | Workflow | Selects OMP versus existing handoff before host bootstrap | 1.1–1.3, 1.5 | Current agent, runtime registry, and host adapter (P0) | State |
 | OMP Goal Builder and Launch | Workflow/CLI | Builds and launches the complete issue-specific goal | 1.4, 2.1–2.3 | Issue data and worktree gate (P0), OMP CLI (P0) | Service |
-| Issue Skill Contract Tests | Validation | Protects OMP and existing runtime behavior | 3.1–3.3 | Start workflow (P1) | — |
+| Issue Skill Contract Tests | Validation | Protects OMP and existing runtime behavior | 1.5, 3.1–3.3 | Start workflow (P1) | — |
 
 ### Start Runtime Branch
 - Always reads the authenticated agent once after issue/worktree lookup and before assignment, status transition, or host agent startup; reuse its agent ID for self-assignment when needed.
 - Selects OMP only for `runtime.type == "custom"` and exact `runtime.name == "OMP"`.
 - Recognizes built-in types from `kanpal_list_agent_runtimes` and requires non-OMP custom identities to have a configured name and command.
 - Does not use host-runtime values or `command -v omp` as identity.
+- For a verified Pi runtime under Tern, keeps the current session, uses Tern's worktree lookup and the existing worktree gate, and never invokes Tern's unsupported `agent-start` operation.
 
 ### OMP Goal Builder and Launch
 - Uses existing issue details and selected mode rather than reconstructing missing issue scope.
@@ -149,11 +153,12 @@ If current-agent identity cannot be read, its runtime configuration is malformed
 - Verify built-in runtime identities against Kanpal's runtime registry and stop when the identity is missing, malformed, or unregistered.
 - Verify the goal contract includes issue key, selected spec/no-spec context, implementation scope, isolated worktree requirement, TDD, required skill validation, and command/result evidence reporting.
 - Verify non-OMP spec-backed, direct `/goal`, and managed-host launch instructions remain present.
+- Verify Pi under Tern continues in the current session through the existing worktree gate and selected spec-backed or no-spec handoff without invoking host `agent-start`.
 - Verify identity uncertainty and missing goal scope stop before launch; do not select OMP by host identity or executable availability.
 - Verify an unavailable OMP executable or failed launch is reported without a success claim, while the issue remains `in-progress` under the existing pre-launch status transition.
 
 ### Technical Integration Smoke Checks
 - From an OMP session outside the issue worktree, confirm `kanpal_get_me` reports a custom runtime named `OMP`, managed-host Pi startup is skipped, and the configured command starts from the ASK issue worktree.
-- In a Pi session outside the issue worktree, confirm the current managed-host launch and implementation handoff remain selected.
+- In a Pi session outside the issue worktree, confirm the authenticated `pi` runtime and Tern host, resolve the exact issue worktree, and confirm the current Pi session continues through the selected spec-backed or no-spec handoff without a separate agent launch.
 - These are technical integration checks of runtime and worktree contracts, not user acceptance testing.
 

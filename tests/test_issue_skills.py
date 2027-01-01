@@ -306,6 +306,17 @@ class IssueSkillBehaviorTests(unittest.TestCase):
         self.assertIn("verification result", text)
         self.assertIn("do not describe the work as successfully verified", text)
 
+    def test_kp_issue_start_routes_pi_inline_under_tern_host(self) -> None:
+        text = (SKILLS / "kp-issue" / "commands" / "start.md").read_text()
+        runtime_step = text.split("7. If the Worktree gate", 1)[1].split("\n8. Run the Worktree gate", 1)[0]
+
+        self.assertIn("verified `pi` runtime under Tern", runtime_step)
+        self.assertIn("continue in the current Pi session", runtime_step)
+        self.assertIn("existing worktree gate", runtime_step)
+        self.assertIn("Do not invoke `agent-start`", runtime_step)
+        self.assertIn("spec-backed `/kiro-impl` handoff", runtime_step)
+        self.assertIn("direct `/goal` handoff", runtime_step)
+
     def test_kp_issue_start_routes_registered_builtins_and_other_custom_runtimes(self) -> None:
         text = (SKILLS / "kp-issue" / "commands" / "start.md").read_text()
         non_omp_step = text.split("For a verified non-OMP runtime", 1)[1].split("Run the Worktree gate", 1)[0]

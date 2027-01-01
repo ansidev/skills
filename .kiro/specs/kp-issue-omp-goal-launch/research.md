@@ -33,6 +33,7 @@
   - The workflow diagram and dependency guide also describe `/goal` as the only direct-mode launch prerequisite.
   - The repository favors self-contained command workflows with Python contract tests and no new dependencies.
   - The current start workflow transitions a `todo` issue to `in-progress` before the implementation handoff; a launch failure therefore occurs after that transition.
+  - Tern detection and worktree lookup succeed, but the host adapter returns `RUNTIME_UNSUPPORTED` for `agent-start`; a Pi session under Tern can continue inline after entering the exact issue worktree.
 - **Implications**: Keep the implementation deliverables to the executable start workflow and its focused contract tests. The supplemental workflow diagram and dependency overview are adjacent documentation and are outside this issue's execution boundary. On an OMP launch failure, report failure without claiming implementation started and preserve the existing `in-progress` status rather than attempting a rollback.
 
 ## Architecture Pattern Evaluation

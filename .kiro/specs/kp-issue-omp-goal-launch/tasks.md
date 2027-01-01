@@ -50,11 +50,11 @@
   - _Depends: 4, 5_
   - _Requirements: 1.4, 2.1, 2.2, 2.3, 3.3_
 
-- [ ] 7. Complete OMP/Pi launch integration checks across runtime and goal boundaries
-  - From an OMP session outside the issue worktree, verify `runtime.type == "custom"`, exact `runtime.name == "OMP"`, configured command availability, managed Pi bootstrap bypass, and goal launch from the ASK issue worktree.
-  - From a Pi session outside the issue worktree, verify the current managed-host launch and implementation handoff remain selected.
-  - Record each session's observed identity, launch route, working directory, and result in the task completion report.
-  - Observable completion: technical integration evidence shows both OMP and Pi sessions select and launch from the intended worktree/path.
+- [x] 7. Implement and verify Tern inline Pi handoff
+  - In a Pi session hosted by Tern and running outside the issue worktree, verify the authenticated `pi` runtime and exact `ASK-63` worktree lookup; continue in the same Pi session through the worktree gate without invoking the unsupported Tern `agent-start` operation.
+  - Preserve the selected handoff after entering the issue worktree: approved spec-backed mode uses `kiro-impl`; direct mode uses `/goal`.
+  - Keep the OMP smoke check: verify the authenticated custom OMP runtime and configured `omp --auto-approve --goal` command starts from the ASK-63 worktree without managed Pi bootstrap.
+  - Observable completion: both runtime sessions report identity, host route, exact issue worktree, selected handoff, and observed result; the Pi/Tern route creates no second agent.
   - _Boundary: Integration of Start Runtime Branch and OMP Goal Builder and Launch_
   - _Depends: 1, 2, 3, 4, 5, 6_
-  - _Requirements: 1.1, 1.2, 2.2_
+  - _Requirements: 1.1, 1.2, 1.5, 2.2_

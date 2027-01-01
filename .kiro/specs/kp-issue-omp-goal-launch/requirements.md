@@ -18,6 +18,7 @@ Issue implementers using the omp coding-agent runtime need the `kp-issue start` 
 1.2 When `kp-issue start` is running under another supported coding-agent runtime, the workflow shall preserve that runtime's existing implementation launch behavior.
 1.3 When the workflow cannot reliably identify the coding-agent runtime, it shall not select the omp launch path based only on host UI identity or the presence of an `omp` executable.
 1.4 When a selected runtime's implementation launch fails, the workflow shall report the launch failure and shall not report that implementation started successfully.
+1.5 When `kp-issue start` is invoked from a Pi session under the Tern host and not already inside the issue worktree, the workflow shall continue in that same session, enter the existing issue worktree, and use the selected spec-backed or no-spec handoff without launching a separate Pi agent.
 
 ### Requirement 2: Complete issue-specific goal
 **Objective:** As an implementation agent, I want the omp goal to carry the issue's approved scope and work context, so that implementation starts with enough information to complete the requested work.
