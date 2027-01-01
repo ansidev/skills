@@ -34,7 +34,7 @@
   - _Depends: 1, 2_
   - _Requirements: 1.1, 1.2, 1.3, 3.1, 3.2_
 
-- [ ] 5. (P) Launch the validated OMP goal and report failures
+- [x] 5. (P) Launch the validated OMP goal and report failures
   - Run the configured OMP command with `--auto-approve --goal` from the verified issue worktree after the existing worktree gate.
   - If the command is unavailable or launch fails, report the failure, make no success claim, and leave the issue `in-progress` under the existing pre-launch transition without rollback.
   - Observable completion: valid goals launch from the issue worktree; unavailable command and process failure are reported accurately with existing issue status retained.
