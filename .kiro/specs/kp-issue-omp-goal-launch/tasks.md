@@ -9,7 +9,7 @@
   - _Boundary: Start Runtime Branch_
   - _Requirements: 1.3_
 
-- [ ] 2. Route OMP and known non-OMP runtimes
+- [x] 2. Route OMP and known non-OMP runtimes
   - Select OMP only for `runtime.type == "custom"`, exact `runtime.name == "OMP"`, and a configured command; skip managed-host Pi startup for OMP.
   - Preserve existing handoff behavior for registry-listed built-ins and complete non-OMP custom runtimes. Do not infer OMP from host UI identity or executable presence.
   - Observable completion: verified OMP, built-in, and other custom runtime identities reach the intended OMP or existing handoff branch before host Pi bootstrap.
