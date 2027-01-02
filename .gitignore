@@ -8,3 +8,8 @@ tests/stubs/*.log
 
 # Python cache
 __pycache__/
+.pi/.goals-pool-snapshot.json
+.pi/goals/archived
+.pi/goals/drafts
+.pi/goals/.goal-ledger-checkpoint.json
+.pi/goals/goal_events.jsonl
