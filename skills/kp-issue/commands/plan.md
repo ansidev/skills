@@ -50,22 +50,7 @@ Use only the runtime adapter at `<skill-directory>/lib/host-runtime`:
 6. Verify both worktree conditions before continuing:
    - `git -C <worktree_path> rev-parse --git-dir` differs from `git -C <worktree_path> rev-parse --git-common-dir`.
    - `git -C <worktree_path> branch --show-current` equals `<issue-key>`.
-7. Synchronize the CodeGraph index from the new worktree before continuing. Run the function in the verified `worktree_path` and preserve the command's exit status:
-
-   ```bash
-   cd "<worktree_path>" && zsh -c '
-   function codegraph-sync() {
-     if [[ ! -d .codegraph ]]; then
-       codegraph init || return $?
-     fi
-     codegraph index
-   }
-
-   codegraph-sync
-   '
-   ```
-
-   If `cd` into the worktree, `codegraph init`, or `codegraph index` fails, stop and report the failed command, its exit status, and the worktree path. Do not launch the planning agent.
+7. Synchronize the CodeGraph index from the new worktree before continuing by running `sh <skill-directory>/scripts/codegraph-sync.sh "<worktree_path>"`. Preserve the script's exit status. If it fails, stop and report the failed command, its exit status, and the worktree path. Do not launch the planning agent.
 8. Register the verified worktree and its human-managed subdirectories with zoxide, including when reusing a worktree after an interrupted attempt:
 
    ```bash

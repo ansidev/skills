@@ -28,8 +28,10 @@ flowchart TD
     subgraph Plan[ plan: approve spec or hand off direct implementation ]
       P --> P1[Fetch issue; require backlog; resolve repo and base]
       P1 --> P2[Find or create exact issue-key linked worktree via adapter]
-      P2 --> P2A[Verify linked worktree and exact branch; import with zx-import]
-      P2A --> P3{Planning context}
+      P2 --> P2A[Verify linked worktree and exact branch]
+      P2A --> P2B[Run codegraph-sync.sh from the issue worktree]
+      P2B --> P2C[Import worktree with zx-import]
+      P2C --> P3{Planning context}
       P3 -- Error --> PX[Stop; preserve issue status]
       P3 -- Current --> P5[Revalidate issue and worktree]
       P3 -- External managed --> P4[Launch fresh planning agent in worktree]
@@ -147,3 +149,25 @@ flowchart TD
 | `rename` | Renames an existing issue's local artifacts and tracked references. | New Kanpal issue and old artifacts must verify; destination conflicts or ambiguous spec ownership stop before mutation. |
 
 All host lifecycle operations go through the skill's bundled `lib/host-runtime` adapter. An `unknown` runtime is a stop condition. Planning imports the verified worktree with `scripts/zx-import.sh`; finish treats an already terminal issue as verification-only, and rename uses the adapter's rename operation exactly once after read-only pre-flight passes.
+
+## CodeGraph sync
+
+Planning runs `scripts/codegraph-sync.sh <worktree-path>` after verifying the issue worktree and before importing it with `scripts/zx-import.sh`. If status reports CodeGraph uninitialized, the script runs `codegraph init` and exits successfully when init succeeds; it does not index because init has already produced an up-to-date index. If CodeGraph was already initialized, the script runs `codegraph index`.
+
+```mermaid
+flowchart TD
+    A[Run codegraph-sync.sh with worktree path] --> B{One path argument?}
+    B -- No --> X1[Report usage error; stop]
+    B -- Yes --> C[Change directory to worktree]
+    C -- Failed --> X2[Report cd failure and exit status; stop]
+    C -- Succeeded --> D[Run codegraph status --json]
+    D -- Failed --> X3[Report status command failure; stop]
+    D -- Succeeded --> E{JSON has boolean initialized?}
+    E -- No --> X4[Report invalid status; stop]
+    E -- Yes, true --> I[Run codegraph index]
+    E -- Yes, false --> F[Run codegraph init]
+    F -- Failed --> X5[Report init failure; stop]
+    F -- Succeeded --> Z[Sync complete; skip index]
+    I -- Failed --> X8[Report index failure and exit status]
+    I -- Succeeded --> Z[Sync complete]
+```
