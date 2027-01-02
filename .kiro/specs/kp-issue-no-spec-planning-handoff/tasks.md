@@ -45,7 +45,7 @@
   - _Boundary: Plan Workflow, Workflow Assertions_
   - _Depends: 1.1, 1.2_
   - _Requirements: 2.2, 2.3, 2.6_
-- [ ] 4.2 Integrate explicit-Yes routing with response regression tests
+- [x] 4.2 Integrate explicit-Yes routing with response regression tests
   - First add assertions that fail until the response policy is explicit, covering No, Other, cancellation, no answer, tool failure, and unrecognized answers as no-start outcomes.
   - Then invoke `/kp-issue start <issue-key> --no-spec` only after recognized explicit Yes; leave implementation available for later after every other response.
   - Observable completion: the assertions pass, and only recognized explicit Yes invokes the no-spec start command.
