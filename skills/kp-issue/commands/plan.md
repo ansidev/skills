@@ -27,7 +27,7 @@ Every confirmation gate in this workflow — discovery direction, an unknown pla
 6. Preserve an existing assignee. If the issue is unassigned, self-assign before attempting the `todo` transition. Resolve the current agent with `kanpal_get_me`; do not ask the user to choose an assignee.
 7. For spec-backed paths, do not move the issue to `todo` until the user has approved the discovery direction and the requirements, design, and tasks, and verification confirms all required files and approval metadata. For explicit Path B, follow the separate no-spec-needed handoff below.
 8. Stop without advancing status when a clarification, user approval, generation, review gate, verification, or Kanpal operation fails. Report the exact blocker and the existing issue status.
-9. Do not start implementation or invoke `kp-issue start` until a spec-backed issue is verified in `todo` and the user explicitly selects Yes in the final question. The Path B handoff reports direct implementation and does not invoke or ask to invoke `kp-issue start`.
+9. Do not start implementation or invoke `kp-issue start` until a spec-backed issue is verified in `todo` and the user explicitly selects Yes in the final question. For Path B, ask about `/kp-issue start <issue-key> --no-spec` only after the no-spec handoff is reported and final `todo` status is verified.
 
 ## Workflow
 
@@ -127,7 +127,7 @@ This path applies only when discovery explicitly identifies Path B and states th
 - Preserve the existing assignee. If the issue is unassigned, self-assign before the status transition using the current agent resolved through `kanpal_get_me`.
 - In the final planning report, identify the explicit Path B result, state that no specification was created, include the discovery rationale, label the outcome as a direct implementation handoff, and state the verified final issue status.
 - If discovery is missing, fails, or does not explicitly state that no spec is needed, stop without advancing issue status and report the actual issue status.
-- After the Path B issue is verified in `todo`, finish with the direct implementation handoff report. Do NOT ask whether to invoke `kp-issue start` or invoke it for this path.
+- After the Path B issue is verified in `todo`, report the direct implementation handoff with the no-spec outcome and discovery rationale before asking the start question.
 
 ### 6. Generate and get approval for the specification
 
@@ -162,7 +162,7 @@ Use fresh filesystem/Git and issue-state evidence. If any applicable check fails
 2. Call `kanpal_update_issue` with `{"id":"<issue-id>","status":"todo"}`. If Kanpal rejects the transition, diagnose the returned constraint (for example, assignment), address only that constraint, then retry once with fresh state. Do not repeat an unchanged failing request.
 3. Call `kanpal_get_issue` again to verify the final status is `todo`.
 4. Report a concise completion summary with the issue key, final status, issue worktree/branch, and the applicable handoff evidence. For spec-backed paths, include every generated spec path and approvals verified. For Path B, include the no-spec discovery rationale and label the result as a direct implementation handoff. If status verification fails, state that the issue was not verified as `todo` and show its actual status.
-5. For Path B, stop after the verified direct implementation handoff report; do not ask or invoke `kp-issue start`.
+5. For Path B, only after the no-spec handoff report and successful final `todo` verification, ask with the agent's `ask_user_question` tool as one multiple-choice question: “Do you want to run `/kp-issue start <issue-key> --no-spec`?” Put **Yes** first with a description beginning `Recommended:` and explaining that the verified no-spec handoff is ready for implementation; include **No** and `Other` for user-provided input. Do not ask this question if the transition or final status verification fails.
 6. For spec-backed paths only, after `todo` is verified, ask with the agent's `ask_user_question` tool as one multiple-choice question: “Do you want to proceed with `/kp-issue start <issue-key>`?” Put **Yes** first with a description beginning `Recommended:` and explaining that implementation can begin now that the specification is verified; include **No** to leave implementation for later and `Other` for user-provided input. Only an explicit recognized **Yes** answer invokes `kp-issue start <issue-key>`. No, Other, cancellation, no answer, tool failure, or an unrecognized answer does not start implementation and leaves it available for later.
 
    If the question is cancelled, unanswered, or the tool is unavailable, do not invoke `kp-issue start`; report that the user can run it manually later.

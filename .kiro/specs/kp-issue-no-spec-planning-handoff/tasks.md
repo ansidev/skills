@@ -37,38 +37,34 @@
   - _Boundary: Workflow Assertions_
   - _Requirements: 4.1, 4.2_
 
-- [ ] 4. Add the opt-in start choice to Path B
-- [ ] 4.1 Present the Path B start choice after successful status verification
-  - After the no-spec outcome is reported and todo is verified, ask whether to run `/kp-issue start <issue-key> --no-spec`.
-  - Do not present the choice when transition or status verification fails.
-  - Observable completion: the question appears only after rationale reporting and verified todo.
-  - _Boundary: Plan Workflow_
+- [ ] 4. Add and verify the Path B start choice
+- [x] 4.1 Integrate the post-todo Path B choice with its workflow regression test
+  - First update or add assertions that fail while the Path B question is absent: the no-spec rationale report and final `todo` verification precede the question, and transition or final-status failure means no question.
+  - Then add one structured `ask_user_question` question for `/kp-issue start <issue-key> --no-spec`, with Yes first and `Recommended:`, plus No and Other.
+  - Observable completion: the assertions pass, and the question appears only after the successful Path B handoff postconditions.
+  - _Boundary: Plan Workflow, Workflow Assertions_
   - _Depends: 1.1, 1.2_
-  - _Blocked: The required full-test baseline fails before implementation: one unrelated `kp-issue finish` assertion expects an obsolete contract; dependency-inventory parity fails because the document has unresolved merge markers and configured installed counts do not match. The completed inventory task therefore does not match current evidence. Resolve these baseline failures and revalidate the approved task plan before continuing._
   - _Requirements: 2.2, 2.3, 2.6_
-- [ ] 4.2 Route Path B responses through the explicit-Yes contract
-  - Invoke `/kp-issue start <issue-key> --no-spec` only after recognized explicit Yes.
-  - Route No, Other, cancellation, no answer, tool failure, and unrecognized answers to outcomes that do not invoke start.
-  - Observable completion: only explicit Yes invokes the no-spec start command; every other response leaves implementation for later.
-  - _Boundary: Plan Workflow_
+- [ ] 4.2 Integrate explicit-Yes routing with response regression tests
+  - First add assertions that fail until the response policy is explicit, covering No, Other, cancellation, no answer, tool failure, and unrecognized answers as no-start outcomes.
+  - Then invoke `/kp-issue start <issue-key> --no-spec` only after recognized explicit Yes; leave implementation available for later after every other response.
+  - Observable completion: the assertions pass, and only recognized explicit Yes invokes the no-spec start command.
+  - _Boundary: Plan Workflow, Workflow Assertions_
   - _Depends: 4.1_
-  - _Blocked: Prerequisite 4.1 is blocked because the required full-test baseline fails before implementation; resolve the baseline suite failures and revalidate before continuing._
   - _Requirements: 2.4, 2.5_
 
-- [ ] 5. Validate the updated workflow contracts
-- [ ] 5.1 Assert Path B gating and preservation of all spec-backed discovery paths
-  - Assert the prompt appears only after verified todo, explicit Yes is the sole invocation path, and all other responses do not invoke start.
-  - Assert the applicable existing behavior remains in place for Paths A, C, D, and E, including spec approval gates and the existing start question.
+- [ ] 5. Preserve and verify adjacent planning routes
+- [ ] 5.1 Assert retained planning behavior for Paths A, C, D, and E and fail-closed outcomes
+  - Assert Paths A, C, D, and E retain their applicable spec-based planning behavior: Path A updates its existing specification without creating a duplicate; Paths C, D, and E follow their applicable discovery-defined specification generation and approval flow.
+  - Assert approved requirements, design, and tasks still precede the applicable spec-backed `todo` transition and the existing `/kp-issue start <issue-key>` prompt for all four paths.
   - Assert missing, failed, or ambiguous discovery and status failures do not prompt or invoke start.
-  - Observable completion: contract assertions cover every Path B response, failure gating, and unchanged spec-backed behavior for Paths A, C, D, and E.
+  - Observable completion: assertions explicitly cover retained spec-based behavior for Paths A, C, D, and E, plus the named failure outcomes.
   - _Boundary: Workflow Assertions_
   - _Depends: 4.1, 4.2_
-  - _Blocked: Prerequisites 4.1 and 4.2 are blocked because the required full-test baseline fails before implementation; resolve the baseline suite failures and revalidate before continuing._
-  - _Requirements: 1.2, 1.3, 2.2, 2.3, 2.4, 2.5, 2.6, 3.1, 3.2_
+  - _Requirements: 1.2, 1.3, 2.6, 3.1, 3.2_
 - [ ] 5.2 Verify repository-owned workflow mirror parity
-  - Check the canonical workflow and repository-owned mirrors for matching handoff behavior; do not edit global installed skill directories.
-  - Observable completion: every repository-owned mirror present in scope matches the canonical Path B and spec-backed behavior.
+  - Check the canonical workflow and repository-owned mirrors for matching Path B and spec-backed behavior; do not edit global installed skill directories.
+  - Observable completion: each repository-owned copy matches, or the repository evidence confirms the canonical workflow is the only in-scope copy.
   - _Boundary: Workflow Assertions_
-  - _Depends: 4.1, 4.2_
-  - _Blocked: Prerequisites 4.1 and 4.2 are blocked because the required full-test baseline fails before implementation; resolve the baseline suite failures and revalidate before continuing._
+  - _Depends: 5.1_
   - _Requirements: 3.3_
