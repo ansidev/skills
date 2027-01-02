@@ -15,7 +15,7 @@ Agents planning issues through `kp-issue plan` need a clear completion path when
 
 #### Acceptance Criteria
 1. When discovery explicitly returns Path B and states that no specification is needed, the `kp-issue plan` workflow shall select the no-spec planning path.
-2. When discovery returns Path A, C, D, or E, the `kp-issue plan` workflow shall continue to use the applicable existing spec-based planning behavior.
+2. When discovery returns Path A, C, D, or E, the `kp-issue plan` workflow shall retain the applicable existing spec-based planning behavior for that path: generate or update the required specification(s), require approved requirements, design, and tasks before moving the issue to `todo`, and preserve the existing spec-backed prompt to proceed with `/kp-issue start <issue-key>` after `todo` is verified. Path A shall update its existing specification without creating a duplicate; Paths C, D, and E shall follow their applicable discovery-defined specification generation and approval flow.
 3. If discovery is missing, fails, or does not explicitly identify a no-spec-needed result, the `kp-issue plan` workflow shall stop without treating the result as Path B or advancing the issue status.
 4. When the no-spec planning path is selected, the workflow shall report that no specification was created and include the discovery rationale in its planning result.
 

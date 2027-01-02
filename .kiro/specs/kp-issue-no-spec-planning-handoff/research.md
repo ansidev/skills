@@ -21,6 +21,12 @@
 - **Findings**: Skills are self-contained Markdown packages; `config.yaml` is canonical for managed installation state; Python unit tests assert workflow contracts and inventory parity. Repository instructions keep skill changes within repository-owned skill paths and configuration.
 - **Implications**: Update the canonical workflow and focused contract assertions, synchronizing repository-owned mirrors if any. Do not edit global installed skill directories. No runtime adapter or dependency changes are needed.
 
+### Repository-owned workflow visualization
+- **Context**: Task 5.2's mirror inventory found a tracked Mermaid overview that still says Path B must not invoke `start`.
+- **Sources Consulted**: `docs/skills/kp-issue/workflow.md`; `skills/kp-issue/commands/plan.md`; repository `AGENTS.md`; requirements 1.2 and 3.3.
+- **Findings**: The overview is a repository-owned workflow visualization, not a second command file, but its Path B outcome contradicts the approved post-`todo` Yes/No/Other choice. No global installed copy is in scope.
+- **Implications**: Add the overview to the design's file plan and synchronize it with the canonical planner; assert the decision and explicit-Yes-only invocation in repository tests.
+
 ## Architecture Pattern Evaluation
 
 | Option | Description | Strengths | Risks / Limitations | Notes |
@@ -56,4 +62,4 @@
 - The existing spec-backed prompt could be changed inadvertently — preserve and assert that route separately.
 
 ## References
-- Repository files consulted: `skills/kp-issue/commands/plan.md`, `skills/kp-issue/commands/start.md`, `tests/test_issue_skills.py`, `config.yaml`, `.kiro/steering/tech.md`, `.kiro/steering/structure.md`.
+- Repository files consulted: `skills/kp-issue/commands/plan.md`, `skills/kp-issue/commands/start.md`, `docs/skills/kp-issue/workflow.md`, `tests/test_issue_skills.py`, `config.yaml`, `.kiro/steering/tech.md`, `.kiro/steering/structure.md`.

@@ -1,0 +1,17 @@
+{
+  "captured_at": "2027-01-02T14:06:47Z",
+  "source_tools": ["kanpal_get_issue", "kanpal_get_issue_status_history"],
+  "issue": {
+    "id": "01a2d0cd-5f06-781e-a4d9-8bddc3f591fc",
+    "key": "ASK-65",
+    "title": "Offer kp-issue start after planning concludes no specification is needed",
+    "status": "in-review",
+    "updated_at": "2027-01-02T13:16:47Z",
+    "assignee": "Pi"
+  },
+  "latest_status_history": {
+    "from_status": "in-progress",
+    "to_status": "in-review",
+    "changed_at": "2027-01-02T13:16:47Z"
+  }
+}

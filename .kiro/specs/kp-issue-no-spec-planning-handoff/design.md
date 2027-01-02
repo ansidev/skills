@@ -23,6 +23,7 @@ This change extends the existing no-spec Path B handoff in `kp-issue plan`. Afte
 - The structured start decision after verified `todo` status.
 - The Yes invocation behavior and no-start behavior for all other responses.
 - Regression assertions for Path B, failure safety, and the spec-backed route.
+- Synchronization of repository-owned workflow visualizations that describe these routes.
 
 ### Out of Boundary
 - The implementation and argument contract of `kp-issue start`; ASK-61 owns its `--no-spec` mode.
@@ -45,11 +46,11 @@ This change extends the existing no-spec Path B handoff in `kp-issue plan`. Afte
 ## Architecture
 
 ### Existing Architecture Analysis
-`kp-issue plan` is a documentation-defined workflow. It validates issue and worktree state, runs discovery to choose a path, applies approvals to spec-backed paths, and updates Kanpal status. The current Path B branch verifies the direct no-spec handoff but terminates without asking whether to start. ASK-61 supplies the downstream no-spec start behavior. Repository tests assert workflow text contracts and copy consistency.
+`kp-issue plan` is a documentation-defined workflow. It validates issue and worktree state, runs discovery to choose a path, applies approvals to spec-backed paths, and updates Kanpal status. Before this spec, Path B verified and reported the direct no-spec handoff but terminated without asking whether to start. This spec adds the explicit start choice and aligns repository-owned workflow documentation. ASK-61 supplies the downstream no-spec start behavior. Repository tests assert workflow text contracts and copy consistency.
 
 ### Architecture Pattern & Boundary Map
 - **Selected pattern**: Extend the existing Path B branch; no new runtime component or dependency.
-- **Domain boundary**: Plan owns discovery classification, status handoff, user decision, and reporting. Start owns implementation and interpretation of `--no-spec`.
+- **Domain boundary**: Plan owns discovery classification, status handoff, user decision, and reporting. Start owns implementation and interpretation of `--no-spec`. Repository-owned workflow visualizations summarize Plan's routes and must stay aligned without changing runtime ownership.
 - **Existing patterns preserved**: Worktree validation, issue revalidation, assignment preservation, stop-on-error behavior, spec approvals, and the spec-backed start question.
 - **Dependency direction**: `kp-issue plan` may invoke the existing `kp-issue start --no-spec` workflow after explicit Yes. The start workflow does not depend on the planner.
 
@@ -66,9 +67,10 @@ This change extends the existing no-spec Path B handoff in `kp-issue plan`. Afte
 
 ### Modified Files
 - `skills/kp-issue/commands/plan.md` — add the post-verification Yes/No decision for Path B and preserve all other branch rules.
-- `tests/test_issue_skills.py` — cover the Path B prompt, affirmative invocation, negative and invalid outcomes, status gating, spec-backed behavior, and any repository-owned workflow mirrors.
+- `tests/test_issue_skills.py` — cover the Path B prompt, affirmative invocation, negative and invalid outcomes, status gating, spec-backed behavior, and repository-owned workflow mirror parity.
+- `docs/skills/kp-issue/workflow.md` — update the existing Mermaid overview to show the verified-todo Path B choice and explicit-Yes-only start invocation.
 
-Changes stay within repository-maintained skill and test files. Global or user-installed skill directories are managed separately by `config.yaml` and are not implementation targets for this spec.
+Changes stay within repository-maintained skill, workflow documentation, and test files. Global or user-installed skill directories are managed separately by `config.yaml` and are not implementation targets for this spec.
 
 ## System Flows
 
@@ -117,7 +119,7 @@ The Path B prompt is available only after `todo` is verified. Only an explicit Y
 | Component | Domain/Layer | Intent | Requirements | Key Dependencies | Contracts |
 |-----------|--------------|--------|--------------|------------------|-----------|
 | Plan Workflow | Issue planning | Route outcomes and gate the Path B start decision | 1, 2, 3 | Discovery; Kanpal; ASK-61 command | State |
-| Workflow Assertions | Regression checks | Cover routing, handoff outcomes, copies, and inventory parity | 3, 4 | Canonical workflow and repository inventory | State |
+| Workflow Assertions | Regression checks | Cover routing, handoff outcomes, workflow visualization parity, and inventory parity | 3, 4 | Canonical workflow and repository inventory | State |
 
 ### Plan Workflow
 - **Inbound**: Discovery result and verified issue/worktree state.
@@ -133,7 +135,7 @@ The Path B prompt is available only after `todo` is verified. Only an explicit Y
 - Assert negative, cancelled, unanswered, failed, and unrecognized outcomes do not invoke start.
 - Assert missing, failed, or ambiguous discovery cannot select Path B or advance status.
 - Assert spec-backed approval and start-question behavior remains intact.
-- Assert the canonical workflow and any repository-owned mirrors match; dependency inventory assertions remain aligned with repository sources.
+- Synchronize the repository-owned Mermaid overview with the canonical Path B and spec-backed routes; assert mirror parity and keep dependency inventory assertions aligned with repository sources.
 
 ## Error Handling
 
@@ -152,5 +154,5 @@ The Path B prompt is available only after `todo` is verified. Only an explicit Y
 - Assert No, Other, cancellation, missing answer, tool failure, and unrecognized answers do not invoke start.
 - Assert absent, failed, or ambiguous discovery cannot select Path B or advance status.
 - Assert spec-backed paths retain requirements/design/tasks approval checks and the existing start question.
-- Verify any repository-owned workflow mirrors match the canonical file; do not modify global installed skill directories.
+- Verify the repository-owned Mermaid workflow overview matches the canonical Path B Yes/No/Other choice and spec-backed route; do not modify global installed skill directories.
 - Verify dependency inventory rows, headings, counts, and configuration notes match `skills/` and `config.yaml`.
