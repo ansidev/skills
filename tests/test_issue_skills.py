@@ -901,15 +901,15 @@ exit 1''')
         self.assertIn("a successful operation with a warning has `Result` describing its success and `Verdict` set to `FAIL`", report_template)
         self.assertIn("an operation with `Result` of `N/A` also has `Verdict` set to `FAIL`", report_template)
 
-    def test_kp_issue_finish_rebase_uses_supported_skill_invocations(self) -> None:
+    def test_kp_issue_finish_rebase_uses_supported_skill_calls(self) -> None:
         text = (SKILLS / "kp-issue" / "commands" / "finish.md").read_text()
         rebase = text.split("\n3. Rebase:\n", 1)[1].split("\n4. Merge from the main checkout:", 1)[0]
-        invocation = "--base <base-branch> --worktree-path <worktree-path>"
+        call_args = "--base <base-branch> --worktree-path <worktree-path>"
         for form in (
-            f"Codex: `$wt-rebase {invocation}`",
-            f"OpenCode: `@wt-rebase {invocation}`",
-            f"Common: `/wt-rebase {invocation}`",
-            f"Pi/omp: `/skill:wt-rebase {invocation}`",
+            f"Codex: `$wt-rebase {call_args}`",
+            f"OpenCode: `@wt-rebase {call_args}`",
+            f"Common: `/wt-rebase {call_args}`",
+            f"Pi/omp: `/skill:wt-rebase {call_args}`",
         ):
             with self.subTest(form=form):
                 self.assertIn(form, rebase)
@@ -917,9 +917,12 @@ exit 1''')
         self.assertIn("do not execute `wt-rebase` as a shell command", rebase)
         self.assertNotRegex(rebase, r"(?m)^\s*(?:bash\s+)?wt-rebase\s+--base")
         self.assertNotIn("Run `wt-rebase", rebase)
-        self.assertIn("If the session has no separate skill-call tool", rebase)
+        self.assertIn("Call the `wt-rebase` skill through the active agent's supported skill mechanism", rebase)
+        self.assertIn("This calls the `wt-rebase` skill", rebase)
+        self.assertIn("If the session has no separate tool for calling skills", rebase)
         self.assertIn("follow the already loaded `wt-rebase` instructions", rebase)
         self.assertIn("If no supported path can execute", rebase)
+        self.assertIn("distinguish it from a call path that was not tried", rebase)
         self.assertIn("Continue independent, safe steps", rebase)
 
     def test_kp_issue_finish_requires_terminal_status_checklist_verification(self) -> None:

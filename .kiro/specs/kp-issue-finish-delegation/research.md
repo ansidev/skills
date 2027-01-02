@@ -13,7 +13,7 @@
 ### Finish delegation and test extension point
 - **Context**: Identify the smallest existing integration point for ASK-68 and check adjacent spec overlap.
 - **Sources Consulted**: `skills/kp-issue/commands/finish.md`; `tests/test_issue_skills.py`; `.kiro/specs/kp-issue-agent-portability/requirements.md`; `.kiro/steering/{product,tech,structure}.md`.
-- **Findings**: Finish already requires the `wt-rebase` procedure, preserves issue status on failure, and requires reporting worktree state. The portability spec covers invocation syntax and shell prohibition, but not false-stop handling. The test file has `test_kp_issue_finish_rebase_uses_supported_skill_invocations` for the current contract.
+- **Findings**: Finish already requires the `wt-rebase` procedure, preserves issue status on failure, and requires reporting worktree state. The portability spec covers invocation syntax and shell prohibition, but not false-stop handling. The test file has `test_kp_issue_finish_rebase_uses_supported_skill_calls` for the current contract.
 - **Implications**: Extend the finish delegation instructions and the existing focused contract-test area. Do not modify `wt-rebase` or general invocation conventions.
 
 ## Architecture Pattern Evaluation
