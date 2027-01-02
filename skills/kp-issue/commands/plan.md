@@ -27,7 +27,7 @@ Every confirmation gate in this workflow — discovery direction, an unknown pla
 6. Preserve an existing assignee. If the issue is unassigned, self-assign before attempting the `todo` transition. Resolve the current agent with `kanpal_get_me`; do not ask the user to choose an assignee.
 7. For spec-backed paths, do not move the issue to `todo` until the user has approved the discovery direction and the requirements, design, and tasks, and verification confirms all required files and approval metadata. For explicit Path B, follow the separate no-spec-needed handoff below.
 8. Stop without advancing status when a clarification, user approval, generation, review gate, verification, or Kanpal operation fails. Report the exact blocker and the existing issue status.
-9. Do not start implementation or invoke `kp-issue start` until a spec-backed issue is verified in `todo` and the user explicitly selects Yes in the final question. For Path B, ask about `/kp-issue start <issue-key> --no-spec` only after the no-spec handoff is reported and final `todo` status is verified.
+9. For spec-backed paths, do not start implementation or invoke `kp-issue start <issue-key>` until the issue is verified in `todo` and the user explicitly selects Yes in the final question. For Path B, ask about `/kp-issue start <issue-key> --no-spec` only after the no-spec handoff is reported and final `todo` status is verified; invoke it only after an explicit recognized Yes answer.
 
 ## Workflow
 

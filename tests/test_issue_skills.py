@@ -533,6 +533,13 @@ if test "$1" = status; then printf '%s\\n' "$CODEGRAPH_STATUS"; fi''')
                     self.assertEqual(completed.returncode, expected_exit, completed.stdout + completed.stderr)
                 self.assertEqual(calls, expected_calls)
 
+    def test_kp_issue_plan_scopes_start_gate_to_spec_backed_paths(self) -> None:
+        text = (SKILLS / "kp-issue" / "commands" / "plan.md").read_text()
+        rules = text.split("## Rules", 1)[1].split("## Workflow", 1)[0]
+        self.assertIn("For spec-backed paths, do not start implementation or invoke `kp-issue start <issue-key>`", rules)
+        self.assertIn("For Path B, ask about `/kp-issue start <issue-key> --no-spec` only after the no-spec handoff is reported and final `todo` status is verified;", text)
+        self.assertIn("invoke it only after an explicit recognized Yes answer.", text)
+
     def test_kp_issue_plan_has_explicit_no_spec_handoff(self) -> None:
         text = (SKILLS / "kp-issue" / "commands" / "plan.md").read_text()
         self.assertIn("### No-spec-needed handoff", text)
@@ -562,10 +569,161 @@ if test "$1" = status; then printf '%s\\n' "$CODEGRAPH_STATUS"; fi''')
         self.assertIn("Only an explicit recognized **Yes** answer invokes `/kp-issue start <issue-key> --no-spec`.", no_spec_question)
         self.assertIn("No, Other, cancellation, no answer, tool failure, or an unrecognized answer does not start implementation and leaves it available for later.", no_spec_question)
         self.assertIn("For Path A, follow `kiro-discovery`'s recommendation and update the existing spec through the applicable approval path", text)
+        self.assertIn("do not create a duplicate spec", text)
         self.assertIn("For Paths C, D, and E, use `.kiro/specs/<feature>/brief.md`", text)
-        self.assertIn("Only an explicit **Approve tasks** answer", text)
+        self.assertIn("written by discovery as the source for the next phase", text)
+        self.assertIn("For Path D or E, complete this sequence for every new spec required for the issue, in dependency order", text)
+        requirements_approval = text.index("Only an explicit **Approve requirements** answer")
+        design_approval = text.index("Only an explicit **Approve design** answer")
+        tasks_approval = text.index("Only an explicit **Approve tasks** answer")
+        todo_transition = text.index('Call `kanpal_update_issue` with `{"id":"<issue-id>","status":"todo"}`')
+        spec_start_prompt = text.index("Do you want to proceed with `/kp-issue start <issue-key>`?")
+        self.assertLess(requirements_approval, design_approval)
+        self.assertLess(design_approval, tasks_approval)
+        self.assertLess(tasks_approval, todo_transition)
+        self.assertLess(todo_transition, spec_start_prompt)
+        self.assertIn("For spec-backed paths, verify every spec required by the approved discovery", text)
+        self.assertIn("approvals.requirements.generated: true` and `approved: true", text)
+        self.assertIn("approvals.design.generated: true` and `approved: true", text)
+        self.assertIn("approvals.tasks.generated: true` and `approved: true", text)
+        self.assertIn("Only an explicit recognized **Yes** answer invokes `kp-issue start <issue-key>`", text)
+        self.assertIn("If the question is cancelled, unanswered, or the tool is unavailable, do not invoke `kp-issue start`", text)
+        self.assertIn("If any applicable check fails, keep the issue in `backlog`", text)
+        self.assertIn("Do not ask this question if the transition or final status verification fails.", text)
+        self.assertIn("If status verification fails, state that the issue was not verified as `todo` and show its actual status.", text)
         rules = self.md_section(text, "Rules")
         self.assertIn("For spec-backed paths, do not move the issue to `todo` until the user has approved the discovery direction and the requirements, design, and tasks", rules)
+
+    def test_kp_issue_plan_fails_closed_on_discovery_and_status_failures(self) -> None:
+        text = (SKILLS / "kp-issue" / "commands" / "plan.md").read_text()
+        discovery = text.split("### 5. Run discovery and obtain direction approval", 1)[1].split("### No-spec-needed handoff", 1)[0]
+        no_spec = text.split("### No-spec-needed handoff", 1)[1].split("### 6. Generate and get approval for the specification", 1)[0]
+        verification = text.split("### 7. Verify files and approvals", 1)[1].split("### 8. Move the issue to todo and report", 1)[0]
+        status_report = text.split("### 8. Move the issue to todo and report", 1)[1]
+        path_b_question = status_report.split("5. For Path B,", 1)[1].split("6. For spec-backed paths only", 1)[0]
+        spec_question = status_report.split("6. For spec-backed paths only", 1)[1]
+
+        failure_statement = "If discovery is missing, fails, or does not explicitly state that no spec is needed"
+        self.assertIn(failure_statement, no_spec)
+        failure_clause = no_spec.split(failure_statement, 1)[1].split("After the Path B issue", 1)[0]
+        self.assertIn("stop without advancing issue status", failure_clause)
+        self.assertIn("report the actual issue status", failure_clause)
+        self.assertIn("missing, failed, or ambiguous", no_spec)
+        self.assertIn("Do not treat a missing or unclear discovery result as Path B.", discovery)
+        todo_transition = text.index('Call `kanpal_update_issue` with `{"id":"<issue-id>","status":"todo"}`')
+        failure_index = text.index(failure_statement)
+        self.assertLess(failure_index, todo_transition)
+        for start_question in (
+            "Do you want to run `/kp-issue start <issue-key> --no-spec`?",
+            "Do you want to proceed with `/kp-issue start <issue-key>`?",
+        ):
+            with self.subTest(discovery_failure_blocks=start_question):
+                self.assertLess(failure_index, text.index(start_question))
+
+        self.assertIn("Only an explicit recognized **Yes** answer invokes `/kp-issue start <issue-key> --no-spec`", path_b_question)
+        self.assertIn("Do not ask this question if the transition or final status verification fails.", path_b_question)
+        self.assertIn("No, Other, cancellation, no answer, tool failure, or an unrecognized answer does not start implementation", path_b_question)
+        self.assertIn("If any applicable check fails, keep the issue in `backlog`, report the exact blocker, and stop.", verification)
+        self.assertIn("If status verification fails, state that the issue was not verified as `todo` and show its actual status.", status_report)
+        self.assertIn("Do not ask this question if the transition or final status verification fails.", status_report)
+        self.assertLess(text.index("Call `kanpal_get_issue` again to verify the final status is `todo`."), text.index("Do you want to run `/kp-issue start <issue-key> --no-spec`?"))
+        final_todo_verification = text.index("Call `kanpal_get_issue` again to verify the final status is `todo`.")
+        path_b_start_question = text.index("Do you want to run `/kp-issue start <issue-key> --no-spec`?")
+        spec_start_question = "Do you want to proceed with `/kp-issue start <issue-key>`?"
+        self.assertLess(final_todo_verification, path_b_start_question)
+        self.assertLess(final_todo_verification, text.index(spec_start_question))
+        self.assertIn(", after `todo` is verified", spec_question)
+        self.assertIn("Only an explicit recognized **Yes** answer invokes `kp-issue start <issue-key>`", spec_question)
+        self.assertLess(status_report.index("If status verification fails"), status_report.index(spec_start_question))
+
+    def test_kp_issue_plan_paths_a_cde_use_discovery_brief_and_approval_sequence(self) -> None:
+        text = (SKILLS / "kp-issue" / "commands" / "plan.md").read_text()
+        discovery = text.split("### 5. Run discovery and obtain direction approval", 1)[1].split("### No-spec-needed handoff", 1)[0]
+        generation = text.split("### 6. Generate and get approval for the specification", 1)[1].split("### 7. Verify files and approvals", 1)[0]
+
+        self.assertIn("For Path A, follow `kiro-discovery`'s recommendation and update the existing spec through the applicable approval path", discovery)
+        self.assertIn("do not create a duplicate spec", discovery)
+        self.assertIn("For Paths C, D, and E, use `.kiro/specs/<feature>/brief.md`", discovery)
+        self.assertIn("written by discovery as the source for the next phase", discovery)
+        self.assertIn("For Path C, D, or E, present the path and proposed direction/decomposition", discovery)
+        cde_path_clause = next(line for line in discovery.splitlines() if "For Paths C, D, and E, use" in line)
+        shared_spec_flow = "For each spec-backed path, follow the matching Kiro skills in order"
+        multi_spec_flow = "For Path D or E, complete this sequence for every new spec required for the issue, in dependency order"
+        path_contracts = {
+            "A": (
+                (discovery, "For Path A, follow `kiro-discovery`'s recommendation and update the existing spec through the applicable approval path"),
+                (discovery, "do not create a duplicate spec"),
+                (generation, shared_spec_flow),
+            ),
+            "C": (
+                (discovery, "For Paths C, D, and E, use `.kiro/specs/<feature>/brief.md`"),
+                (discovery, "written by discovery as the source for the next phase"),
+                (discovery, "For Path C, D, or E, present the path and proposed direction/decomposition"),
+                (generation, shared_spec_flow),
+            ),
+            "D": (
+                (discovery, "For Paths C, D, and E, use `.kiro/specs/<feature>/brief.md`"),
+                (discovery, "written by discovery as the source for the next phase"),
+                (generation, multi_spec_flow),
+                (generation, shared_spec_flow),
+            ),
+            "E": (
+                (discovery, "For Paths C, D, and E, use `.kiro/specs/<feature>/brief.md`"),
+                (discovery, "written by discovery as the source for the next phase"),
+                (generation, multi_spec_flow),
+                (generation, shared_spec_flow),
+            ),
+        }
+        for path, clauses in path_contracts.items():
+            with self.subTest(path=path):
+                if path in ("C", "D", "E"):
+                    self.assertIn(path, cde_path_clause)
+                for section, clause in clauses:
+                    self.assertIn(clause, section)
+                for phase, skill in (("Requirements", "kiro-spec-requirements"), ("Design", "kiro-spec-design"), ("Tasks", "kiro-spec-tasks")):
+                    phase_clause = generation.split(f"**{phase}:**", 1)[1].split("\n", 1)[0]
+                    self.assertIn(skill, phase_clause)
+                    self.assertIn(f"Only an explicit **Approve {phase.lower()}** answer", phase_clause)
+        approval_start = text.index("Only an explicit **Approve requirements** answer")
+        approval_design = text.index("Only an explicit **Approve design** answer")
+        approval_tasks = text.index("Only an explicit **Approve tasks** answer")
+        todo_transition = text.index('Call `kanpal_update_issue` with `{"id":"<issue-id>","status":"todo"}`')
+        self.assertLess(approval_start, approval_design)
+        self.assertLess(approval_design, approval_tasks)
+        self.assertLess(approval_tasks, todo_transition)
+
+        self.assertIn("For spec-backed paths, verify every spec required by the approved discovery", text)
+        for approval in ("requirements", "design", "tasks"):
+            self.assertIn(f"approvals.{approval}.generated: true` and `approved: true", text)
+
+        path_b_start = text.index("Do you want to run `/kp-issue start <issue-key> --no-spec`?")
+        spec_start = text.index("Do you want to proceed with `/kp-issue start <issue-key>`?")
+        self.assertLess(todo_transition, path_b_start)
+        self.assertLess(todo_transition, spec_start)
+        self.assertIn("If any applicable check fails, keep the issue in `backlog`", text)
+        self.assertIn("Do not ask this question if the transition or final status verification fails.", text)
+        self.assertIn("If status verification fails", text)
+        self.assertIn("Only an explicit recognized **Yes** answer invokes `kp-issue start <issue-key>`", text)
+
+    def test_kp_issue_workflow_overview_matches_path_b_and_spec_backed_routes(self) -> None:
+        overview = (ROOT / "docs" / "skills" / "kp-issue" / "workflow.md").read_text()
+        plan = overview.split("subgraph Plan[", 1)[1].split("    end", 1)[0]
+
+        self.assertIn("P7B --> P7C{Start no-spec implementation?}", plan)
+        self.assertIn("P7C -- Yes: explicit answer --> P7D[Invoke /kp-issue start <issue-key> --no-spec]", plan)
+        self.assertIn("P7C -- No, Other, cancel, no answer, tool failure, or unrecognized --> P7E[Leave implementation for later]", plan)
+        self.assertLess(plan.index("P7B[Verify rationale; preserve or self-assign; set todo; verify]"), plan.index("P7C{Start no-spec implementation?}"))
+        self.assertIn("P9[Assign if needed; set todo; verify todo]", plan)
+        self.assertIn("P9 --> P10{Explicitly select Yes to start?}", plan)
+        self.assertIn("P10 -- Yes --> S", plan)
+        self.assertIn("P10 -- No or no approval --> PY[Leave verified spec in todo]", plan)
+        for spec_phase, review_gates in (("requirements", "review gate"), ("design", "review gate"), ("tasks", "both review gates")):
+            with self.subTest(spec_phase=spec_phase):
+                self.assertIn(f"Generate {spec_phase}; pass {review_gates}; request explicit approval", plan)
+                self.assertIn(f"Record {spec_phase} approval", plan)
+        self.assertLess(plan.index("P7L[Generate requirements"), plan.index("P7O[Generate design"))
+        self.assertLess(plan.index("P7O[Generate design"), plan.index("P7R[Generate tasks"))
+        self.assertLess(plan.index("P7R[Generate tasks"), plan.index("P9[Assign if needed; set todo; verify todo]"))
 
     def test_kp_issue_plan_launches_with_reuse_disabled(self) -> None:
         text = (SKILLS / "kp-issue" / "commands" / "plan.md").read_text()

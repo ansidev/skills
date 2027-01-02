@@ -42,7 +42,9 @@ flowchart TD
       P5 --> P6[Discover path and get direction approval where required]
       P6 --> P7N{Explicit Path B: no spec needed?}
       P7N -- Yes --> P7B[Verify rationale; preserve or self-assign; set todo; verify]
-      P7B --> P7C[Report direct implementation handoff; do not invoke start]
+      P7B --> P7C{Start no-spec implementation?}
+      P7C -- Yes: explicit answer --> P7D[Invoke /kp-issue start <issue-key> --no-spec]
+      P7C -- No, Other, cancel, no answer, tool failure, or unrecognized --> P7E[Leave implementation for later]
       P7N -- No: spec-backed A/C/D/E --> P7A{New spec or existing spec?}
       P7A -- New --> P7I[Initialize spec]
       P7A -- Existing --> P7J[Update existing spec; avoid duplicate]
@@ -143,7 +145,7 @@ flowchart TD
 | Command | Main outcome | Key stop gates |
 | --- | --- | --- |
 | `new` | Creates a reviewed Kanpal issue and its dependencies. | Full draft confirmation; separate decision before planning. |
-| `plan` | Produces an approved spec in the exact issue-key worktree, or a direct implementation handoff when discovery explicitly selects Path B; spec-backed issues move to verified `todo`. | Issue must be `backlog`; worktree, runtime, and planning context must verify. Discovery direction and each spec phase require explicit approval. |
+| `plan` | Produces an approved spec in the exact issue-key worktree, or a direct implementation handoff when discovery explicitly selects Path B; spec-backed issues move to verified `todo`. Path B starts only after verified `todo` and an explicit Yes. | Issue must be `backlog`; worktree, runtime, and planning context must verify. Discovery direction and each spec phase require explicit approval. |
 | `start` | Implements every approved task, or directly implements `--no-spec`, in the existing issue worktree; validates, commits issue files locally, and moves the issue to `in-review`. | Verified agent identity/runtime; existing linked worktree with exact issue-key directory and branch; assigned issue; all three approved spec phases by default, or compatible `/goal` for non-OMP `--no-spec`. OMP uses its configured executable and goal handoff. |
 | `finish` | Merges and closes an issue, or cancels it and cleans up. | Merge path requires reviews, evidence, and closure approval; cancellation has its own cleanup path. |
 | `rename` | Renames an existing issue's local artifacts and tracked references. | New Kanpal issue and old artifacts must verify; destination conflicts or ambiguous spec ownership stop before mutation. |
