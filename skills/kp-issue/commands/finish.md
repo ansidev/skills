@@ -154,7 +154,11 @@ The skill may be started from ANY directory (main checkout, the worktree, or els
    - Common: `/wt-rebase --base <base-branch> --worktree-path <worktree-path>`
    - Pi/omp: `/skill:wt-rebase --base <base-branch> --worktree-path <worktree-path>`
 
-   This invokes the `wt-rebase` skill; do not execute `wt-rebase` as a shell command. NEVER run `git rebase` directly.
+   This invokes the `wt-rebase` skill; do not execute `wt-rebase` as a shell command. NEVER run `git rebase` outside the loaded `wt-rebase` procedure.
+
+   If the session has no separate skill-call tool, check whether the `wt-rebase` instructions are already loaded and can be followed with the available tools. When they can, follow the already loaded `wt-rebase` instructions with the exact `<base-branch>` and `<worktree-path>` above, preserving every safety check and stop condition. The missing separate tool alone is not evidence that rebase is unavailable. Do not improvise a replacement procedure.
+
+   If no supported path can execute the loaded procedure, name the specific unavailable capability and distinguish it from an invocation path that was not tried. Continue independent, safe steps permitted by this workflow, and identify any steps that remain incomplete.
    3. If `wt-rebase` cannot complete (unresolvable conflict, failed check, or it asks the user), stop, show `git -C <worktree-path> status`, and report. Do not abort the rebase yourself. The issue status stays unchanged.
 4. Merge from the main checkout:
    1. All commands in this step use `git -C <main-checkout>`. Let `<local-base>` be `<base-branch>` without the remote prefix (`origin/develop` -> `develop`).

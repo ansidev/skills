@@ -917,6 +917,10 @@ exit 1''')
         self.assertIn("do not execute `wt-rebase` as a shell command", rebase)
         self.assertNotRegex(rebase, r"(?m)^\s*(?:bash\s+)?wt-rebase\s+--base")
         self.assertNotIn("Run `wt-rebase", rebase)
+        self.assertIn("If the session has no separate skill-call tool", rebase)
+        self.assertIn("follow the already loaded `wt-rebase` instructions", rebase)
+        self.assertIn("If no supported path can execute", rebase)
+        self.assertIn("Continue independent, safe steps", rebase)
 
     def test_kp_issue_finish_requires_terminal_status_checklist_verification(self) -> None:
         text = (SKILLS / "kp-issue" / "commands" / "finish.md").read_text()
