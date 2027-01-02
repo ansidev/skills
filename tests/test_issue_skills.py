@@ -487,6 +487,55 @@ exit 1''')
         for legacy_asset in ("skills/kp-issue-new/", "skills/kp-issue-plan/", "../kp-issue-"):
             self.assertNotIn(legacy_asset, text)
 
+    def test_kp_issue_plan_runs_codegraph_sync_from_worktree_and_propagates_failures(self) -> None:
+        zsh = shutil.which("zsh")
+        if zsh is None:
+            self.skipTest("zsh is required to exercise the documented workflow")
+
+        text = (SKILLS / "kp-issue" / "commands" / "plan.md").read_text()
+        worktree_setup = text.split("### 2. Create or locate the isolated worktree", 1)[1].split("### 3. Open the workspace", 1)[0]
+        match = re.search(r"```bash\n(.*?)\n   ```", worktree_setup, re.DOTALL)
+        self.assertIsNotNone(match, "worktree setup must include an executable CodeGraph sync command")
+        self.assertIn("codegraph-sync", worktree_setup)
+        self.assertIn("stop and report", worktree_setup)
+        command = "\n".join(line[3:] if line.startswith("   ") else line for line in match.group(1).splitlines())
+        self.assertLess(worktree_setup.index("worktree-create"), worktree_setup.index("codegraph-sync"))
+
+        codegraph_log = Path(self.temp.name) / "codegraph.log"
+        self.stub("codegraph", '''printf '%s\\n' "$1" >> "$CODEGRAPH_LOG"
+if test "${CODEGRAPH_FAIL:-}" = "$1"; then exit "${CODEGRAPH_FAIL_STATUS:-23}"; fi
+if test "$1" = init; then mkdir -p .codegraph; fi''')
+
+        cases = (
+            ("fresh", False, "", 23, 0, ["init", "index"]),
+            ("existing", True, "", 23, 0, ["index"]),
+            ("init_failure", False, "init", 23, 23, ["init"]),
+            ("index_failure", False, "index", 24, 24, ["init", "index"]),
+        )
+        for name, has_index, failed_command, fail_status, expected_exit, expected_calls in cases:
+            with self.subTest(case=name):
+                worktree = Path(self.temp.name) / name
+                worktree.mkdir()
+                if has_index:
+                    (worktree / ".codegraph").mkdir()
+                codegraph_log.unlink(missing_ok=True)
+                env = self.base_env | {
+                    "CODEGRAPH_LOG": str(codegraph_log),
+                    "CODEGRAPH_FAIL": failed_command,
+                    "CODEGRAPH_FAIL_STATUS": str(fail_status),
+                }
+                env["PATH"] = f"{self.bin}:{Path(zsh).parent}:/usr/bin:/bin"
+                completed = subprocess.run(
+                    [zsh, "-c", command.replace("<worktree_path>", str(worktree))],
+                    text=True,
+                    capture_output=True,
+                    env=env,
+                    check=False,
+                )
+                calls = codegraph_log.read_text().splitlines() if codegraph_log.exists() else []
+                self.assertEqual(completed.returncode, expected_exit, completed.stdout + completed.stderr)
+                self.assertEqual(calls, expected_calls)
+
     def test_kp_issue_plan_has_explicit_no_spec_handoff(self) -> None:
         text = (SKILLS / "kp-issue" / "commands" / "plan.md").read_text()
         self.assertIn("### No-spec-needed handoff", text)
